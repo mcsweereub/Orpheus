@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace MyHub.Controls.Backgrounds;
+namespace Orpheus.Controls.Backgrounds;
 
 /// <summary>A slowly turning double helix of glowing points with faint rungs and drifting dust; points part around the mouse.</summary>
 public sealed class HelixEffect : BgEffect

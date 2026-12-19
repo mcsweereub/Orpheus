@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace MyHub.Models;
+namespace Orpheus.Models;
 
 public class HubConfig
 {
@@ -14,7 +14,8 @@ public class HubConfig
     public ClaudeSettings Claude { get; set; } = new();
     public NotificationSettings Notifications { get; set; } = new();
     public BackupSettings Backup { get; set; } = new();
-    /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with MyHub are kept running.</summary>
+    public NotesSettings Notes { get; set; } = new();
+    /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with Orpheus are kept running.</summary>
     public int ModuleIdleStopMinutes { get; set; }
 
     public bool MinimizeOnLaunch { get; set; }
@@ -64,7 +65,7 @@ public class ModuleEntry
     public string Folder { get; set; } = "";
     /// <summary>Port reused between launches so the module's page keeps its saved settings (localStorage is per origin).</summary>
     public int? Port { get; set; }
-    /// <summary>SHA-256 of the manifest the user approved. If the manifest changes, MyHub asks again before running it.</summary>
+    /// <summary>SHA-256 of the manifest the user approved. If the manifest changes, Orpheus asks again before running it.</summary>
     public string ApprovedHash { get; set; } = "";
     public bool AutoStart { get; set; }
 }
@@ -109,7 +110,7 @@ public class SavedPrompt
 
 public class NotificationSettings
 {
-    /// <summary>Also pop up Windows notifications (the feed in MyHub always collects them).</summary>
+    /// <summary>Also pop up Windows notifications (the feed in Orpheus always collects them).</summary>
     public bool WindowsPopups { get; set; } = true;
     /// <summary>Modules whose alerts go to the feed only, without a pop-up (e.g. ones that already show their own).</summary>
     public List<string> QuietModules { get; set; } = new() { "dealer" }; // Dealer shows its own Windows notifications
@@ -127,4 +128,15 @@ public class BackupSettings
     public bool IncludeModuleData { get; set; } = true;
     public DateTime? LastBackup { get; set; }
     public string? LastError { get; set; }
+}
+public class NotesSettings
+{
+    /// <summary>Where notes are kept (one Markdown file each); empty = Notes in your user folder.</summary>
+    public string Folder { get; set; } = "";
+    /// <summary>Also copy notes into this Obsidian vault (empty = off).</summary>
+    public string ObsidianVault { get; set; } = "";
+    /// <summary>The folder inside the vault that Orpheus's notes go into.</summary>
+    public string ObsidianSubfolder { get; set; } = "Orpheus";
+    public DateTime? LastMirror { get; set; }
+    public string? MirrorError { get; set; }
 }

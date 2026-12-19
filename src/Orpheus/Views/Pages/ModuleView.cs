@@ -6,16 +6,16 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
-using MyHub.Helpers;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Views.Pages;
+namespace Orpheus.Views.Pages;
 
 /// <summary>
-/// Shows a hub module's web UI inside MyHub (the contract's iframe option) in an embedded
+/// Shows a hub module's web UI inside Orpheus (the contract's iframe option) in an embedded
 /// Edge (WebView2) view. The view is locked to the module's own loopback origin: other links open
-/// in the system browser, and the page gets no access to MyHub, permissions or the file system.
+/// in the system browser, and the page gets no access to Orpheus, permissions or the file system.
 /// </summary>
 public sealed class ModuleView : UserControl
 {
@@ -196,7 +196,7 @@ public sealed class ModuleView : UserControl
     }
 
     // -- hub theme ------------------------------------------------------------------------------------
-    // Module pages get MyHub's colours as CSS custom properties on <html> (--hub-bg, --hub-surface,
+    // Module pages get Orpheus's colours as CSS custom properties on <html> (--hub-bg, --hub-surface,
     // --hub-surface-alt, --hub-line, --hub-text, --hub-subtext, --hub-accent, --hub-accent-soft,
     // --hub-on-accent, --hub-radius, --hub-radius-small, --hub-font), data-hub-theme="dark|light", and a
     // "hubtheme" event on window when they change. Only colours and sizes are passed, never data. A module
@@ -222,7 +222,7 @@ public sealed class ModuleView : UserControl
         catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException) { }
     }
 
-    static string ThemeScript()
+    internal static string ThemeScript()
     {
         var r = Application.Current.Resources;
         static string Hex(object? o) => o is SolidColorBrush b ? $"#{b.Color.R:X2}{b.Color.G:X2}{b.Color.B:X2}" : "";
@@ -261,7 +261,7 @@ public sealed class ModuleView : UserControl
     void Lockdown(CoreWebView2 core)
     {
         var s = core.Settings;
-        s.AreHostObjectsAllowed = false;      // no bridge from the page into MyHub
+        s.AreHostObjectsAllowed = false;      // no bridge from the page into Orpheus
         s.IsWebMessageEnabled = false;
         s.IsStatusBarEnabled = false;
         s.IsGeneralAutofillEnabled = false;

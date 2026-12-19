@@ -5,7 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace MyHub.Helpers;
+namespace Orpheus.Helpers;
 
 /// <summary>
 /// Wheel and touchpad scrolling that moves in proportion to the gesture, and glides there.

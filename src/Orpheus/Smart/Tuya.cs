@@ -9,9 +9,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace MyHub.Smart;
+namespace Orpheus.Smart;
 
-// Tuya is the platform behind Calex, Smart Life and many other smart-home brands. MyHub uses the Tuya cloud
+// Tuya is the platform behind Calex, Smart Life and many other smart-home brands. Orpheus uses the Tuya cloud
 // once, at setup, to learn each device's local key; after that it talks to the devices directly over the
 // home network (TCP port 6668), so control is fast and keeps working without the internet.
 

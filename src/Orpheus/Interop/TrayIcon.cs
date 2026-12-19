@@ -2,11 +2,11 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
-namespace MyHub.Interop;
+namespace Orpheus.Interop;
 
 /// <summary>
-/// MyHub's notification-area icon, used to show Windows notifications (balloons appear as toasts on
-/// Windows 10/11). Added the first time a notification is shown, removed when MyHub closes.
+/// Orpheus's notification-area icon, used to show Windows notifications (balloons appear as toasts on
+/// Windows 10/11). Added the first time a notification is shown, removed when Orpheus closes.
 /// </summary>
 public static class TrayIcon
 {
@@ -55,7 +55,7 @@ public static class TrayIcon
         uFlags = flags,
         uCallbackMessage = CallbackMessage,
         hIcon = _small,
-        szTip = "MyHub",
+        szTip = "Orpheus",
         szInfo = "",
         szInfoTitle = "",
     };

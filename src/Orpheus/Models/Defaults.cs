@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace MyHub.Models;
+namespace Orpheus.Models;
 
 public static class Defaults
 {

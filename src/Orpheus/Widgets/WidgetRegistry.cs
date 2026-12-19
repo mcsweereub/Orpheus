@@ -1,4 +1,4 @@
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public record WidgetInfo(string Type, string Title, string Glyph, string Description, string DefaultSize, Func<WidgetBase> Create);
 

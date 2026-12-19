@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 
-namespace MyHub.Interop;
+namespace Orpheus.Interop;
 
 /// <summary>The native Windows colour dialog.</summary>
 public static class ColorPicker

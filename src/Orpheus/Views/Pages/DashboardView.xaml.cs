@@ -1,13 +1,13 @@
 using System.Windows;
 using System.Windows.Controls;
-using MyHub.Controls;
-using MyHub.Helpers;
-using MyHub.Models;
-using MyHub.Services;
-using MyHub.Views.Dialogs;
-using MyHub.Widgets;
+using Orpheus.Controls;
+using Orpheus.Helpers;
+using Orpheus.Models;
+using Orpheus.Services;
+using Orpheus.Views.Dialogs;
+using Orpheus.Widgets;
 
-namespace MyHub.Views.Pages;
+namespace Orpheus.Views.Pages;
 
 public partial class DashboardView : UserControl
 {

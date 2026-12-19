@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using MyHub.Helpers;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public class TodoWidget : WidgetBase
 {

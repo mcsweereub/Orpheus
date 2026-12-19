@@ -5,13 +5,13 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using MyHub.Helpers;
-using MyHub.Interop;
-using MyHub.Modules;
-using MyHub.Services;
-using MyHub.Views.Pages;
+using Orpheus.Helpers;
+using Orpheus.Interop;
+using Orpheus.Modules;
+using Orpheus.Services;
+using Orpheus.Views.Pages;
 
-namespace MyHub;
+namespace Orpheus;
 
 public partial class MainWindow : Window
 {
@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     HwndSource? _source;
     readonly Dictionary<string, ModuleView> _moduleViews = new();
     ClaudeView? _claude;
+    NotesView? _notes;
 
     public MainWindow()
     {
@@ -55,6 +56,8 @@ public partial class MainWindow : Window
         ModuleManager.ModulesChanged += RefreshModules;
         Loaded += (_, _) =>
         {
+            try { Services.Notes.NotesStore.Start(); Services.Notes.NotesInbox.Start(); }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
             ModuleManager.AutoStart(this);
             NotificationCenter.Start();
             MemoryWatch.Start();
@@ -65,11 +68,11 @@ public partial class MainWindow : Window
         MemoryWatch.Changed += r => Dispatcher.BeginInvoke(() => ShowMemoryBanner(r));
         RefreshBell();
 
-        HintText.Text = "Ctrl+Alt+H brings MyHub to the front from anywhere.";
+        HintText.Text = "Ctrl+Alt+H brings Orpheus to the front from anywhere.";
         if (IsElevated())
         {
             // Everything launched from an elevated hub inherits admin rights, usually by accident.
-            HintText.Text = "⚠ MyHub is running as administrator, so every app you launch from it will too. Start it normally unless you need that.";
+            HintText.Text = "⚠ Orpheus is running as administrator, so every app you launch from it will too. Start it normally unless you need that.";
             HintText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentBrush");
         }
         RefreshRecent();
@@ -100,11 +103,14 @@ public partial class MainWindow : Window
             "Apps" => NavApps,
             "Settings" => NavSettings,
             "Claude" => NavClaude,
+            "Notes" => NavNotes,
+            _ when page.StartsWith("notes:") => NavNotes,
             _ when page.StartsWith("module:") => ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => (r.Tag as string) == page),
             _ => NavDashboard,
         } ?? NavDashboard;
         if (target.IsChecked == true) Nav_Checked(target, new RoutedEventArgs());
         else target.IsChecked = true;
+        if (page.StartsWith("notes:")) _notes?.OpenNote(page["notes:".Length..]);
     }
 
     void Nav_Checked(object sender, RoutedEventArgs e)
@@ -119,6 +125,11 @@ public partial class MainWindow : Window
         if (tag == "Claude")
         {
             ShowClaude();
+            return;
+        }
+        if (tag == "Notes")
+        {
+            ShowNotes();
             return;
         }
         ModuleLayer.Visibility = Visibility.Collapsed;
@@ -142,6 +153,7 @@ public partial class MainWindow : Window
         }
         foreach (var v in _moduleViews.Values) v.Visibility = v == view ? Visibility.Visible : Visibility.Collapsed;
         if (_claude != null) _claude.Visibility = Visibility.Collapsed;
+        if (_notes != null) _notes.Visibility = Visibility.Collapsed;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
         view.Activate();
@@ -156,10 +168,27 @@ public partial class MainWindow : Window
             ModuleLayer.Children.Add(_claude);
         }
         foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
+        if (_notes != null) _notes.Visibility = Visibility.Collapsed;
         _claude.Visibility = Visibility.Visible;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
         _claude.Activate();
+    }
+
+    /// <summary>Notes live in the module layer too, so the open note and its editor survive page changes.</summary>
+    void ShowNotes()
+    {
+        if (_notes == null)
+        {
+            _notes = new NotesView();
+            ModuleLayer.Children.Add(_notes);
+        }
+        foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
+        if (_claude != null) _claude.Visibility = Visibility.Collapsed;
+        _notes.Visibility = Visibility.Visible;
+        Host.Visibility = Visibility.Collapsed;
+        ModuleLayer.Visibility = Visibility.Visible;
+        _notes.Activate();
     }
 
     void RefreshModules()
@@ -342,6 +371,7 @@ public partial class MainWindow : Window
             case Key.D2: Navigate("Apps"); e.Handled = true; break;
             case Key.D3: Navigate("Settings"); e.Handled = true; break;
             case Key.D4: Navigate("Claude"); e.Handled = true; break;
+            case Key.D5: Navigate("Notes"); e.Handled = true; break;
             case Key.N: Navigate("Apps"); AppsPage.AddApp(); e.Handled = true; break;
         }
     }
@@ -412,7 +442,7 @@ public partial class MainWindow : Window
         var items = NotificationCenter.Items;
         if (items.Count == 0)
         {
-            var none = Ui.Text("Nothing yet. Module alerts and anything MyHub needs to tell you will show here.", 12.5, "SubTextBrush");
+            var none = Ui.Text("Nothing yet. Module alerts and anything Orpheus needs to tell you will show here.", 12.5, "SubTextBrush");
             none.TextWrapping = TextWrapping.Wrap;
             none.Margin = new Thickness(16, 4, 16, 12);
             list.Children.Add(none);

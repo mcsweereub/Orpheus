@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public record WidgetSize(string Key, string Label, int Cols, int Rows)
 {

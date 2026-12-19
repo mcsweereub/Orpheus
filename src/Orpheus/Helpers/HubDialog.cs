@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
-using MyHub.Services;
+using Orpheus.Services;
 
-namespace MyHub.Helpers;
+namespace Orpheus.Helpers;
 
 /// <summary>Themed replacements for MessageBox and input prompts.</summary>
 public static class HubDialog

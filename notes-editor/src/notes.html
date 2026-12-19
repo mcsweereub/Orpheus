@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Notes</title>
+  <link rel="stylesheet" href="notes.css">
+  <script src="notes.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <aside id="side">
+      <div class="search"><input id="search" type="search" placeholder="Search notes" autocomplete="off" spellcheck="false"></div>
+      <button id="new" class="primary">+ New note</button>
+      <nav id="nav"></nav>
+      <div class="side-title">Updated</div>
+      <div id="when" class="chips"></div>
+      <div class="side-title">Tags</div>
+      <div id="tags" class="chips"></div>
+    </aside>
+    <section id="list">
+      <div id="list-head"></div>
+      <div id="items"></div>
+    </section>
+    <main id="pane">
+      <div id="empty" class="empty">
+        <div class="big">Your notes</div>
+        <p>Pick a note, or start a new one. Modules and Claude add to your notes too: an interview adds to the topic you talked about, a trip plan becomes a note in Trips.</p>
+      </div>
+      <div id="note" hidden>
+        <div id="conflict" class="banner" hidden></div>
+        <input id="title" class="title" placeholder="Untitled" spellcheck="true">
+        <div class="meta-row">
+          <select id="folder" title="Folder"></select>
+          <div id="tag-edit" class="tag-edit"></div>
+          <span id="status" class="muted"></span>
+          <button id="reveal" class="icon" title="Show in folder">&#xE838;</button>
+          <button id="delete" class="icon danger" title="Delete (to the Recycle Bin)">&#xE74D;</button>
+        </div>
+        <div id="meta" class="muted small"></div>
+        <div id="editor"></div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

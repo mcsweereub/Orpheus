@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 
-namespace MyHub.Controls;
+namespace Orpheus.Controls;
 
 /// <summary>
 /// Stacks children as equal-height rows that share all the available height (up to MaxRowHeight each).

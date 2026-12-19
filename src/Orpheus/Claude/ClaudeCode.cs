@@ -1,13 +1,13 @@
 using System.IO;
 using System.Text.Json;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Claude;
+namespace Orpheus.Claude;
 
 /// <summary>
 /// Finds and launches your installed Claude Code (so it uses your own Claude login, not an API key),
-/// wired to MyHub's tools through an MCP server entry that points back at this exe.
+/// wired to Orpheus's tools through an MCP server entry that points back at this exe.
 /// </summary>
 public static class ClaudeCode
 {
@@ -76,7 +76,7 @@ public static class ClaudeCode
 
     static string Dir => Path.Combine(ConfigService.LocalDataDir, "claude");
 
-    /// <summary>MCP config that starts "MyHub.exe --mcp-bridge", which relays to this running MyHub.</summary>
+    /// <summary>MCP config that starts "Orpheus.exe --mcp-bridge", which relays to this running Orpheus.</summary>
     static string WriteMcpConfig()
     {
         Directory.CreateDirectory(Dir);
@@ -85,7 +85,7 @@ public static class ClaudeCode
         {
             mcpServers = new Dictionary<string, object>
             {
-                ["myhub"] = new { command = Environment.ProcessPath ?? "MyHub.exe", args = new[] { "--mcp-bridge" } },
+                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge" } },
             },
         }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(path, json);
@@ -93,19 +93,19 @@ public static class ClaudeCode
     }
 
     const string SystemNote =
-        "You are running inside MyHub, the user's personal desktop hub, as its built-in chat. " +
-        "The `myhub` MCP tools reach the user's hub modules: their own local apps with HTTP APIs, such as Finigan " +
+        "You are running inside Orpheus, the user's personal desktop hub, as its built-in chat. " +
+        "The `orpheus` MCP tools reach the user's hub modules: their own local apps with HTTP APIs, such as Finigan " +
         "(personal finance from bank statements). Call module_info before using a module to learn what it does and where " +
-        "its source is, then module_request to call its API. MyHub starts modules and handles their access tokens for you. " +
+        "its source is, then module_request to call its API. Orpheus starts modules and handles their access tokens for you. " +
         "Before anything that writes data to a module (importing statements, changing categories or budgets), show the user " +
         "what you will send and wait for their go-ahead. Financial documents are private: only ever send them to the user's " +
         "own local modules through these tools. If a module only accepts CSV or OFX and the user gives a PDF statement, read " +
         "the PDF and convert the transactions to CSV yourself, then check the import preview with the user. " +
-        "Use open_in_hub to show the user the result in MyHub.";
+        "Use open_in_hub to show the user the result in Orpheus.";
 
     /// <summary>
     /// Environment changes for the chat's Claude Code: removes variables inherited from another Claude Code
-    /// or VS Code session (if MyHub was started from one). Left in, they make the chat run as that
+    /// or VS Code session (if Orpheus was started from one). Left in, they make the chat run as that
     /// session's child: it doesn't save its own setup and asks the first-run questions every time.
     /// ANTHROPIC_API_KEY is removed too, so the chat always uses your Claude account login.
     /// </summary>

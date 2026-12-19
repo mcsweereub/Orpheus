@@ -5,11 +5,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using MyHub.Helpers;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>Small building blocks shared by the newer widgets.</summary>
 public static class WidgetKit
@@ -27,7 +27,7 @@ public static class WidgetKit
     static HttpClient MakeWeb()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) MyHub/1.0");
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Orpheus/1.0");
         return h;
     }
 

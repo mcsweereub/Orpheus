@@ -2,10 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using MyHub.Helpers;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public class ClockWidget : WidgetBase
 {

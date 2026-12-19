@@ -1,14 +1,14 @@
 using System.IO;
 using System.Text.Json;
-using MyHub.Services;
+using Orpheus.Services;
 
-namespace MyHub.Modules;
+namespace Orpheus.Modules;
 
 /// <summary>One start attempt of a module, kept for the health page.</summary>
 public sealed record StartRecord(DateTime At, bool Ok, double Seconds, string? Reason, bool Retried);
 
 /// <summary>
-/// Start history per module (last 30 starts each), saved in %LOCALAPPDATA%\MyHub\module-stats.json.
+/// Start history per module (last 30 starts each), saved in %LOCALAPPDATA%\Orpheus\module-stats.json.
 /// Machine-local on purpose: start times depend on this PC, so they aren't part of settings backups.
 /// </summary>
 public static class ModuleStats

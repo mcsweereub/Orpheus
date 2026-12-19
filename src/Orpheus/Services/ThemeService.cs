@@ -3,10 +3,10 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using MyHub.Interop;
-using MyHub.Models;
+using Orpheus.Interop;
+using Orpheus.Models;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 public static class ThemeService
 {

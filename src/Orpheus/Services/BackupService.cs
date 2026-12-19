@@ -2,18 +2,19 @@ using System.IO;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
 using System.Windows.Threading;
-using MyHub.Modules;
+using Orpheus.Modules;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 /// <summary>
-/// Automatic backups as zip files: MyHub's settings folder and, if chosen, each module's data folder
+/// Automatic backups as zip files: Orpheus's settings folder, your notes and, if chosen, each module's data folder
 /// (the ".&lt;name&gt;_data" folder in its project). Runs on the schedule you pick and keeps the newest few.
 /// Everything stays on this PC unless you choose a synced folder as the destination.
 /// </summary>
 public static partial class BackupService
 {
-    public const string Prefix = "MyHub-auto-";
+    public const string Prefix = "Orpheus-auto-";
+    const string OldPrefix = "MyHub-auto-"; // backups made before the rename, still counted and pruned
     const long MaxFileBytes = 100L * 1024 * 1024; // big downloaded datasets aren't worth backing up
 
     public static readonly (string Key, string Label, TimeSpan? Every)[] Frequencies =
@@ -46,7 +47,7 @@ public static partial class BackupService
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
         _timer.Tick += (_, _) => _ = RunIfDue();
         _timer.Start();
-        // Shortly after start-up rather than straight away, so it doesn't slow MyHub opening.
+        // Shortly after start-up rather than straight away, so it doesn't slow Orpheus opening.
         var once = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
         once.Tick += (_, _) => { once.Stop(); _ = RunIfDue(); };
         once.Start();
@@ -82,7 +83,7 @@ public static partial class BackupService
         else
         {
             cfg.LastError = error;
-            NotificationCenter.Post("Backup failed", error + "\nMyHub will try again at the next scheduled time.");
+            NotificationCenter.Post("Backup failed", error + "\nOrpheus will try again at the next scheduled time.");
         }
         ConfigService.Save();
         Changed?.Invoke();
@@ -116,18 +117,23 @@ public static partial class BackupService
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
         {
             var backups = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
-            AddFolder(zip, ConfigService.DataDir, "myhub", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase));
+            AddFolder(zip, ConfigService.DataDir, "orpheus", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase));
             foreach (var (name, dir) in moduleFolders) AddFolder(zip, dir, "modules/" + name, skipped);
+            var notes = Notes.NotesStore.Folder;
+            if (Directory.Exists(notes))
+                AddFolder(zip, notes, "notes", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase));
             var readme = zip.CreateEntry("README.txt");
             using var w = new StreamWriter(readme.Open());
-            w.WriteLine($"MyHub backup made {DateTime.Now:yyyy-MM-dd HH:mm}.");
-            w.WriteLine("myhub/config.json: MyHub's settings. Restore it from Settings → Your data → Restore from backup (choose this zip).");
+            w.WriteLine($"Orpheus backup made {DateTime.Now:yyyy-MM-dd HH:mm}.");
+            w.WriteLine("orpheus/config.json: Orpheus's settings. Restore it from Settings → Your data → Restore from backup (choose this zip).");
+            w.WriteLine("notes/: your notes folder (Markdown files). Copy them back into the notes folder to restore.");
             w.WriteLine("modules/<module>/<folder>: each module's data folder. To restore one, stop the module and copy the folder back into its project.");
             if (skipped.Count > 0) w.WriteLine("Left out (too large or in use): " + string.Join(", ", skipped.Take(50)));
         }
         File.Move(tmp, path, true);
 
-        foreach (var old in new DirectoryInfo(folder).GetFiles(Prefix + "*.zip").OrderByDescending(f => f.Name).Skip(keep))
+        foreach (var old in new DirectoryInfo(folder).GetFiles("*-auto-*.zip").Where(f => f.Name.StartsWith(Prefix) || f.Name.StartsWith(OldPrefix))
+                     .OrderByDescending(f => f.Name[(f.Name.IndexOf("-auto-", StringComparison.Ordinal) + 6)..]).Skip(keep))
         {
             try { old.Delete(); } catch { }
         }
@@ -157,11 +163,12 @@ public static partial class BackupService
         }
     }
 
-    /// <summary>Reads myhub/config.json out of a backup zip (for Restore).</summary>
+    /// <summary>Reads orpheus/config.json (or an older myhub/config.json) out of a backup zip (for Restore).</summary>
     public static string ReadConfigFromZip(string zipPath)
     {
         using var zip = ZipFile.OpenRead(zipPath);
-        var e = zip.GetEntry("myhub/config.json") ?? throw new InvalidDataException("This zip isn't a MyHub backup (it has no myhub/config.json).");
+        var e = zip.GetEntry("orpheus/config.json") ?? zip.GetEntry("myhub/config.json") // made before the rename from MyHub
+            ?? throw new InvalidDataException("This zip isn't an Orpheus backup (it has no orpheus/config.json).");
         if (e.Length > ConfigService.MaxConfigBytes) throw new InvalidDataException("The settings in this backup are too large.");
         using var r = new StreamReader(e.Open());
         return r.ReadToEnd();

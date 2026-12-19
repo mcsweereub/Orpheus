@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace MyHub.Interop;
+namespace Orpheus.Interop;
 
 internal static class Native
 {
@@ -29,7 +29,7 @@ internal static class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
 
-    // ---- Job object (module backends die with MyHub, even if it crashes) ----
+    // ---- Job object (module backends die with Orpheus, even if it crashes) ----
     public const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000, JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x800;
     public const int JobObjectExtendedLimitInformation = 9;
 

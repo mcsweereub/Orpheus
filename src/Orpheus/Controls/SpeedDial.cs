@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace MyHub.Controls;
+namespace Orpheus.Controls;
 
 /// <summary>
 /// A speedometer: a 240° arc with a needle, on a stepped scale (0–5–10–25–50–100–250–500–1000 Mbps)

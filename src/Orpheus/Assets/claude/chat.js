@@ -1,6 +1,6 @@
-// MyHub chat terminal: xterm.js wired to the Claude Code session MyHub runs in a pseudo console.
-// Messages from MyHub: {t:"o", d} output, {t:"theme", ...} colours/font, {t:"clear"}, {t:"focus"}.
-// Messages to MyHub:   {t:"ready"}, {t:"i", d} keyboard input, {t:"r", cols, rows} size, {t:"link", url}.
+// Orpheus chat terminal: xterm.js wired to the Claude Code session Orpheus runs in a pseudo console.
+// Messages from Orpheus: {t:"o", d} output, {t:"theme", ...} colours/font, {t:"clear"}, {t:"focus"}.
+// Messages to Orpheus:   {t:"ready"}, {t:"i", d} keyboard input, {t:"r", cols, rows} size, {t:"link", url}.
 (function () {
   const host = window.chrome && window.chrome.webview;
   const send = m => host && host.postMessage(m);
@@ -18,7 +18,7 @@
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
-  // Links open in the system browser (MyHub checks the scheme).
+  // Links open in the system browser (Orpheus checks the scheme).
   term.loadAddon(new WebLinksAddon.WebLinksAddon((e, url) => send({ t: 'link', url })));
   term.open(document.getElementById('term'));
 

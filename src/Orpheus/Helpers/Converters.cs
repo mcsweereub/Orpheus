@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Windows.Data;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Helpers;
+namespace Orpheus.Helpers;
 
 public class AppIconConverter : IValueConverter
 {

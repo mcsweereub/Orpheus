@@ -1,4 +1,4 @@
-namespace MyHub.Models;
+namespace Orpheus.Models;
 
 public class ThemeSettings
 {

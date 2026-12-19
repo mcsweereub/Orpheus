@@ -2,11 +2,11 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using MyHub.Helpers;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Claude;
+namespace Orpheus.Claude;
 
 /// <summary>
 /// Which Claude model the chat uses, and which model each module is given. A module's model is used by the

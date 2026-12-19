@@ -3,12 +3,12 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using MyHub.Helpers;
-using MyHub.Models;
-using MyHub.Services;
-using MyHub.Widgets;
+using Orpheus.Helpers;
+using Orpheus.Models;
+using Orpheus.Services;
+using Orpheus.Widgets;
 
-namespace MyHub.Controls;
+namespace Orpheus.Controls;
 
 /// <summary>The card frame around a widget: header, options menu, resizing and drag-to-reorder.</summary>
 public class WidgetHost : Border, IScalable

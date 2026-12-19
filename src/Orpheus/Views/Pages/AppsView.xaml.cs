@@ -2,12 +2,12 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using MyHub.Helpers;
-using MyHub.Models;
-using MyHub.Services;
-using MyHub.Views.Dialogs;
+using Orpheus.Helpers;
+using Orpheus.Models;
+using Orpheus.Services;
+using Orpheus.Views.Dialogs;
 
-namespace MyHub.Views.Pages;
+namespace Orpheus.Views.Pages;
 
 public partial class AppsView : UserControl
 {
@@ -186,7 +186,7 @@ public partial class AppsView : UserControl
     {
         if (AppOf(sender) is not { } a) return;
         if (!HubDialog.Confirm(Window.GetWindow(this), $"Remove {a.Name}?",
-                "This only removes it from MyHub. Nothing is uninstalled.", "Remove")) return;
+                "This only removes it from Orpheus. Nothing is uninstalled.", "Remove")) return;
         Apps.Remove(a);
         ConfigService.NotifyAppsChanged();
     }

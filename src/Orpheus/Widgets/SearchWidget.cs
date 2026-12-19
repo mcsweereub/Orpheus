@@ -1,10 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using MyHub.Helpers;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public class SearchWidget : WidgetBase
 {

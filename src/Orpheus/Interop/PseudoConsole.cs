@@ -4,12 +4,12 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace MyHub.Interop;
+namespace Orpheus.Interop;
 
 /// <summary>
 /// Runs a console program inside a Windows pseudo console (ConPTY), the mechanism Windows Terminal
 /// and VS Code use: the program sees a real interactive terminal, and we get its VT output as text
-/// and send keystrokes back. The process is added to MyHub's job object, so it ends with MyHub.
+/// and send keystrokes back. The process is added to Orpheus's job object, so it ends with Orpheus.
 /// </summary>
 public sealed class PseudoConsole : IDisposable
 {

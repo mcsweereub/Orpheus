@@ -9,10 +9,10 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
 using System.Windows.Threading;
-using MyHub.Controls;
-using MyHub.Helpers;
+using Orpheus.Controls;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>
 /// Internet speed test against Cloudflare's public speed endpoints (speed.cloudflare.com, no key).

@@ -3,9 +3,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using MyHub.Helpers;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>
 /// Two places side by side (New Zealand and the UK by default): local times, the gap between them,

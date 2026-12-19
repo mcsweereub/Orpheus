@@ -1,10 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Helpers;
+namespace Orpheus.Helpers;
 
 /// <summary>Small factory helpers for building themed UI in code.</summary>
 public static class Ui

@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace MyHub.Controls.Backgrounds;
+namespace Orpheus.Controls.Backgrounds;
 
 /// <summary>
 /// Helix 2.0: the double helix seen in perspective, coming toward you. It starts small and faint in the

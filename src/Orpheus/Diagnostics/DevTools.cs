@@ -4,16 +4,16 @@ using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using MyHub.Interop;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Interop;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Diagnostics;
+namespace Orpheus.Diagnostics;
 
 /// <summary>
 /// Developer checks. Not shown in the UI:
-///   MyHub.exe --selftest &lt;dir&gt;   exercise services and write a report + sample icons
-///   MyHub.exe --capture &lt;dir&gt;    render each page to PNG and exit
+///   Orpheus.exe --selftest &lt;dir&gt;   exercise services and write a report + sample icons
+///   Orpheus.exe --capture &lt;dir&gt;    render each page to PNG and exit
 /// Set MYHUB_DATA to a scratch folder to keep your real settings untouched.
 /// </summary>
 public static class DevTools
@@ -485,6 +485,55 @@ public static class DevTools
             }
             CaptureScreen(w, Path.Combine(dir, "Settings-modules.png"));
             Modules.ModuleManager.StopAll();
+        }
+
+        // The Notes page with a scratch notes folder (never the real one).
+        if (Environment.GetEnvironmentVariable("MYHUB_TEST_NOTES") is { Length: > 0 } notesFolder)
+        {
+            ConfigService.Current.Notes.Folder = notesFolder;
+            ConfigService.Current.Notes.ObsidianVault = "";
+            Services.Notes.NotesStore.Restart();
+            var log = new System.Text.StringBuilder();
+            try
+            {
+                Services.Notes.NotesStore.Create("Kyoto trip", "Trips",
+                    "## Plan\n\n- [x] Book flights\n- [ ] Ryokan in Gion\n\n| Day | Where |\n|---|---|\n| 1 | Fushimi Inari |\n| 2 | Arashiyama |\n",
+                    ["travel", "japan"], "you");
+                log.AppendLine(Services.Notes.NotesInbox.Apply(
+                    """{"action":"append","topic":"Job interviews","title":"Mock interview: system design","markdown":"- Asked about **caching**\n- Follow up on queues","tags":["interview"]}""",
+                    "claude"));
+                log.AppendLine(Services.Notes.NotesInbox.Apply(
+                    """{"action":"append","topic":"Job interviews","markdown":"Second entry with `code`.","tags":["interview","followup"]}""",
+                    "claude"));
+                log.AppendLine(Services.Notes.NotesInbox.Apply("""{"action":"append","markdown":"Loose thought for the inbox."}""", "claude"));
+                foreach (var n in Services.Notes.NotesStore.List()) log.AppendLine($"{n.Path} | {n.Title} | {string.Join(",", n.Tags)}");
+                log.AppendLine("---- Topics/Job interviews.md");
+                log.AppendLine(File.ReadAllText(Path.Combine(notesFolder, "Topics", "Job interviews.md")));
+            }
+            catch (Exception ex) { log.AppendLine("FAILED: " + ex); }
+            File.WriteAllText(Path.Combine(dir, "notes.txt"), log.ToString());
+            w.Activate();
+            w.Navigate("notes:Topics/Job interviews.md");
+            await Task.Delay(9000);
+            CaptureScreen(w, Path.Combine(dir, "Notes.png"));
+            w.Navigate("notes:Trips/Kyoto trip.md");
+            await Task.Delay(2500);
+            if (FindAll<Views.Pages.NotesView>(w).FirstOrDefault() is { } nv)
+            {
+                await nv.TestTypeAsync("Typed by the capture test.");
+                await Task.Delay(2500); // autosave waits 700 ms after the last key
+                var saved = File.ReadAllText(Path.Combine(notesFolder, "Trips", "Kyoto trip.md"));
+                File.AppendAllText(Path.Combine(dir, "notes.txt"), "---- saved after typing: " + saved.Contains("Typed by the capture test.") + "\n" + saved);
+            }
+            CaptureScreen(w, Path.Combine(dir, "Notes-trip.png"));
+            w.Navigate("Settings");
+            await Task.Delay(800);
+            if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.FindName("NotesFolderText") is FrameworkElement nf)
+            {
+                nf.BringIntoView(new Rect(0, -80, 10, 400));
+                await Task.Delay(500);
+            }
+            CaptureScreen(w, Path.Combine(dir, "Settings-notes.png"));
         }
 
         Application.Current.Shutdown();

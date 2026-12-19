@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 /// <summary>
 /// Guards against touching network locations in the background. Any file access to a UNC path

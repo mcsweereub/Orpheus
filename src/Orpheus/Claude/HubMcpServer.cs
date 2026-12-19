@@ -6,22 +6,22 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Claude;
+namespace Orpheus.Claude;
 
 /// <summary>
-/// MyHub's tools for Claude Code, as an MCP server (JSON-RPC 2.0, one message per line).
-/// Claude Code starts "MyHub.exe --mcp-bridge", which connects here over a named pipe that only
+/// Orpheus's tools for Claude Code, as an MCP server (JSON-RPC 2.0, one message per line).
+/// Claude Code starts "Orpheus.exe --mcp-bridge", which connects here over a named pipe that only
 /// this Windows account can open (<see cref="PipeOptions.CurrentUserOnly"/>). Module access tokens
-/// never leave MyHub: Claude names a module and an /api/ path, MyHub makes the call.
+/// never leave Orpheus: Claude names a module and an /api/ path, Orpheus makes the call.
 /// Claude Code still asks you before each tool call unless you allow it.
 /// </summary>
 public static class HubMcpServer
 {
     static readonly string UserTag = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
-    public static string PipeName => $"MyHub.Mcp.{UserTag}";
+    public static string PipeName => $"Orpheus.Mcp.{UserTag}";
 
     const int MaxBody = 4 * 1024 * 1024;       // a few years of CSV statements
     const int MaxResponseChars = 200_000;      // keep tool results within Claude's context
@@ -100,8 +100,8 @@ public static class HubMcpServer
                     {
                         ["protocolVersion"] = o["params"]?["protocolVersion"]?.GetValue<string>() ?? "2025-06-18",
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
-                        ["serverInfo"] = new JsonObject { ["name"] = "myhub", ["version"] = "1.0" },
-                        ["instructions"] = "Tools for the user's MyHub desktop hub and its local app modules.",
+                        ["serverInfo"] = new JsonObject { ["name"] = "orpheus", ["version"] = "1.0" },
+                        ["instructions"] = "Tools for the user's Orpheus desktop hub and its local app modules.",
                     });
                 case "ping":
                     return Result(id, new JsonObject());
@@ -154,23 +154,46 @@ public static class HubMcpServer
         Tool("module_info", "Describe one module: what it does, its project folder (its source and README are readable there), and its state. Read this before calling a module's API.",
             Schema(("module_id", "string", "Module id from list_modules, e.g. \"finigan\".", true))),
         Tool("module_request",
-            "Call a module's local HTTP API through MyHub, which starts the module if needed and adds its access token. " +
+            "Call a module's local HTTP API through Orpheus, which starts the module if needed and adds its access token. " +
             "Only paths under /api/ (or /health). Returns the HTTP status and response body. Show the user what you'll send before any write.",
             Schema(("module_id", "string", "Module id, e.g. \"finigan\".", true),
                    ("method", "string", "GET, POST, PUT, PATCH or DELETE.", true),
                    ("path", "string", "Path and query, starting with /api/, e.g. /api/accounts.", true),
                    ("body", "string", "JSON request body as a string (for POST/PUT/PATCH).", false))),
-        Tool("add_module", "Ask the user to add a module from a project folder that contains a manifest.json. MyHub shows its own approval dialog; nothing is added without the user approving.",
+        Tool("add_module", "Ask the user to add a module from a project folder that contains a manifest.json. Orpheus shows its own approval dialog; nothing is added without the user approving.",
             Schema(("folder", "string", "Absolute path of the module's project folder.", true))),
-        Tool("open_in_hub", "Show a page in MyHub and bring it to the front: \"dashboard\", \"apps\", \"settings\", \"claude\" or \"module:<id>\".",
+        Tool("open_in_hub", "Show a page in Orpheus and bring it to the front: \"dashboard\", \"apps\", \"settings\", \"claude\", \"notes\", \"notes:<path>\" (opens that note) or \"module:<id>\".",
             Schema(("page", "string", "Page to show.", true))),
-        Tool("list_apps", "List the apps on the user's MyHub app launcher (name and category).", Schema()),
-        Tool("launch_app", "Launch one of the user's MyHub apps by its exact name from list_apps.",
+        Tool("notes_list", "List the user's notes in Orpheus Notes (path, title, folder, tags, sources, last updated), newest first. Optionally only one folder or tag.",
+            Schema(("folder", "string", "Only notes in this folder, e.g. \"Topics\" or \"Trips\".", false),
+                   ("tag", "string", "Only notes with this tag (without #).", false))),
+        Tool("notes_read", "Read one note (Markdown) by its path or title.",
+            Schema(("note", "string", "The note's path (\"Topics/Career.md\") or title (\"Career\").", true))),
+        Tool("notes_search", "Search all notes for words (every word must appear). Returns paths, titles and snippets.",
+            Schema(("query", "string", "Words to find.", true))),
+        Tool("notes_append",
+            "Add an entry to a growing note, e.g. what was discussed about a topic. The entry gets a heading, today's date, \"from Claude\" and the tags. " +
+            "A title that doesn't exist yet becomes a new note (in Topics unless you give a folder). Prefer this for topics the user returns to. " +
+            "Write clean Markdown: short headings, bullet points, checklists for actions.",
+            Schema(("note", "string", "The note's title or path, e.g. \"Career\". Empty = the Inbox.", true),
+                   ("markdown", "string", "The entry's text, in Markdown.", true),
+                   ("entry_title", "string", "Heading for this entry, e.g. \"Goals for 2027\" (default: the date).", false),
+                   ("tags", "string", "Comma-separated tags, e.g. \"goals, 2027\".", false),
+                   ("folder", "string", "Folder for a new note (default Topics), e.g. \"Trips\" or \"Ideas\".", false))),
+        Tool("notes_create", "Create a new note (for something that isn't an ongoing topic, e.g. a trip plan or a module idea). Returns its path.",
+            Schema(("title", "string", "The note's title.", true),
+                   ("markdown", "string", "The note's text, in Markdown.", true),
+                   ("folder", "string", "Folder, e.g. \"Trips\", \"Ideas\" or \"Topics\" (empty = top level).", false),
+                   ("tags", "string", "Comma-separated tags.", false))),
+        Tool("list_apps", "List the apps on the user's Orpheus app launcher (name and category).", Schema()),
+        Tool("launch_app", "Launch one of the user's Orpheus apps by its exact name from list_apps.",
             Schema(("name", "string", "App name.", true))),
     };
 
     static JsonObject Tool(string name, string desc, JsonObject schema) =>
         new() { ["name"] = name, ["description"] = desc, ["inputSchema"] = schema };
+
+    static List<string> SplitTags(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     static string Arg(JsonObject a, string k) => a[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 
@@ -189,7 +212,7 @@ public static class HubMcpServer
                     list.Add(new JsonObject { ["id"] = h.Entry.Id, ["name"] = h.Entry.Name, ["description"] = desc, ["state"] = h.State.ToString() });
                 }
                 return (list.Count == 0
-                    ? "No modules are added to MyHub yet. Use add_module with a project folder that has a manifest.json."
+                    ? "No modules are added to Orpheus yet. Use add_module with a project folder that has a manifest.json."
                     : list.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), false);
             }
 
@@ -227,20 +250,70 @@ public static class HubMcpServer
             case "open_in_hub":
             {
                 var page = Arg(a, "page").Trim();
-                if (owner is not MainWindow mw) return ("MyHub's window isn't available.", true);
+                if (owner is not MainWindow mw) return ("Orpheus's window isn't available.", true);
                 string target = page.ToLowerInvariant() switch
                 {
                     "dashboard" => "Dashboard",
                     "apps" => "Apps",
                     "settings" => "Settings",
                     "claude" => "Claude",
+                    "notes" => "Notes",
+                    _ when page.StartsWith("notes:", StringComparison.OrdinalIgnoreCase) && Services.Notes.NotesStore.Find(page[6..]) is { } np => "notes:" + np,
                     _ when page.StartsWith("module:", StringComparison.OrdinalIgnoreCase) => "module:" + page[7..].ToLowerInvariant(),
                     _ => "",
                 };
                 if (target == "") return ("Unknown page.", true);
                 mw.Navigate(target);
                 mw.Summon();
-                return ($"Showing {page} in MyHub.", false);
+                return ($"Showing {page} in Orpheus.", false);
+            }
+
+            case "notes_list":
+            {
+                var folder = Arg(a, "folder").Trim().Trim('/');
+                var tag = Services.Notes.NoteFile.CleanTag(Arg(a, "tag"));
+                var notes = Services.Notes.NotesStore.List()
+                    .Where(n => folder.Length == 0 || n.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase) || n.Folder.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase))
+                    .Where(n => tag.Length == 0 || n.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    .Take(300)
+                    .Select(n => (JsonNode)new JsonObject
+                    {
+                        ["path"] = n.Path, ["title"] = n.Title, ["tags"] = new JsonArray(n.Tags.Select(t => (JsonNode)t).ToArray()),
+                        ["sources"] = new JsonArray(n.Sources.Select(t => (JsonNode)t).ToArray()), ["updated"] = n.Updated.ToString("yyyy-MM-dd HH:mm"),
+                    }).ToArray();
+                return (notes.Length == 0 ? "No notes match." : new JsonArray(notes).ToJsonString(new JsonSerializerOptions { WriteIndented = true }), false);
+            }
+
+            case "notes_read":
+            {
+                var path = Services.Notes.NotesStore.Find(Arg(a, "note"));
+                if (path == null) return ("No note with that title or path. Use notes_list or notes_search.", true);
+                var (note, _) = Services.Notes.NotesStore.Read(path);
+                var body = note.Body.Length > MaxResponseChars ? note.Body[..MaxResponseChars] + "\n…(truncated)" : note.Body;
+                return ($"path: {path}\ntitle: {note.Title}\ntags: {string.Join(", ", note.Tags)}\nupdated: {note.Updated:yyyy-MM-dd HH:mm}\n\n{body}", false);
+            }
+
+            case "notes_search":
+            {
+                var hits = Services.Notes.NotesStore.Search(Arg(a, "query"));
+                return (hits.Count == 0 ? "Nothing matches." : string.Join("\n", hits.Select(h => $"- {h.Title} ({h.Path}): {h.Snippet}")), false);
+            }
+
+            case "notes_append":
+            {
+                var md = Arg(a, "markdown");
+                if (md.Trim().Length == 0) return ("markdown is empty.", true);
+                var folder = Arg(a, "folder");
+                var path = Services.Notes.NotesStore.Append(Arg(a, "note"), Arg(a, "entry_title"), md, SplitTags(Arg(a, "tags")), "claude",
+                    folderForNew: folder.Length > 0 ? folder : null);
+                return ($"Added to {path}.", false);
+            }
+
+            case "notes_create":
+            {
+                var md = Arg(a, "markdown");
+                var path = Services.Notes.NotesStore.Create(Arg(a, "title"), Arg(a, "folder"), md, SplitTags(Arg(a, "tags")), "claude");
+                return ($"Created {path}.", false);
             }
 
             case "list_apps":

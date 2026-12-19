@@ -5,9 +5,9 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using MyHub.Smart;
+using Orpheus.Smart;
 
-namespace MyHub.Diagnostics;
+namespace Orpheus.Diagnostics;
 
 /// <summary>
 /// Self-test for the Tuya code against a fake bulb that speaks the device side of protocols 3.3, 3.4 and 3.5.

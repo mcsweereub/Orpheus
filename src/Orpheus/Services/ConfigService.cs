@@ -1,9 +1,9 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows.Threading;
-using MyHub.Models;
+using Orpheus.Models;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 public static class ConfigService
 {
@@ -12,20 +12,34 @@ public static class ConfigService
     public static string DataDir { get; } =
         Environment.GetEnvironmentVariable("MYHUB_DATA") is { Length: > 0 } custom
             ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MyHub");
+            : AppFolder(Environment.SpecialFolder.ApplicationData);
 #else
-    public static string DataDir { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MyHub");
+    public static string DataDir { get; } = AppFolder(Environment.SpecialFolder.ApplicationData);
 #endif
 
     public static string FilePath => Path.Combine(DataDir, "config.json");
 
-    /// <summary>Machine-local data (module logs, embedded browser profile): %LOCALAPPDATA%\MyHub.</summary>
+    /// <summary>Machine-local data (module logs, embedded browser profile): %LOCALAPPDATA%\Orpheus.</summary>
     public static string LocalDataDir { get; } =
 #if DEBUG
         Environment.GetEnvironmentVariable("MYHUB_DATA") is { Length: > 0 } scratch ? Path.Combine(scratch, "local") :
 #endif
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MyHub");
+        AppFolder(Environment.SpecialFolder.LocalApplicationData);
+
+    /// <summary>
+    /// The app's folder under %APPDATA% or %LOCALAPPDATA%. This app used to be called MyHub: the first time Orpheus
+    /// starts, it renames the old MyHub folder so your settings, notes inbox and browser profile carry over. If the old
+    /// folder can't be moved yet (a file still in use), it keeps using it and tries again next start.
+    /// </summary>
+    static string AppFolder(Environment.SpecialFolder root)
+    {
+        var parent = Environment.GetFolderPath(root);
+        var current = Path.Combine(parent, "Orpheus");
+        var old = Path.Combine(parent, "MyHub");
+        if (Directory.Exists(current) || !Directory.Exists(old)) return current;
+        try { Directory.Move(old, current); return current; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return old; }
+    }
 
     public static HubConfig Current { get; private set; } = new();
 
@@ -74,6 +88,17 @@ public static class ConfigService
         cfg.Notifications.QuietModules ??= new();
         cfg.Backup ??= new();
         cfg.Backup.Keep = Math.Clamp(cfg.Backup.Keep, 1, 100);
+        cfg.Notes ??= new();
+        cfg.Notes.Folder ??= "";
+        cfg.Notes.ObsidianVault ??= "";
+        if (string.IsNullOrWhiteSpace(cfg.Notes.ObsidianSubfolder)) cfg.Notes.ObsidianSubfolder = "Orpheus";
+        // Renamed from MyHub: move the defaults it saved over to the new name.
+        if (cfg.Notes.ObsidianSubfolder == "MyHub" && string.IsNullOrWhiteSpace(cfg.Notes.ObsidianVault)) cfg.Notes.ObsidianSubfolder = "Orpheus";
+        foreach (var p in cfg.Claude.SavedPrompts ?? [])
+        {
+            p.Name = p.Name?.Replace("MyHub", "Orpheus") ?? "";
+            p.Text = p.Text?.Replace("the myhub tools", "the orpheus tools").Replace("MyHub", "Orpheus") ?? "";
+        }
         cfg.ModuleIdleStopMinutes = Math.Clamp(cfg.ModuleIdleStopMinutes, 0, 24 * 60);
         cfg.DashboardColumns = Math.Clamp(cfg.DashboardColumns, 2, 10);
         cfg.DashboardSideSpace = double.IsFinite(cfg.DashboardSideSpace) ? Math.Clamp(cfg.DashboardSideSpace, 0, 0.3) : 0;

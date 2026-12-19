@@ -1,0 +1,16 @@
+{
+  "name": "myhub-notes-editor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Orpheus's Notes page (bundled into the exe as Assets/notes).",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@milkdown/crepe": "7.24.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

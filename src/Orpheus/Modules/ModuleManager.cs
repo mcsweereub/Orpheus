@@ -1,10 +1,10 @@
 using System.IO;
 using System.Windows;
-using MyHub.Helpers;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Modules;
+namespace Orpheus.Modules;
 
 /// <summary>Keeps one ModuleHost per configured module and handles adding, approving and removing modules.</summary>
 public static class ModuleManager
@@ -40,7 +40,7 @@ public static class ModuleManager
 
     public static bool Approve(Window? owner, ModuleManifest m, bool changed)
     {
-        var what = $"Whenever {m.Name} is opened, MyHub will run this program with your Windows account's access:\n\n" +
+        var what = $"Whenever {m.Name} is opened, Orpheus will run this program with your Windows account's access:\n\n" +
                    $"{m.CommandDisplay}\n\nin {m.ProjectFolder}\n\n" +
                    "Only approve modules from projects you trust.";
         return changed
@@ -72,7 +72,7 @@ public static class ModuleManager
         }
 
         if (ConfigService.Current.Modules.Any(e => e.Id == m.Id))
-            return (null, $"A module with the id \"{m.Id}\" is already in MyHub.");
+            return (null, $"A module with the id \"{m.Id}\" is already in Orpheus.");
         if (!Approve(owner, m, changed: false)) return (null, "You chose not to add it.");
 
         var entry = new ModuleEntry { Id = m.Id, Name = m.Name, Icon = m.Icon, Folder = m.ModuleFolder, ApprovedHash = m.Hash };
@@ -114,7 +114,7 @@ public static class ModuleManager
         ModulesChanged?.Invoke();
     }
 
-    /// <summary>Starts modules marked "start with MyHub" (one after another, so they don't compete), and starts the idle watch.</summary>
+    /// <summary>Starts modules marked "start with Orpheus" (one after another, so they don't compete), and starts the idle watch.</summary>
     public static async void AutoStart(Window? owner)
     {
         StartIdleWatch();

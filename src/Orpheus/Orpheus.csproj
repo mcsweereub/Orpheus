@@ -6,13 +6,13 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>MyHub</AssemblyName>
-    <RootNamespace>MyHub</RootNamespace>
+    <AssemblyName>Orpheus</AssemblyName>
+    <RootNamespace>Orpheus</RootNamespace>
     <Version>1.0.0</Version>
-    <Product>MyHub</Product>
-    <Description>Personal app launcher and dashboard</Description>
-    <ApplicationIcon>Assets\MyHub.ico</ApplicationIcon>
-    <!-- Bundle WebView2's native loader into the single-file exe so only MyHub.exe is installed. -->
+    <Product>Orpheus</Product>
+    <Description>Orpheus: your apps, modules, notes and Claude in one place</Description>
+    <ApplicationIcon>Assets\Orpheus.ico</ApplicationIcon>
+    <!-- Bundle WebView2's native loader into the single-file exe so only Orpheus.exe is installed. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
@@ -24,6 +24,8 @@
   <ItemGroup>
     <!-- The chat page and xterm.js, served to the embedded browser from inside the exe. -->
     <EmbeddedResource Include="Assets\claude\*.html;Assets\claude\*.js;Assets\claude\*.css" LogicalName="claude/%(Filename)%(Extension)" />
+    <!-- The Notes page, built from notes-editor (npm run build there). -->
+    <EmbeddedResource Include="Assets\notes\*.html;Assets\notes\*.js;Assets\notes\*.css" LogicalName="notes/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

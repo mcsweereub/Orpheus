@@ -1,9 +1,9 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using MyHub.Controls.Backgrounds;
+using Orpheus.Controls.Backgrounds;
 
-namespace MyHub.Controls;
+namespace Orpheus.Controls;
 
 /// <summary>
 /// Hosts the generated animated background chosen in Settings (helix, constellation, aurora…).

@@ -1,11 +1,11 @@
 using System.IO;
 using System.IO.Pipes;
 
-namespace MyHub.Claude;
+namespace Orpheus.Claude;
 
 /// <summary>
-/// "MyHub.exe --mcp-bridge": the stdio MCP server Claude Code starts. It holds no logic or secrets;
-/// it just relays bytes between Claude Code (stdin/stdout) and the running MyHub's named pipe.
+/// "Orpheus.exe --mcp-bridge": the stdio MCP server Claude Code starts. It holds no logic or secrets;
+/// it just relays bytes between Claude Code (stdin/stdout) and the running Orpheus's named pipe.
 /// </summary>
 public static class McpBridge
 {
@@ -16,7 +16,7 @@ public static class McpBridge
         try { await pipe.ConnectAsync(5000); }
         catch
         {
-            await Console.Error.WriteLineAsync("MyHub isn't running, so its tools aren't available. Open MyHub and start the chat from there.");
+            await Console.Error.WriteLineAsync("Orpheus isn't running, so its tools aren't available. Open Orpheus and start the chat from there.");
             return 1;
         }
 

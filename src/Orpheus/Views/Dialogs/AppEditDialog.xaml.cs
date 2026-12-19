@@ -3,11 +3,11 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
-using MyHub.Helpers;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Views.Dialogs;
+namespace Orpheus.Views.Dialogs;
 
 public partial class AppEditDialog : Window
 {

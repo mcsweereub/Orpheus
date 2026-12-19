@@ -1,9 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
-using MyHub.Services;
-using MyHub.Widgets;
+using Orpheus.Services;
+using Orpheus.Widgets;
 
-namespace MyHub.Views.Dialogs;
+namespace Orpheus.Views.Dialogs;
 
 public partial class AddWidgetDialog : Window
 {

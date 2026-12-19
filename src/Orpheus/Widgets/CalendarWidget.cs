@@ -5,9 +5,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using MyHub.Helpers;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public class CalendarWidget : WidgetBase
 {

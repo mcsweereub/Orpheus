@@ -3,10 +3,10 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using MyHub.Controls;
-using MyHub.Helpers;
+using Orpheus.Controls;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>Market prices with a trend line: the S&amp;P 500 and gold by default (Yahoo Finance chart data, delayed, no key).</summary>
 public class MarketsWidget : WidgetBase

@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 public record ScannedApp(string Name, string Path, string Detail);
 

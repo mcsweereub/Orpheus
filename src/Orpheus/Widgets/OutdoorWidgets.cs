@@ -6,9 +6,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using MyHub.Helpers;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>Air quality (European AQI and pollutants) and pollen for the Weather widget's location (Open-Meteo, no key).</summary>
 public class AirQualityWidget : WidgetBase

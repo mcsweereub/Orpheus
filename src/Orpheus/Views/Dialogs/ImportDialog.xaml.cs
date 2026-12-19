@@ -4,9 +4,9 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
-using MyHub.Services;
+using Orpheus.Services;
 
-namespace MyHub.Views.Dialogs;
+namespace Orpheus.Views.Dialogs;
 
 public partial class ImportDialog : Window
 {
@@ -44,8 +44,8 @@ public partial class ImportDialog : Window
             (FilterBox.Text.Length == 0 || i.Name.Contains(FilterBox.Text.Trim(), StringComparison.OrdinalIgnoreCase));
 
         StatusText.Text = _items.Count == 0
-            ? "Everything in your Start Menu is already in MyHub."
-            : $"Found {_items.Count} apps not yet in MyHub. Tick the ones you want.";
+            ? "Everything in your Start Menu is already in Orpheus."
+            : $"Found {_items.Count} apps not yet in Orpheus. Tick the ones you want.";
         FilterBox.Focus();
     }
 

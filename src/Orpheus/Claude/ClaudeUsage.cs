@@ -1,14 +1,14 @@
 using System.IO;
 using System.Text.Json;
-using MyHub.Services;
+using Orpheus.Services;
 
-namespace MyHub.Claude;
+namespace Orpheus.Claude;
 
 /// <summary>
-/// What MyHub and its modules have used of your Claude plan, read from local files only:
+/// What Orpheus and its modules have used of your Claude plan, read from local files only:
 /// <list type="bullet">
-/// <item>the chat: Claude Code's own conversation files for the chat's working folder (started from the command line, as MyHub does);</item>
-/// <item>each module: a usage file MyHub names in HUB_USAGE_FILE, where the module notes one JSON line per Claude call.</item>
+/// <item>the chat: Claude Code's own conversation files for the chat's working folder (started from the command line, as Orpheus does);</item>
+/// <item>each module: a usage file Orpheus names in HUB_USAGE_FILE, where the module notes one JSON line per Claude call.</item>
 /// </list>
 /// Claude doesn't tell apps how much of a plan's allowance is left, so this shows what was used, not what remains.
 /// </summary>
@@ -144,7 +144,7 @@ public static class ClaudeUsage
                 catch { /* a file being written, or an unexpected line: skip it */ }
             }
         }
-        return new Row("Claude chat", five, today, week, $"Claude Code sessions in {folder} started from MyHub or a terminal");
+        return new Row("Claude chat", five, today, week, $"Claude Code sessions in {folder} started from Orpheus or a terminal");
     }
 
     public static string Tokens(long n) => n switch

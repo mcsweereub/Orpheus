@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace MyHub.Controls.Backgrounds;
+namespace Orpheus.Controls.Backgrounds;
 
 /// <summary>The animated backgrounds, in the order Settings lists them.</summary>
 public static class BackgroundEffects

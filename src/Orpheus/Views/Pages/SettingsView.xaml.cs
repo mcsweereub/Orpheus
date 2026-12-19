@@ -6,14 +6,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
-using MyHub.Helpers;
-using MyHub.Interop;
-using MyHub.Models;
-using MyHub.Modules;
-using MyHub.Services;
-using MyHub.Widgets;
+using Orpheus.Helpers;
+using Orpheus.Interop;
+using Orpheus.Models;
+using Orpheus.Modules;
+using Orpheus.Services;
+using Orpheus.Widgets;
 
-namespace MyHub.Views.Pages;
+namespace Orpheus.Views.Pages;
 
 public partial class SettingsView : UserControl
 {
@@ -60,7 +60,7 @@ public partial class SettingsView : UserControl
             if (IsVisible)
             {
                 RefreshShortcutStatus(); BuildModulesList(); RefreshClaude();
-                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup();
+                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup(); RefreshNotes();
                 _healthTimer.Start();
             }
             else _healthTimer.Stop();
@@ -317,7 +317,7 @@ public partial class SettingsView : UserControl
 
     void BackupFolder_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Where to keep MyHub backups" };
+        var dlg = new OpenFolderDialog { Title = "Where to keep Orpheus backups" };
         if (Directory.Exists(BackupService.Folder)) dlg.InitialDirectory = BackupService.Folder;
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         if (PathSafety.IsRemote(dlg.FolderName)
@@ -348,6 +348,143 @@ public partial class SettingsView : UserControl
     {
         Directory.CreateDirectory(BackupService.Folder);
         Process.Start("explorer.exe", $"\"{BackupService.Folder}\"");
+    }
+
+    // ---------------- Notes ----------------
+
+    void RefreshNotes()
+    {
+        var s = ConfigService.Current.Notes;
+        NotesFolderText.Text = Services.Notes.NotesStore.Folder;
+        NotesFolderText.ToolTip = Services.Notes.NotesStore.Folder;
+        NotesFolderReset.Visibility = string.IsNullOrWhiteSpace(s.Folder) ? Visibility.Collapsed : Visibility.Visible;
+        bool on = !string.IsNullOrWhiteSpace(s.ObsidianVault);
+        ObsidianVaultText.Text = on ? s.ObsidianVault : "Off";
+        ObsidianVaultText.ToolTip = on ? s.ObsidianVault : null;
+        ObsidianOff.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ObsidianCopyAll.IsEnabled = Services.Notes.ObsidianMirror.Enabled;
+        ObsidianSubfolderBox.Text = s.ObsidianSubfolder;
+        string status;
+        if (!on) status = "Pick a vault to keep a copy of every note there. The copy goes one way: edits made in Obsidian aren't brought back, and a file you changed in Obsidian is never overwritten.";
+        else if (!Directory.Exists(s.ObsidianVault)) status = "The vault folder can't be found, so nothing is being copied.";
+        else
+        {
+            var where = Services.Notes.ObsidianMirror.VaultFolder();
+            status = $"Notes are copied to {where}.";
+            if (s.LastMirror is { } last) status += $" Last copy: {last:ddd d MMM, HH:mm}.";
+            if (s.MirrorError is { } err) status += " " + err;
+        }
+        ObsidianStatus.Text = status;
+    }
+
+    static bool SameOrInside(string a, string b)
+    {
+        var x = Path.GetFullPath(a).TrimEnd('\\') + "\\";
+        var y = Path.GetFullPath(b).TrimEnd('\\') + "\\";
+        return x.StartsWith(y, StringComparison.OrdinalIgnoreCase) || y.StartsWith(x, StringComparison.OrdinalIgnoreCase);
+    }
+
+    void NotesFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Where to keep your notes" };
+        if (Directory.Exists(Services.Notes.NotesStore.Folder)) dlg.InitialDirectory = Services.Notes.NotesStore.Folder;
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        if (Services.Notes.ObsidianMirror.VaultFolder() is { } mirror && SameOrInside(dlg.FolderName, mirror))
+        {
+            HubDialog.Alert(Window.GetWindow(this), "Choose another folder", "That folder overlaps the Obsidian copy. Pick a folder outside it, or turn the Obsidian copy off first.");
+            return;
+        }
+        SetNotesFolder(dlg.FolderName);
+    }
+
+    void NotesFolderReset_Click(object sender, RoutedEventArgs e) => SetNotesFolder("");
+
+    void SetNotesFolder(string folder)
+    {
+        ConfigService.Current.Notes.Folder = folder;
+        ConfigService.Save();
+        try { Services.Notes.NotesStore.Restart(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            HubDialog.Alert(Window.GetWindow(this), "Couldn't use that folder", ex.Message);
+        }
+        RefreshNotes();
+    }
+
+    void NotesFolderOpen_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(Services.Notes.NotesStore.Folder);
+        Process.Start("explorer.exe", $"\"{Services.Notes.NotesStore.Folder}\"");
+    }
+
+    void ObsidianVault_Click(object sender, RoutedEventArgs e)
+    {
+        var owner = Window.GetWindow(this);
+        var dlg = new OpenFolderDialog { Title = "Your Obsidian vault" };
+        var s = ConfigService.Current.Notes;
+        if (Directory.Exists(s.ObsidianVault)) dlg.InitialDirectory = s.ObsidianVault;
+        if (dlg.ShowDialog(owner) != true) return;
+        var vault = dlg.FolderName;
+        if (!Services.Notes.ObsidianMirror.LooksLikeVault(vault)
+            && !HubDialog.Confirm(owner, "This doesn't look like a vault",
+                "There's no .obsidian folder here. Open the folder in Obsidian once to make it a vault, or use it anyway.", "Use it"))
+            return;
+        var sub = Services.Notes.NotesStore.CleanFolder(s.ObsidianSubfolder);
+        var target = sub.Length == 0 ? vault : Path.Combine(vault, sub);
+        if (SameOrInside(target, Services.Notes.NotesStore.Folder))
+        {
+            HubDialog.Alert(owner, "Choose another vault", "The notes folder is inside that vault folder, so Orpheus would copy notes onto themselves. Pick another vault or subfolder.");
+            return;
+        }
+        s.ObsidianVault = vault;
+        s.MirrorError = null;
+        ConfigService.Save();
+        Services.Notes.ObsidianMirror.Reset();
+        CopyAllNotes();
+    }
+
+    void ObsidianOff_Click(object sender, RoutedEventArgs e)
+    {
+        var s = ConfigService.Current.Notes;
+        s.ObsidianVault = "";
+        s.MirrorError = null;
+        s.LastMirror = null;
+        ConfigService.Save();
+        Services.Notes.ObsidianMirror.Reset();
+        RefreshNotes();
+    }
+
+    void ObsidianSubfolder_Click(object sender, RoutedEventArgs e)
+    {
+        var s = ConfigService.Current.Notes;
+        var sub = Services.Notes.NotesStore.CleanFolder(ObsidianSubfolderBox.Text);
+        if (sub == Services.Notes.NotesStore.CleanFolder(s.ObsidianSubfolder)) { RefreshNotes(); return; }
+        if (Directory.Exists(s.ObsidianVault))
+        {
+            var target = sub.Length == 0 ? s.ObsidianVault : Path.Combine(s.ObsidianVault, sub);
+            if (SameOrInside(target, Services.Notes.NotesStore.Folder))
+            {
+                HubDialog.Alert(Window.GetWindow(this), "Choose another subfolder", "That subfolder overlaps the notes folder.");
+                return;
+            }
+        }
+        s.ObsidianSubfolder = sub;
+        s.MirrorError = null;
+        ConfigService.Save();
+        Services.Notes.ObsidianMirror.Reset();
+        if (Services.Notes.ObsidianMirror.Enabled) CopyAllNotes(); else RefreshNotes();
+    }
+
+    void ObsidianCopyAll_Click(object sender, RoutedEventArgs e) => CopyAllNotes();
+
+    async void CopyAllNotes()
+    {
+        ObsidianCopyAll.IsEnabled = false;
+        ObsidianCopyAll.Content = "Copying…";
+        var (copied, skipped) = await Task.Run(Services.Notes.ObsidianMirror.CopyAll);
+        ObsidianCopyAll.Content = "Copy all now";
+        RefreshNotes();
+        ObsidianStatus.Text = $"Copied {copied} note(s){(skipped > 0 ? $", skipped {skipped}" : "")}. " + ObsidianStatus.Text;
     }
 
     // ---------------- Claude ----------------
@@ -687,7 +824,7 @@ public partial class SettingsView : UserControl
 
             DataPath.Text = "Settings are stored in " + ConfigService.FilePath;
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            AboutText.Text = $"MyHub {v?.ToString(3)} · Ctrl+F search apps · Ctrl+N add app · Ctrl+1/2/3 switch pages";
+            AboutText.Text = $"Orpheus {v?.ToString(3)} · Ctrl+F search apps · Ctrl+N add app · Ctrl+1/2/3 switch pages";
         }
         finally { _loading = false; }
     }
@@ -695,17 +832,17 @@ public partial class SettingsView : UserControl
     void RefreshShortcutStatus()
     {
         bool sm = ShortcutService.Exists(ShortcutService.StartMenuLink);
-        StartMenuStatus.Text = sm ? "MyHub is in your Start Menu." : "Not in the Start Menu yet.";
+        StartMenuStatus.Text = sm ? "Orpheus is in your Start Menu." : "Not in the Start Menu yet.";
         StartMenuButton.Content = sm ? "Remove from Start Menu" : "Add to Start Menu";
 
         bool dt = ShortcutService.Exists(ShortcutService.DesktopLink);
-        DesktopStatus.Text = dt ? "There's a MyHub shortcut on your desktop." : "No desktop shortcut.";
+        DesktopStatus.Text = dt ? "There's an Orpheus shortcut on your desktop." : "No desktop shortcut.";
         DesktopButton.Content = dt ? "Remove desktop shortcut" : "Add desktop shortcut";
 
         StartupBox.IsChecked = ShortcutService.Exists(ShortcutService.StartupLink);
 
         ExeHint.Text = ShortcutService.IsDevBuild
-            ? $"You're running a development build ({ShortcutService.ExePath}). Run install.ps1 to install MyHub permanently; it adds the Start Menu entry for you."
+            ? $"You're running a development build ({ShortcutService.ExePath}). Run install.ps1 to install Orpheus permanently; it adds the Start Menu entry for you."
             : $"Shortcuts open {ShortcutService.ExePath}";
     }
 
@@ -846,9 +983,9 @@ public partial class SettingsView : UserControl
     {
         var dlg = new SaveFileDialog
         {
-            Title = "Back up MyHub settings",
-            FileName = $"MyHub-backup-{DateTime.Now:yyyy-MM-dd}.json",
-            Filter = "MyHub backup|*.json",
+            Title = "Back up Orpheus settings",
+            FileName = $"Orpheus-backup-{DateTime.Now:yyyy-MM-dd}.json",
+            Filter = "Orpheus backup|*.json",
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         ConfigService.Save();
@@ -859,7 +996,7 @@ public partial class SettingsView : UserControl
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Restore MyHub settings", Filter = "MyHub backup (*.json, *.zip)|*.json;*.zip|All files|*.*",
+            Title = "Restore Orpheus settings", Filter = "Orpheus backup (*.json, *.zip)|*.json;*.zip|All files|*.*",
             InitialDirectory = Directory.Exists(BackupService.Folder) ? BackupService.Folder : null,
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
@@ -867,7 +1004,7 @@ public partial class SettingsView : UserControl
         {
             bool zip = dlg.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
             if (!zip && new FileInfo(dlg.FileName).Length > ConfigService.MaxConfigBytes)
-                throw new InvalidDataException("The file is too large to be a MyHub backup.");
+                throw new InvalidDataException("The file is too large to be an Orpheus backup.");
             var json = zip ? BackupService.ReadConfigFromZip(dlg.FileName) : File.ReadAllText(dlg.FileName);
             var cfg = ConfigService.Parse(json) ?? throw new InvalidDataException("The file is empty.");
 
@@ -938,7 +1075,7 @@ public partial class SettingsView : UserControl
             remove.Click += (_, _) =>
             {
                 if (HubDialog.Confirm(Window.GetWindow(this), $"Remove {entry.Name}?",
-                        "MyHub stops its backend and forgets it. The project folder isn't touched.", "Remove"))
+                        "Orpheus stops its backend and forgets it. The project folder isn't touched.", "Remove"))
                     ModuleManager.Remove(entry);
             };
             buttons.Children.Add(open);
@@ -951,7 +1088,7 @@ public partial class SettingsView : UserControl
             info.Children.Add(name);
             var folder = Ui.Text(entry.Folder, 12, "SubTextBrush");
             info.Children.Add(folder);
-            var auto = new CheckBox { Content = "Start when MyHub opens", IsChecked = entry.AutoStart, Margin = new Thickness(0, 8, 0, 0) };
+            var auto = new CheckBox { Content = "Start when Orpheus opens", IsChecked = entry.AutoStart, Margin = new Thickness(0, 8, 0, 0) };
             auto.Click += (_, _) => { entry.AutoStart = auto.IsChecked == true; ConfigService.Save(); };
             info.Children.Add(auto);
             row.Children.Add(info);

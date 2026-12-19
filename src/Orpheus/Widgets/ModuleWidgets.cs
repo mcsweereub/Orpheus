@@ -6,12 +6,12 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using MyHub.Controls;
-using MyHub.Helpers;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Controls;
+using Orpheus.Helpers;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>The best current flight deals from the Dealer module. Click a deal to open Dealer.</summary>
 public class DealsWidget : WidgetBase

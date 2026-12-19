@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace MyHub.Controls;
+namespace Orpheus.Controls;
 
 /// <summary>
 /// A small time-series line chart: real time on the x axis (gaps show as gaps in time), a shared

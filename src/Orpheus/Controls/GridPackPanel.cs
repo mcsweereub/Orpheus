@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 
-namespace MyHub.Controls;
+namespace Orpheus.Controls;
 
 /// <summary>Children that draw themselves at a design size and are scaled to the actual cell size.</summary>
 public interface IScalable

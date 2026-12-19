@@ -7,10 +7,10 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using MyHub.Helpers;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>Weather from Open-Meteo (free, no API key), over a photo of the place from Wikipedia.</summary>
 public class WeatherWidget : WidgetBase
@@ -41,7 +41,7 @@ public class WeatherWidget : WidgetBase
     {
         var c = new HttpClient { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 4 * 1024 * 1024 };
         // Wikimedia asks API clients for a descriptive user agent (generic: no personal details).
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("MyHub/1.0 (personal desktop dashboard)");
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("Orpheus/1.0 (personal desktop dashboard)");
         return c;
     }
 

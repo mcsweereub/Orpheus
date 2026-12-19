@@ -1,10 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
-using MyHub.Helpers;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public class QuickLaunchWidget : WidgetBase
 {

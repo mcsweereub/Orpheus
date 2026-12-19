@@ -2,13 +2,13 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using MyHub.Services;
+using Orpheus.Services;
 
-namespace MyHub.Modules;
+namespace Orpheus.Modules;
 
 /// <summary>
 /// A hub module's manifest.json (hub contract v1), parsed and validated.
-/// The manifest decides what program MyHub runs, so anything unexpected is rejected rather than guessed.
+/// The manifest decides what program Orpheus runs, so anything unexpected is rejected rather than guessed.
 /// </summary>
 public sealed partial class ModuleManifest
 {
@@ -38,7 +38,7 @@ public sealed partial class ModuleManifest
     public const int MinStartupSeconds = 60;
     public int StartupTimeoutSeconds { get; private init; } = MinStartupSeconds;
     public string UiPath { get; private init; } = "/";
-    /// <summary>x-notifications.path: where MyHub reads the module's alerts, or null.</summary>
+    /// <summary>x-notifications.path: where Orpheus reads the module's alerts, or null.</summary>
     public string? NotificationsPath { get; private init; }
     public string Hash { get; private init; } = "";
 
@@ -117,7 +117,7 @@ public sealed partial class ModuleManifest
         // Only the iframe (web page) UI can be shown in a desktop app; ES modules need a web hub.
         var ui = Obj(root, "ui");
         if (!ui.TryGetProperty("iframe", out var iframe) || iframe.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("MyHub shows modules as web pages, so the manifest needs ui.iframe.");
+            throw new InvalidDataException("Orpheus shows modules as web pages, so the manifest needs ui.iframe.");
         var uiPath = Opt(iframe, "path") ?? "/";
         if (!uiPath.StartsWith('/') || uiPath.StartsWith("//") || uiPath.Contains('\\'))
             throw new InvalidDataException("ui.iframe.path must be a path on the backend, starting with /.");
@@ -127,7 +127,7 @@ public sealed partial class ModuleManifest
         if (tokenPos >= 0 && (hashPos < 0 || tokenPos < hashPos))
             throw new InvalidDataException("ui.iframe.path may only use {token} after the #.");
 
-        // Optional extension: an API path MyHub polls for the module's alerts (?after=<last id>). Ignored if it looks wrong.
+        // Optional extension: an API path Orpheus polls for the module's alerts (?after=<last id>). Ignored if it looks wrong.
         string? notifications = null;
         if (root.TryGetProperty("x-notifications", out var xn) && xn.ValueKind == JsonValueKind.Object && Opt(xn, "path") is { } np &&
             np.StartsWith("/api/", StringComparison.Ordinal) && HealthRegex().IsMatch(np) && !np.Contains("..") && np.Length <= 200)

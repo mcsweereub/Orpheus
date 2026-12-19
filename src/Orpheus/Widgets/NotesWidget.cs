@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
-using MyHub.Helpers;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 public class NotesWidget : WidgetBase
 {

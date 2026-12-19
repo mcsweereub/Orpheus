@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace MyHub.Controls.Backgrounds;
+namespace Orpheus.Controls.Backgrounds;
 
 /// <summary>Slow columns of faint symbols drifting down, parting around the mouse.</summary>
 public sealed class GlyphRainEffect : BgEffect

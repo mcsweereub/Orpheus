@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 /// <summary>Creates .lnk shortcuts for the Start Menu, Desktop and Startup folder.</summary>
 public static class ShortcutService
@@ -8,13 +8,13 @@ public static class ShortcutService
     public static string ExePath => Environment.ProcessPath ?? "";
 
     public static string StartMenuLink =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "MyHub.lnk");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Orpheus.lnk");
 
     public static string DesktopLink =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MyHub.lnk");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Orpheus.lnk");
 
     public static string StartupLink =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "MyHub.lnk");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Orpheus.lnk");
 
     public static bool IsDevBuild =>
         ExePath.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase) ||
@@ -29,7 +29,7 @@ public static class ShortcutService
         lnk.Arguments = arguments;
         lnk.WorkingDirectory = Path.GetDirectoryName(ExePath) ?? "";
         lnk.IconLocation = ExePath + ",0";
-        lnk.Description = "MyHub - your apps and dashboard in one place";
+        lnk.Description = "Orpheus - your apps and dashboard in one place";
         lnk.Save();
     }
 

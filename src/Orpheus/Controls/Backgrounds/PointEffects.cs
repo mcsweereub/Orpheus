@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace MyHub.Controls.Backgrounds;
+namespace Orpheus.Controls.Backgrounds;
 
 /// <summary>Drifting points joined by faint lines when close; the mouse gently gathers nearby points and links to them.</summary>
 public sealed class ConstellationEffect : BgEffect

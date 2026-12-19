@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using MyHub.Helpers;
-using MyHub.Models;
+using Orpheus.Helpers;
+using Orpheus.Models;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 public static class Launcher
 {

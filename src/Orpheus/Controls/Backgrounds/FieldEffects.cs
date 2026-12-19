@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace MyHub.Controls.Backgrounds;
+namespace Orpheus.Controls.Backgrounds;
 
 /// <summary>Faint particles following an invisible, slowly changing current, leaving short fading trails; the mouse stirs a swirl.</summary>
 public sealed class FlowFieldEffect : BgEffect

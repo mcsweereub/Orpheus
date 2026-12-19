@@ -7,18 +7,18 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
-using MyHub.Interop;
-using MyHub.Models;
-using MyHub.Services;
+using Orpheus.Interop;
+using Orpheus.Models;
+using Orpheus.Services;
 
-namespace MyHub.Modules;
+namespace Orpheus.Modules;
 
 public enum ModuleState { Stopped, Starting, Running, Failed }
 
 /// <summary>
 /// Runs one module's backend following hub contract v1: a stable loopback port, a fresh random
 /// session token per start (passed in the environment, never on the command line), a health check
-/// before the UI is shown, and the whole process tree stopped when the module or MyHub stops.
+/// before the UI is shown, and the whole process tree stopped when the module or Orpheus stops.
 /// </summary>
 public sealed class ModuleHost
 {
@@ -115,13 +115,20 @@ public sealed class ModuleHost
             foreach (var a in m.Command.Skip(1)) psi.ArgumentList.Add(Fill(a));
             foreach (var k in new[] { "HUB_TOKEN", "HUB_ORIGIN", "HUB_PORT" }) psi.Environment.Remove(k);
             foreach (var (k, v) in m.Env) psi.Environment[k] = Fill(v, allowToken: true);
-            // The Claude model you gave this module in MyHub, for its own AI features (absent = its own setting).
+            // The Claude model you gave this module in Orpheus, for its own AI features (absent = its own setting).
             StartedModel = Claude.ClaudeModels.ForModule(Entry.Id);
             psi.Environment.Remove(Claude.ClaudeModels.EnvVar);
             if (StartedModel != null) psi.Environment[Claude.ClaudeModels.EnvVar] = StartedModel;
             psi.Environment.TryAdd("PYTHONUNBUFFERED", "1");
-            // Where the module may note its Claude usage (one JSON line per call) for MyHub's usage meter.
+            // Where the module may note its Claude usage (one JSON line per call) for Orpheus's usage meter.
             psi.Environment[Claude.ClaudeUsage.EnvVar] = Claude.ClaudeUsage.FileFor(Entry.Id);
+            // Where the module may drop notes for Orpheus's Notes (one JSON file each), and the notes folder to read from.
+            try
+            {
+                psi.Environment[Services.Notes.NotesInbox.InboxEnvVar] = Services.Notes.NotesInbox.DirFor(Entry.Id);
+                psi.Environment[Services.Notes.NotesInbox.FolderEnvVar] = Services.Notes.NotesStore.Folder;
+            }
+            catch (IOException) { }
 
             // Never the values: the environment holds the session token.
             Hub($"Program: {exe}");
@@ -137,7 +144,7 @@ public sealed class ModuleHost
             proc.Exited += (_, _) => Application.Current?.Dispatcher.BeginInvoke(() => OnExited(proc, gen));
             Hub($"Memory: {MemoryText()}");
             // Off the UI thread: when the PC is short of memory or a virus scanner checks the
-            // program, starting it can take minutes, and MyHub must not freeze meanwhile.
+            // program, starting it can take minutes, and Orpheus must not freeze meanwhile.
             var launch = Stopwatch.StartNew();
             try
             {
@@ -188,7 +195,7 @@ public sealed class ModuleHost
                 continue;
             }
             ModuleStats.Record(Entry.Id, new StartRecord(DateTime.Now, false, Math.Round(clock.Elapsed.TotalSeconds, 1), ex.Message.Split('\n')[0], attempt > 1));
-            SetState(ModuleState.Failed, ex.Message + (attempt > 1 ? "\n\nMyHub tried twice." : "") + "\n\nOpen the log for the full details.");
+            SetState(ModuleState.Failed, ex.Message + (attempt > 1 ? "\n\nOrpheus tried twice." : "") + "\n\nOpen the log for the full details.");
             Failed?.Invoke(this, ex.Message.Split('\n')[0]);
             return;
         }
@@ -220,7 +227,7 @@ public sealed class ModuleHost
         catch { return null; }
     }
 
-    public void Stop(string reason = "Stopped from MyHub.")
+    public void Stop(string reason = "Stopped from Orpheus.")
     {
         _generation++;
         if (_proc != null) Hub(reason);
@@ -494,7 +501,7 @@ public sealed class ModuleHost
         }
     }
 
-    /// <summary>A line from MyHub itself (not the backend), so the log explains what the hub saw.</summary>
+    /// <summary>A line from Orpheus itself (not the backend), so the log explains what the hub saw.</summary>
     void Hub(string text)
     {
         lock (_logLock)

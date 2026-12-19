@@ -7,10 +7,10 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using MyHub.Controls;
-using MyHub.Helpers;
+using Orpheus.Controls;
+using Orpheus.Helpers;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>
 /// Exchange rates with a trend line, from Frankfurter (European Central Bank reference rates; free, no key).

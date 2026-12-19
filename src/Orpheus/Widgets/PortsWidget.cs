@@ -5,15 +5,15 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
-using MyHub.Helpers;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>
 /// What's serving on this PC: running Docker containers and the TCP ports programs are listening on
-/// (MyHub's modules are labelled). Windows system services are left out to keep it readable.
+/// (Orpheus's modules are labelled). Windows system services are left out to keep it readable.
 /// </summary>
 public class PortsWidget : WidgetBase
 {

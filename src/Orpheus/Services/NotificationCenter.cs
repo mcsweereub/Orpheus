@@ -3,17 +3,17 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
-using MyHub.Interop;
-using MyHub.Modules;
+using Orpheus.Interop;
+using Orpheus.Modules;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 public sealed class HubNotification
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    /// <summary>Module id, or empty for MyHub's own notices.</summary>
+    /// <summary>Module id, or empty for Orpheus's own notices.</summary>
     public string ModuleId { get; set; } = "";
-    public string Source { get; set; } = "MyHub";
+    public string Source { get; set; } = "Orpheus";
     public string Title { get; set; } = "";
     public string Body { get; set; } = "";
     public DateTime At { get; set; } = DateTime.Now;
@@ -21,9 +21,9 @@ public sealed class HubNotification
 }
 
 /// <summary>
-/// One feed of notifications: MyHub's own (a module that failed, a backup that didn't work, low memory)
+/// One feed of notifications: Orpheus's own (a module that failed, a backup that didn't work, low memory)
 /// and alerts from running modules that publish them (manifest "x-notifications": {"path": "/api/…"};
-/// MyHub calls it with ?after=&lt;last id&gt; and the module's token). Kept in %LOCALAPPDATA%\MyHub\notifications.json.
+/// Orpheus calls it with ?after=&lt;last id&gt; and the module's token). Kept in %LOCALAPPDATA%\Orpheus\notifications.json.
 /// Module text is shown as plain text only.
 /// </summary>
 public static class NotificationCenter
@@ -87,7 +87,7 @@ public static class NotificationCenter
         var n = new HubNotification
         {
             ModuleId = moduleId,
-            Source = source ?? (moduleId.Length > 0 ? ModuleManager.Find(moduleId)?.Entry.Name ?? moduleId : "MyHub"),
+            Source = source ?? (moduleId.Length > 0 ? ModuleManager.Find(moduleId)?.Entry.Name ?? moduleId : "Orpheus"),
             Title = Clean(title, 120),
             Body = Clean(body, 600),
         };
@@ -107,7 +107,7 @@ public static class NotificationCenter
     {
         if (!ConfigService.Current.Notifications.WindowsPopups) return;
         if (n.ModuleId.Length > 0 && ConfigService.Current.Notifications.QuietModules.Contains(n.ModuleId)) return;
-        TrayIcon.Show(n.Source == "MyHub" ? n.Title : $"{n.Source}: {n.Title}", n.Body);
+        TrayIcon.Show(n.Source == "Orpheus" ? n.Title : $"{n.Source}: {n.Title}", n.Body);
     }
 
     public static void MarkAllRead()
@@ -187,7 +187,7 @@ public static class NotificationCenter
                     Title = Clean(e.TryGetProperty("title", out var ti) ? ti.ToString() : "", 120),
                     Body = Clean(e.TryGetProperty("body", out var b) ? b.ToString() : "", 600),
                     At = at,
-                    // The first time MyHub hears from a module, its older alerts come in as already read, without pop-ups.
+                    // The first time Orpheus hears from a module, its older alerts come in as already read, without pop-ups.
                     Read = first,
                 });
             }

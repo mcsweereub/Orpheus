@@ -10,11 +10,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using MyHub.Helpers;
-using MyHub.Services;
-using MyHub.Smart;
+using Orpheus.Helpers;
+using Orpheus.Services;
+using Orpheus.Smart;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>
 /// Calex / Smart Life (Tuya) bulbs on the home Wi-Fi: on/off, brightness and colour, controlled directly over the
@@ -136,7 +136,7 @@ public class LightsWidget : WidgetBase
 
     // ---------- storage ----------
 
-    static readonly byte[] Entropy = "MyHub.Lights.v1"u8.ToArray();
+    static readonly byte[] Entropy = "MyHub.Lights.v1"u8.ToArray(); // keeps the old name: saved light keys were encrypted with it
 
     internal static string Protect(string s) =>
         Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(s), Entropy, DataProtectionScope.CurrentUser));
@@ -468,7 +468,7 @@ public class LightsWidget : WidgetBase
             foreach (var l in _lights.ToList())
                 remove.Items.Add(Ui.Item(l.Name, () =>
                 {
-                    if (!HubDialog.Confirm(Owner, $"Remove {l.Name}?", "MyHub forgets this light and its key. The light itself isn't changed.", "Remove")) return;
+                    if (!HubDialog.Confirm(Owner, $"Remove {l.Name}?", "Orpheus forgets this light and its key. The light itself isn't changed.", "Remove")) return;
                     _lights.Remove(l);
                     Save();
                     Render();
@@ -586,7 +586,7 @@ sealed class LightsSetupWindow : Window
         var root = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
         root.Children.Add(Ui.Text("Set up Calex lights", 18, weight: FontWeights.SemiBold));
         var intro = Ui.Text(
-            "MyHub controls your lights directly over your Wi-Fi. To do that it needs each light's key, which it fetches once from " +
+            "Orpheus controls your lights directly over your Wi-Fi. To do that it needs each light's key, which it fetches once from " +
             "your Tuya developer project. Paste the project's Access ID and Access Secret (Cloud → your project → Overview).",
             13, "SubTextBrush");
         intro.TextWrapping = TextWrapping.Wrap;
@@ -665,7 +665,7 @@ sealed class LightsSetupWindow : Window
             lights = lights.Where(d => d.LocalKey.Length == 16).ToList();
             if (lights.Count == 0) { Status("Tuya didn't return any lights with local keys."); return; }
 
-            Status($"Found {lights.Count} light{(lights.Count == 1 ? "" : "s")}. Looking for them on your Wi-Fi… (Windows may ask whether to let MyHub use your network: allow it on private networks.)");
+            Status($"Found {lights.Count} light{(lights.Count == 1 ? "" : "s")}. Looking for them on your Wi-Fi… (Windows may ask whether to let Orpheus use your network: allow it on private networks.)");
             var onNet = await TuyaDiscovery.ListenAsync(TimeSpan.FromSeconds(8));
 
             Status("Checking each light…");

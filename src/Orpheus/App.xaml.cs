@@ -1,18 +1,18 @@
 using System.IO;
 using System.Security.Principal;
 using System.Windows;
-using MyHub.Helpers;
-using MyHub.Services;
+using Orpheus.Helpers;
+using Orpheus.Services;
 
-namespace MyHub;
+namespace Orpheus;
 
 public partial class App : Application
 {
     // Session-local and tied to the user's SID, so other users and sessions can't squat on or
-    // signal our instance (an unprefixed name could collide with another account's MyHub).
+    // signal our instance (an unprefixed name could collide with another account's Orpheus).
     static readonly string UserTag = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
-    static readonly string MutexName = $@"Local\MyHub.SingleInstance.{UserTag}";
-    static readonly string ShowEventName = $@"Local\MyHub.ShowWindow.{UserTag}";
+    static readonly string MutexName = $@"Local\Orpheus.SingleInstance.{UserTag}";
+    static readonly string ShowEventName = $@"Local\Orpheus.ShowWindow.{UserTag}";
 
     Mutex? _mutex;
     EventWaitHandle? _showEvent;
@@ -24,7 +24,7 @@ public partial class App : Application
         var args = e.Args;
         string? captureDir = null;
 
-        // Started by Claude Code as its "myhub" MCP server: relay stdin/stdout to the running MyHub.
+        // Started by Claude Code as its "orpheus" MCP server: relay stdin/stdout to the running Orpheus.
         if (args.Contains("--mcp-bridge"))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -82,7 +82,7 @@ public partial class App : Application
 #endif
     }
 
-    /// <summary>Only one MyHub runs; launching it again brings the existing window forward.</summary>
+    /// <summary>Only one Orpheus runs; launching it again brings the existing window forward.</summary>
     bool EnsureSingleInstance()
     {
         _mutex = new Mutex(true, MutexName, out bool created);

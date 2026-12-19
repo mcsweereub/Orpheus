@@ -1,8 +1,8 @@
-<Window x:Class="MyHub.MainWindow"
+<Window x:Class="Orpheus.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:ctl="clr-namespace:MyHub.Controls"
-        Title="MyHub" Style="{StaticResource HubWindow}"
+        xmlns:ctl="clr-namespace:Orpheus.Controls"
+        Title="Orpheus" Style="{StaticResource HubWindow}"
         Width="1280" Height="820" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop">
@@ -84,15 +84,26 @@
                             </Grid>
                         </Button>
                     <StackPanel Orientation="Horizontal">
-                        <Border Width="36" Height="36" CornerRadius="11" Background="{DynamicResource AccentBrush}">
-                            <UniformGrid Rows="2" Columns="2" Margin="9">
-                                <Border Background="{DynamicResource OnAccentBrush}" CornerRadius="2.5" Margin="1.2"/>
-                                <Border Background="{DynamicResource OnAccentBrush}" CornerRadius="2.5" Margin="1.2" Opacity="0.65"/>
-                                <Border Background="{DynamicResource OnAccentBrush}" CornerRadius="2.5" Margin="1.2" Opacity="0.65"/>
-                                <Border Background="{DynamicResource OnAccentBrush}" CornerRadius="2.5" Margin="1.2"/>
-                            </UniformGrid>
+                        <!-- The golden lyre from the app icon (scripts/make-icon.ps1 draws the same shapes). -->
+                        <Border Width="36" Height="36">
+                            <Viewbox Margin="1">
+                                <Canvas Width="200" Height="180">
+                                    <Canvas.RenderTransform><TranslateTransform X="-28" Y="-38"/></Canvas.RenderTransform>
+                                    <Canvas.Resources>
+                                        <LinearGradientBrush x:Key="LyreGold" StartPoint="0,44" EndPoint="0,214" MappingMode="Absolute">
+                                            <GradientStop Color="#FFE796" Offset="0"/>
+                                            <GradientStop Color="#C98826" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Canvas.Resources>
+                                    <Path Stroke="#E0C27A" StrokeThickness="5" Data="M106,82 L108.6,172 M117,82 L118.3,172 M128,82 L128,172 M139,82 L137.7,172 M150,82 L147.4,172"/>
+                                    <Path Stroke="{StaticResource LyreGold}" StrokeThickness="19" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Data="M100,176 C48,160 38,104 74,72 C82,64 78,52 64,50 M156,176 C208,160 218,104 182,72 C174,64 178,52 192,50"/>
+                                    <Path Stroke="{StaticResource LyreGold}" StrokeThickness="13" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M70,80 L186,80"/>
+                                    <Path Fill="{StaticResource LyreGold}" Data="M84,166 L172,166 C174,198 154,214 128,214 C102,214 82,198 84,166 Z"/>
+                                </Canvas>
+                            </Viewbox>
                         </Border>
-                        <TextBlock Text="MyHub" FontSize="21" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Orpheus" FontSize="21" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     </DockPanel>
 
@@ -110,6 +121,12 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE71D;" FontSize="16" Margin="0,0,14,0"/>
                                 <TextBlock Text="Apps"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavNotes" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Notes" Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE70B;" FontSize="16" Margin="0,0,14,0"/>
+                                <TextBlock Text="Notes"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Settings" Checked="Nav_Checked">

@@ -1,14 +1,14 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
-using MyHub.Interop;
-using MyHub.Modules;
+using Orpheus.Interop;
+using Orpheus.Modules;
 
-namespace MyHub.Services;
+namespace Orpheus.Services;
 
 /// <summary>
 /// Checks free memory every 20 seconds. When it falls below 1.5 GB, it reports which programs use the most
-/// and which modules are running, so MyHub can suggest what to close. Programs and modules start slowly
+/// and which modules are running, so Orpheus can suggest what to close. Programs and modules start slowly
 /// (or time out) when Windows is short of memory.
 /// </summary>
 public static class MemoryWatch
@@ -81,7 +81,7 @@ public static class MemoryWatch
             finally { p.Dispose(); }
         }
         // Programs Windows needs aren't worth suggesting.
-        foreach (var sys in new[] { "Memory Compression", "System", "Registry", "Idle", "dwm", "csrss", "svchost", "MsMpEng", "lsass", "explorer", "MyHub" })
+        foreach (var sys in new[] { "Memory Compression", "System", "Registry", "Idle", "dwm", "csrss", "svchost", "MsMpEng", "lsass", "explorer", "Orpheus" })
             groups.Remove(sys);
         var top = groups.OrderByDescending(g => g.Value).Take(5).Select(g => (Friendly(g.Key), g.Value >> 20)).ToList();
         var modules = ModuleManager.All.Where(h => h.State == ModuleState.Running)

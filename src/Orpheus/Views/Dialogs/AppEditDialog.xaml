@@ -1,4 +1,4 @@
-<Window x:Class="MyHub.Views.Dialogs.AppEditDialog"
+<Window x:Class="Orpheus.Views.Dialogs.AppEditDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Add application" Style="{StaticResource HubWindow}"
@@ -15,7 +15,7 @@
             </Grid>
             <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
                 <TextBlock x:Name="HeaderText" Text="Add application" FontSize="20" FontWeight="SemiBold"/>
-                <TextBlock Text="Point MyHub at a program, shortcut, file, folder or web address." Style="{StaticResource PageSubtitle}"/>
+                <TextBlock Text="Point Orpheus at a program, shortcut, file, folder or web address." Style="{StaticResource PageSubtitle}"/>
             </StackPanel>
         </DockPanel>
 

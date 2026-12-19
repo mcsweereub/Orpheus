@@ -7,10 +7,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using MyHub.Helpers;
-using MyHub.Interop;
+using Orpheus.Helpers;
+using Orpheus.Interop;
 
-namespace MyHub.Widgets;
+namespace Orpheus.Widgets;
 
 /// <summary>CPU, memory and disk, each with the programs using the most of it.</summary>
 public class SystemWidget : WidgetBase

@@ -12,20 +12,20 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
-using MyHub.Claude;
-using MyHub.Helpers;
-using MyHub.Interop;
-using MyHub.Models;
-using MyHub.Modules;
-using MyHub.Services;
+using Orpheus.Claude;
+using Orpheus.Helpers;
+using Orpheus.Interop;
+using Orpheus.Models;
+using Orpheus.Modules;
+using Orpheus.Services;
 
-namespace MyHub.Views.Pages;
+namespace Orpheus.Views.Pages;
 
 /// <summary>
-/// Your own Claude Code (signed in with your Claude account) running inside MyHub. The real CLI runs
+/// Your own Claude Code (signed in with your Claude account) running inside Orpheus. The real CLI runs
 /// in a pseudo console and is drawn by xterm.js, themed to look like a chat card. A composer
 /// underneath takes multi-line messages and file attachments (bank statements and so on), and Claude
-/// reaches MyHub's modules through the "myhub" MCP tools.
+/// reaches Orpheus's modules through the "orpheus" MCP tools.
 /// </summary>
 public sealed class ClaudeView : UserControl
 {
@@ -246,11 +246,11 @@ public sealed class ClaudeView : UserControl
     static readonly List<SavedPrompt> StarterPrompts = new()
     {
         new() { Name = "Summarise my spending this month", Module = "finigan",
-                Text = "Using Finigan through the myhub tools, summarise my spending this month by category and point out anything unusual." },
+                Text = "Using Finigan through the orpheus tools, summarise my spending this month by category and point out anything unusual." },
         new() { Name = "What habits did I miss?", Module = "momentum",
-                Text = "Using Momentum through the myhub tools, which of my habits did I miss or fall behind on this week? Keep it short and encouraging." },
-        new() { Name = "What can you do in MyHub?",
-                Text = "What can you do in MyHub? List the modules and apps you can reach and give me a few ideas." },
+                Text = "Using Momentum through the orpheus tools, which of my habits did I miss or fall behind on this week? Keep it short and encouraging." },
+        new() { Name = "What can you do in Orpheus?",
+                Text = "What can you do in Orpheus? List the modules and apps you can reach and give me a few ideas." },
     };
 
     static List<SavedPrompt> Prompts => ConfigService.Current.Claude.SavedPrompts ??= StarterPrompts.Select(p => new SavedPrompt { Name = p.Name, Text = p.Text, Module = p.Module }).ToList();
@@ -310,7 +310,7 @@ public sealed class ClaudeView : UserControl
             MinHeight = 90, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 6, 0, 0),
         };
         var module = new ComboBox { Margin = new Thickness(0, 6, 0, 0) };
-        module.Items.Add(new ComboBoxItem { Content = "All of MyHub", Tag = "" });
+        module.Items.Add(new ComboBoxItem { Content = "All of Orpheus", Tag = "" });
         foreach (var m in ConfigService.Current.Modules) module.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Id });
         module.SelectedItem = module.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (existing?.Module ?? _workingOn ?? "")) ?? module.Items[0];
 
@@ -390,7 +390,7 @@ public sealed class ClaudeView : UserControl
         {
             var env = ClaudeCode.CleanEnvironment();
             env["COLORTERM"] = "truecolor";
-            env["TERM_PROGRAM"] = "MyHub";
+            env["TERM_PROGRAM"] = "Orpheus";
             var s = PseudoConsole.Start(launch.Exe, launch.Args, ClaudeCode.WorkingFolder, env, _cols, _rows);
             _startedAt = DateTime.UtcNow;
             _sessionModel = model;
@@ -446,14 +446,14 @@ public sealed class ClaudeView : UserControl
 
     static string ModuleName(string id) => ConfigService.Current.Modules.FirstOrDefault(m => m.Id == id)?.Name ?? id;
 
-    void RefreshModuleLabel() => _moduleLabel.Text = _workingOn == null ? "All of MyHub" : ModuleName(_workingOn);
+    void RefreshModuleLabel() => _moduleLabel.Text = _workingOn == null ? "All of Orpheus" : ModuleName(_workingOn);
 
     void OpenModuleMenu(Button anchor)
     {
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         menu.Items.Add(new MenuItem { Header = "Working on", IsEnabled = false });
         menu.Items.Add(new Separator());
-        menu.Items.Add(Ui.Item("All of MyHub", () => SetWorkingOn(null), _workingOn == null));
+        menu.Items.Add(Ui.Item("All of Orpheus", () => SetWorkingOn(null), _workingOn == null));
         foreach (var m in ConfigService.Current.Modules)
         {
             var id = m.Id;
@@ -773,7 +773,7 @@ public sealed class ClaudeView : UserControl
         var finigan = ConfigService.Current.Modules.Any(m => m.Id.Contains("finigan", StringComparison.OrdinalIgnoreCase) || m.Name.Contains("Finigan", StringComparison.OrdinalIgnoreCase));
         _input.Text = finigan
             ? "Import these bank statements into Finigan. Use module_info first to learn its import API, then show me the import preview (account, date range, number of transactions, anything that looks off) and wait for my OK before importing."
-            : "Import these bank statements into Finigan. It isn't added to MyHub yet: find its project folder (I think it's under C:\\Code\\PersonalApps\\Finigan) and use add_module so I can approve it, then use its import API. Show me the preview and wait for my OK before importing.";
+            : "Import these bank statements into Finigan. It isn't added to Orpheus yet: find its project folder (I think it's under C:\\Code\\PersonalApps\\Finigan) and use add_module so I can approve it, then use its import API. Show me the preview and wait for my OK before importing.";
         _input.CaretIndex = _input.Text.Length;
         _input.Focus();
     }
