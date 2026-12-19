@@ -27,7 +27,7 @@
       "about": "PC security helper: downloads guard, startup items, Defender status." },
     { "name": "Privacy",         "repo": "Privacy",         "path": "PersonalApps\\Privacy",         "build": ["uv"],
       "about": "Finds personal data in your files and checks app permissions." },
-    { "name": "NightShift",      "repo": "NightShift",      "path": "PersonalApps\\NightShift",      "build": ["rust"],
+    { "name": "NightShift",      "repo": "NightShift",      "path": "PersonalApps\\NightShift",      "build": ["rust"], "private": true,
       "about": "Runs queued Claude Code work while you're away, safely on its own branches, within your usage limits." }
   ],
   "tools": [
