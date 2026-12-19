@@ -39,8 +39,18 @@ function Update-Path {
     $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $user    = [Environment]::GetEnvironmentVariable('Path', 'User')
     $env:Path = "$machine;$user"
-    foreach ($extra in @("$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Programs\Ollama")) {
+    # Places installers put programs without (or before) adding them to PATH: winget's portable-app links (uv),
+    # Ollama, and Tesseract, whose installer never touches PATH.
+    foreach ($extra in @("$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links",
+                         "$env:LOCALAPPDATA\Programs\Ollama", "$env:ProgramFiles\Tesseract-OCR")) {
         if ((Test-Path $extra) -and ($env:Path -notlike "*$extra*")) { $env:Path += ";$extra" }
+    }
+}
+function Add-UserPath([string]$Dir) {
+    # Make a program found by every new terminal and app, not just this script.
+    $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if (($user -split ';') -notcontains $Dir) {
+        [Environment]::SetEnvironmentVariable('Path', ($user.TrimEnd(';') + ";$Dir").TrimStart(';'), 'User')
     }
 }
 function Invoke-Step([string]$What, [scriptblock]$Action) {
@@ -115,12 +125,19 @@ foreach ($t in $ws.tools) {
     if ($Check -or $SkipTools) { Say ("  MISSING  {0}" -f $t.name) Yellow; $results.Add([pscustomobject]@{ Item = $t.name; Status = 'missing' }); continue }
     if (-not (Has 'winget')) { throw "winget isn't available, so $($t.name) can't be installed automatically. Install it, then run this again." }
     Say ("  install  {0}..." -f $t.name) Yellow
-    [void](Invoke-Step "Install $($t.name)" { winget install --id $t.winget -e --silent --accept-source-agreements --accept-package-agreements })
+    $r = Invoke-Step "Install $($t.name)" { winget install --id $t.winget -e --silent --accept-source-agreements --accept-package-agreements }
     Update-Path
     if (Has $t.command) { Say ("  ok       {0}" -f $t.name) Green }
-    else { Say ("  FAILED   {0}: open a new terminal and run this again (Windows may need to finish the install)." -f $t.name) Red
+    elseif (-not $r.ok) {
+        Say ("  FAILED   {0}: {1}" -f $t.name, $r.error) Red
+        Say  "           If Windows asked for permission and it was declined, run this again and allow it." DarkGray
+        $results.Add([pscustomobject]@{ Item = $t.name; Status = 'install failed' }) }
+    else { Say ("  FAILED   {0}: installed, but Windows can't find it yet. Open a new terminal and run this again." -f $t.name) Red
            $results.Add([pscustomobject]@{ Item = $t.name; Status = 'install failed' }) }
 }
+# Tesseract's installer doesn't add itself to PATH; do it so The Informant (and new terminals) can find it.
+$tess = "$env:ProgramFiles\Tesseract-OCR"
+if (-not $Check -and (Test-Path (Join-Path $tess 'tesseract.exe'))) { Add-UserPath $tess }
 if (-not $Check -and -not (Has 'git')) { throw 'Git is required. Open a new terminal and run this again.' }
 $ghReady = $false
 if (Has 'gh') { $ErrorActionPreference = 'Continue'; $ghReady = ((& gh auth status 2>&1 | Out-String) -match 'Logged in'); $ErrorActionPreference = 'Stop' }
@@ -142,6 +159,13 @@ foreach ($p in $plan) {
                       $dirty = (& git -c safe.directory=* -C $dir status --porcelain 2>$null | Measure-Object).Count
                       if ($dirty) { "installed, $dirty unsaved change(s)" } else { 'installed' }
                   }
+        # A downloaded project whose build never finished shows "Not Found" pages in Orpheus, so say so.
+        if (Test-Path $dir) {
+            $unbuilt = @()
+            if ($p.build -contains 'uv' -and -not (Test-Path (Join-Path $dir '.venv'))) { $unbuilt += 'Python packages' }
+            if ($p.build -contains 'ui' -and -not (Test-Path (Join-Path $dir 'ui\dist\index.html'))) { $unbuilt += 'UI' }
+            if ($unbuilt) { $status += ", NOT BUILT ($($unbuilt -join ', ')): run setup again without -Check" }
+        }
         Say ("  {0,-16} {1}" -f $p.name, $status)
         $results.Add([pscustomobject]@{ Item = $p.name; Status = $status })
         continue
