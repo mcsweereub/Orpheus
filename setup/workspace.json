@@ -1,0 +1,40 @@
+{
+  "$comment": "Everything Orpheus Setup can install. Order matters: a project comes after anything it needs. 'path' is relative to the workspace root (default C:\\Code). 'build' steps: uv = uv sync, ui = npm install + npm run build in ui/, dotnet = dotnet build -c Release, orpheus = Orpheus's own installer.",
+  "version": 1,
+  "owner": "mcsweereub",
+  "projects": [
+    { "name": "Orpheus",         "repo": "Orpheus",         "path": "Orpheus",                      "build": ["orpheus"], "required": true,
+      "about": "The hub itself: apps, dashboard widgets, notes, Claude, and the modules below." },
+    { "name": "TheInformant",    "repo": "TheInformant",    "path": "PersonalApps\\TheInformant",    "build": ["uv"],
+      "about": "Researches UK companies (Companies House, websites, Wikipedia). Used by The Informant GUI, Covr and Questioner." },
+    { "name": "TheInformantGUI", "repo": "TheInformantGUI", "path": "PersonalApps\\TheInformantGUI", "build": ["uv", "ui"], "needs": ["TheInformant"],
+      "about": "The Informant's module: company profiles, charts and the network map." },
+    { "name": "Finigan",         "repo": "Finigan",         "path": "PersonalApps\\Finigan",         "build": ["uv", "ui"],
+      "about": "Personal finance from your bank statements: categories, budgets, recurring payments, forecasts." },
+    { "name": "Momentum",        "repo": "Momentum",        "path": "PersonalApps\\Momentum",        "build": ["uv", "ui"],
+      "about": "Habit tracker: streaks, targets, logging by voice or chat." },
+    { "name": "Scholar",         "repo": "Scholar",         "path": "PersonalApps\\Scholar",         "build": ["uv", "ui"],
+      "about": "Learn from your own questions: sources, exercises and spaced recall." },
+    { "name": "Questioner",      "repo": "Questioner",      "path": "PersonalApps\\Questioner",      "build": ["uv", "ui"],
+      "about": "Spoken practice conversations and mock interviews with reports." },
+    { "name": "Quizzler",        "repo": "Quizzler",        "path": "PersonalApps\\Quizzler",        "build": ["dotnet"],
+      "about": "Spaced-repetition quizzes on software engineering, in the tray." },
+    { "name": "Dealer",          "repo": "Dealer",          "path": "PersonalApps\\Dealer",          "build": ["uv", "ui"],
+      "about": "Flight deals: anywhere-sweeps and watches on trips you want." },
+    { "name": "Covr",            "repo": "Covr",            "path": "PersonalApps\\Covr",            "build": ["uv", "ui"], "private": true,
+      "about": "Cover letters researched and written with Claude." },
+    { "name": "Guardian",        "repo": "Guardian",        "path": "PersonalApps\\Guardian",        "build": ["uv"],
+      "about": "PC security helper: downloads guard, startup items, Defender status." },
+    { "name": "Privacy",         "repo": "Privacy",         "path": "PersonalApps\\Privacy",         "build": ["uv"],
+      "about": "Finds personal data in your files and checks app permissions." }
+  ],
+  "tools": [
+    { "name": "Git",          "command": "git",    "winget": "Git.Git",                   "required": true },
+    { "name": ".NET 10 SDK",  "command": "dotnet", "winget": "Microsoft.DotNet.SDK.10",   "required": true },
+    { "name": "uv (Python)",  "command": "uv",     "winget": "astral-sh.uv",              "required": true },
+    { "name": "Node.js",      "command": "node",   "winget": "OpenJS.NodeJS.LTS",         "required": true },
+    { "name": "GitHub CLI",   "command": "gh",     "winget": "GitHub.cli" },
+    { "name": "Ollama",       "command": "ollama", "winget": "Ollama.Ollama",             "about": "free local AI models, used when Claude isn't available" },
+    { "name": "Tesseract",    "command": "tesseract", "winget": "UB-Mannheim.TesseractOCR", "about": "reads scanned company accounts in The Informant" }
+  ]
+}
