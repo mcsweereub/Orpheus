@@ -35,13 +35,14 @@ $ManifestUrl = 'https://raw.githubusercontent.com/mcsweereub/Orpheus/main/setup/
 
 function Say([string]$Text, [string]$Color = 'Gray') { Write-Host $Text -ForegroundColor $Color }
 function Has([string]$Command) { [bool](Get-Command $Command -ErrorAction SilentlyContinue) }
+function Test-Tool($Tool) { if ($Tool.path) { Test-Path ([Environment]::ExpandEnvironmentVariables($Tool.path)) } else { Has $Tool.command } }
 function Update-Path {
     $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $user    = [Environment]::GetEnvironmentVariable('Path', 'User')
     $env:Path = "$machine;$user"
     # Places installers put programs without (or before) adding them to PATH: winget's portable-app links (uv),
     # Ollama, and Tesseract, whose installer never touches PATH.
-    foreach ($extra in @("$env:USERPROFILE\.local\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links",
+    foreach ($extra in @("$env:USERPROFILE\.local\bin", "$env:USERPROFILE\.cargo\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links",
                          "$env:LOCALAPPDATA\Programs\Ollama", "$env:ProgramFiles\Tesseract-OCR")) {
         if ((Test-Path $extra) -and ($env:Path -notlike "*$extra*")) { $env:Path += ";$extra" }
     }
@@ -110,24 +111,25 @@ $plan = @($ws.projects | Where-Object { $names.Contains($_.name) })   # keeps th
 Update-Path
 $results = New-Object System.Collections.Generic.List[object]
 Say "`nTools" Cyan
-$neededTools = @{ dotnet = $false; uv = $false; node = $false }
+$neededTools = @{ dotnet = $false; uv = $false; node = $false; cargo = $false }
 foreach ($p in $plan) {
     foreach ($b in $p.build) {
-        switch ($b) { 'uv' { $neededTools.uv = $true } 'ui' { $neededTools.node = $true } { $_ -in 'dotnet', 'orpheus' } { $neededTools.dotnet = $true } }
+        switch ($b) { 'uv' { $neededTools.uv = $true } 'ui' { $neededTools.node = $true } { $_ -in 'dotnet', 'orpheus' } { $neededTools.dotnet = $true } 'rust' { $neededTools.cargo = $true } }
     }
 }
 foreach ($t in $ws.tools) {
     $wanted = $t.required -or $WithOptional
-    if ($t.command -in 'dotnet', 'uv', 'node') { $wanted = $neededTools[$t.command] }
+    if ($t.command -in 'dotnet', 'uv', 'node', 'cargo') { $wanted = $neededTools[$t.command] }
+    if ($t.path) { $wanted = $neededTools.cargo }   # the C++ Build Tools are only for Rust projects
     if ($t.command -eq 'git') { $wanted = $true }
-    if (Has $t.command) { Say ("  ok       {0}" -f $t.name) Green; continue }
+    if (Test-Tool $t) { Say ("  ok       {0}" -f $t.name) Green; continue }
     if (-not $wanted) { Say ("  -        {0} (optional: {1})" -f $t.name, $t.about) DarkGray; continue }
     if ($Check -or $SkipTools) { Say ("  MISSING  {0}" -f $t.name) Yellow; $results.Add([pscustomobject]@{ Item = $t.name; Status = 'missing' }); continue }
     if (-not (Has 'winget')) { throw "winget isn't available, so $($t.name) can't be installed automatically. Install it, then run this again." }
     Say ("  install  {0}..." -f $t.name) Yellow
-    $r = Invoke-Step "Install $($t.name)" { winget install --id $t.winget -e --silent --accept-source-agreements --accept-package-agreements }
+    $extraArgs = if ($t.override) { @('--override', $t.override) } else { @() }
     Update-Path
-    if (Has $t.command) { Say ("  ok       {0}" -f $t.name) Green }
+    if (Test-Tool $t) { Say ("  ok       {0}" -f $t.name) Green }
     elseif (-not $r.ok) {
         Say ("  FAILED   {0}: {1}" -f $t.name, $r.error) Red
         Say  "           If Windows asked for permission and it was declined, run this again and allow it." DarkGray
@@ -164,6 +166,7 @@ foreach ($p in $plan) {
             $unbuilt = @()
             if ($p.build -contains 'uv' -and -not (Test-Path (Join-Path $dir '.venv'))) { $unbuilt += 'Python packages' }
             if ($p.build -contains 'ui' -and -not (Test-Path (Join-Path $dir 'ui\dist\index.html'))) { $unbuilt += 'UI' }
+            if ($p.build -contains 'rust' -and -not (Test-Path (Join-Path $dir 'bin'))) { $unbuilt += 'program' }
             if ($unbuilt) { $status += ", NOT BUILT ($($unbuilt -join ', ')): run setup again without -Check" }
         }
         Say ("  {0,-16} {1}" -f $p.name, $status)
@@ -201,6 +204,7 @@ foreach ($p in $plan) {
                             if (Test-Path 'package-lock.json') { npm ci --no-audit --no-fund --loglevel=error } else { npm install --no-audit --no-fund --loglevel=error }
                             if ($LASTEXITCODE -eq 0) { npm run build --silent } } finally { Pop-Location } } }
             'dotnet'  { Invoke-Step 'dotnet build' { dotnet build $dir -c Release --nologo -v quiet } }
+            'rust'    { Invoke-Step 'Rust build' { & (Join-Path $dir 'scripts\install.ps1') } }
             'orpheus' { Invoke-Step 'Orpheus install' {
                             $installArgs = @{ InstallDir = $Root; NoLaunch = $true }
                             & (Join-Path $dir 'scripts\install.ps1') @installArgs } }

@@ -1,5 +1,5 @@
 {
-  "$comment": "Everything Orpheus Setup can install. Order matters: a project comes after anything it needs. 'path' is relative to the workspace root (default C:\\Code). 'build' steps: uv = uv sync, ui = npm install + npm run build in ui/, dotnet = dotnet build -c Release, orpheus = Orpheus's own installer.",
+  "$comment": "Everything Orpheus Setup can install. Order matters: a project comes after anything it needs. 'path' is relative to the workspace root (default C:\\Code). 'build' steps: uv = uv sync, ui = npm install + npm run build in ui/, dotnet = dotnet build -c Release, rust = the project's scripts\\install.ps1 (cargo build), orpheus = Orpheus's own installer. A tool with 'path' is found by that file instead of a command; 'override' is passed to its installer.",
   "version": 1,
   "owner": "mcsweereub",
   "projects": [
@@ -26,13 +26,18 @@
     { "name": "Guardian",        "repo": "Guardian",        "path": "PersonalApps\\Guardian",        "build": ["uv"],
       "about": "PC security helper: downloads guard, startup items, Defender status." },
     { "name": "Privacy",         "repo": "Privacy",         "path": "PersonalApps\\Privacy",         "build": ["uv"],
-      "about": "Finds personal data in your files and checks app permissions." }
+      "about": "Finds personal data in your files and checks app permissions." },
+    { "name": "NightShift",      "repo": "NightShift",      "path": "PersonalApps\\NightShift",      "build": ["rust"],
+      "about": "Runs queued Claude Code work while you're away, safely on its own branches, within your usage limits." }
   ],
   "tools": [
     { "name": "Git",          "command": "git",    "winget": "Git.Git",                   "required": true },
     { "name": "PowerShell 7", "command": "pwsh",   "winget": "Microsoft.PowerShell",      "required": true },
     { "name": ".NET 10 SDK",  "command": "dotnet", "winget": "Microsoft.DotNet.SDK.10",   "required": true },
     { "name": "uv (Python)",  "command": "uv",     "winget": "astral-sh.uv",              "required": true },
+    { "name": "Rust",         "command": "cargo",  "winget": "Rustlang.Rustup",           "required": true },
+    { "name": "C++ Build Tools", "command": "", "path": "%ProgramFiles(x86)%\\Microsoft Visual Studio\\Installer\\vswhere.exe", "winget": "Microsoft.VisualStudio.BuildTools", "required": true,
+      "override": "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended", "about": "compiler Rust needs on Windows" },
     { "name": "Node.js",      "command": "node",   "winget": "OpenJS.NodeJS.LTS",         "required": true },
     { "name": "GitHub CLI",   "command": "gh",     "winget": "GitHub.cli" },
     { "name": "Ollama",       "command": "ollama", "winget": "Ollama.Ollama",             "about": "free local AI models, used when Claude isn't available" },

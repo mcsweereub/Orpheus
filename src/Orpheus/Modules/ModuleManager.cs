@@ -167,6 +167,7 @@ public static class ModuleManager
         "folder" => "",
         "shield" or "security" => "",
         "lock" or "privacy" => "",
+        "moon" or "night" => "\uE708",
         _ => "",
     };
 }
