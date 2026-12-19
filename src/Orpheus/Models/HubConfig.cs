@@ -17,6 +17,8 @@ public class HubConfig
     public NotesSettings Notes { get; set; } = new();
     /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with Orpheus are kept running.</summary>
     public int ModuleIdleStopMinutes { get; set; }
+    /// <summary>Order the sidebar's modules by how often they're opened (recent use counts more) instead of the list order.</summary>
+    public bool ModulesByUse { get; set; }
 
     public bool MinimizeOnLaunch { get; set; }
     public bool HotkeyEnabled { get; set; } = true;
@@ -68,6 +70,8 @@ public class ModuleEntry
     /// <summary>SHA-256 of the manifest the user approved. If the manifest changes, Orpheus asks again before running it.</summary>
     public string ApprovedHash { get; set; } = "";
     public bool AutoStart { get; set; }
+    /// <summary>When its page was opened (UTC, the latest 60), for ordering the sidebar by use.</summary>
+    public List<DateTime> Opens { get; set; } = new();
 }
 
 public class WidgetConfig

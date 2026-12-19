@@ -101,6 +101,41 @@ public static class ModuleManager
         ModulesChanged?.Invoke();
     }
 
+    /// <summary>Counts an opening of a module's page, for ordering the sidebar by use.</summary>
+    public static void RecordOpen(ModuleEntry entry)
+    {
+        entry.Opens.Add(DateTime.UtcNow);
+        if (entry.Opens.Count > 60) entry.Opens.RemoveRange(0, entry.Opens.Count - 60);
+        ConfigService.SaveSoon();
+    }
+
+    /// <summary>How much a module is used: each opening counts, halving in weight every 7 days.</summary>
+    public static double UseScore(ModuleEntry entry)
+    {
+        var now = DateTime.UtcNow;
+        return entry.Opens.Sum(t => Math.Pow(0.5, Math.Max(0, (now - t).TotalDays) / 7));
+    }
+
+    /// <summary>
+    /// The sidebar's order: the list order, or most used first when "order by use" is on (ties keep the
+    /// list order). Worked out when the sidebar is built, so items don't jump around under the mouse.
+    /// </summary>
+    public static IReadOnlyList<ModuleHost> SidebarOrder()
+    {
+        var all = All;
+        if (!ConfigService.Current.ModulesByUse) return all;
+        return all.Select((h, i) => (h, i, score: UseScore(h.Entry)))
+                  .OrderByDescending(x => x.score).ThenBy(x => x.i)
+                  .Select(x => x.h).ToList();
+    }
+
+    public static void SetOrderByUse(bool on)
+    {
+        ConfigService.Current.ModulesByUse = on;
+        ConfigService.Save();
+        ModulesChanged?.Invoke();
+    }
+
     public static void StopAll()
     {
         foreach (var h in Hosts.Values) h.Stop();
@@ -159,15 +194,25 @@ public static class ModuleManager
         }
     }
 
+    /// <summary>Segoe Fluent Icons glyph for a manifest's "icon" name. Each built-in module has its own.</summary>
     public static string Glyph(string? icon) => icon switch
     {
-        "network" or "globe" or "web" => "",
-        "chart" or "stats" => "",
-        "code" => "",
-        "folder" => "",
-        "shield" or "security" => "",
-        "lock" or "privacy" => "",
+        "network" or "globe" or "web" => "\uE774",
+        "chart" or "stats" => "\uE9D2",
+        "code" => "\uE943",
+        "folder" => "\uE8B7",
+        "shield" or "security" => "\uE83D",
+        "lock" or "privacy" => "\uE72E",
         "moon" or "night" => "\uE708",
-        _ => "",
+        "mic" or "microphone" => "\uE720",
+        "file-text" or "document" => "\uE8A5",
+        "wallet" or "money" => "\uE8C7",
+        "graduation-cap" or "education" => "\uE7BE",
+        "activity" or "health" => "\uE95E",
+        "plane" or "airplane" or "travel" => "\uE709",
+        "lightbulb" or "quiz" => "\uEA80",
+        "search" => "\uE721",
+        "calendar" => "\uE787",
+        _ => "\uE71D",
     };
 }

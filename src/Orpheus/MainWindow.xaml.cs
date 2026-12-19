@@ -117,6 +117,7 @@ public partial class MainWindow : Window
     {
         if (Host == null) return;
         var tag = (sender as RadioButton)?.Tag as string ?? "";
+        if (!tag.StartsWith("module:")) _shownModule = null;
         if (tag.StartsWith("module:"))
         {
             ShowModule(tag["module:".Length..]);
@@ -142,9 +143,14 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The module page on screen, so re-showing it (e.g. after the sidebar rebuilds) isn't counted as a new opening.</summary>
+    string? _shownModule;
+
     void ShowModule(string id)
     {
         if (ModuleManager.Find(id) is not { } host) { Navigate("Dashboard"); return; }
+        if (_shownModule != id) ModuleManager.RecordOpen(host.Entry);
+        _shownModule = id;
         if (!_moduleViews.TryGetValue(id, out var view))
         {
             view = new ModuleView(host);
@@ -195,7 +201,7 @@ public partial class MainWindow : Window
     {
         var current = ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Tag as string;
         ModulesPanel.Children.Clear();
-        var hosts = ModuleManager.All;
+        var hosts = ModuleManager.SidebarOrder();
 
         // Drop pages of modules that were removed.
         foreach (var id in _moduleViews.Keys.Where(id => hosts.All(h => h.Entry.Id != id)).ToList())

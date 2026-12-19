@@ -31,6 +31,17 @@ public partial class SettingsView
             ModulesList.Children.Add(none);
             return;
         }
+
+        var byUse = new CheckBox
+        {
+            Content = "Order the sidebar by how often I use each module (recent use counts more; re-sorted when Orpheus starts)",
+            IsChecked = ConfigService.Current.ModulesByUse,
+            Margin = new Thickness(0, 0, 0, 14),
+        };
+        byUse.Click += (_, _) => ModuleManager.SetOrderByUse(byUse.IsChecked == true);
+        ModulesList.Children.Add(byUse);
+        bool manual = !ConfigService.Current.ModulesByUse;
+
         for (int index = 0; index < hosts.Count; index++)
         {
             var host = hosts[index];
@@ -43,7 +54,8 @@ public partial class SettingsView
             var down = Ui.IconButton("", $"Move {entry.Name} down", () => ModuleManager.Move(entry, +1));
             up.IsEnabled = index > 0;
             down.IsEnabled = index < hosts.Count - 1;
-            if (hosts.Count > 1) { order.Children.Add(up); order.Children.Add(down); }
+            if (hosts.Count > 1 && manual) { order.Children.Add(up); order.Children.Add(down); }
+            else order.Width = hosts.Count > 1 ? 28 : 0; // keep rows lined up
             DockPanel.SetDock(order, Dock.Left);
             row.Children.Add(order);
 

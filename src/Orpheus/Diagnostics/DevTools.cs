@@ -411,7 +411,7 @@ public static class DevTools
         {
             double ow = w.Width, oh = w.Height;
             w.Navigate("Dashboard");
-            foreach (var (name, cw, ch) in new[] { ("big", 1720.0, 1040.0), ("small", 1020.0, 760.0), ("ultrawide", 3440.0, 1390.0), ("ultrawide-half", 1720.0, 1390.0) })
+            foreach (var (name, cw, ch) in new[] { ("big", 1720.0, 1040.0), ("small", 1020.0, 760.0), ("ultrawide", 3440.0, 1390.0), ("ultrawide-half", 1720.0, 1390.0), ("short", 1020.0, 560.0) })
             {
                 w.Width = cw; w.Height = ch;
                 await Task.Delay(1200);

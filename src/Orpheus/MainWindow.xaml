@@ -110,6 +110,8 @@
                     <TextBlock DockPanel.Dock="Bottom" x:Name="HintText" FontSize="11.5" Margin="10,12,0,0"
                                Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
 
+                    <!-- Scrolls when the window is too short for every page and module (small screens). -->
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-6,0" Padding="0,0,6,0">
                     <StackPanel>
                         <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Dashboard" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
@@ -150,6 +152,7 @@
                                    Foreground="{DynamicResource SubTextBrush}"/>
                         <StackPanel x:Name="RecentPanel"/>
                     </StackPanel>
+                    </ScrollViewer>
                 </DockPanel>
             </Border>
 
