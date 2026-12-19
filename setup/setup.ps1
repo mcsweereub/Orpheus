@@ -197,8 +197,7 @@ if ($ClaudeConfig -and -not $Check) {
         else { [void](Invoke-Step 'Download' { gh repo clone "$owner/$ClaudeConfig" $cc -- -q }) }
     } else { [void](Invoke-Step 'Update' { git -C $cc pull -q --rebase --autostash }) }
     if (Test-Path (Join-Path $cc 'scripts\install.ps1')) {
-        & (Join-Path $cc 'scripts\install.ps1') | ForEach-Object { Say "  $_" }
-        Say '  Add the sync hooks from its README to ~/.claude/settings.json if this PC does not have them yet.' DarkGray
+        & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $cc 'scripts\install.ps1') | ForEach-Object { Say "  $_" }
     }
 }
 

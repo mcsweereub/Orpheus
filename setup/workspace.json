@@ -30,6 +30,7 @@
   ],
   "tools": [
     { "name": "Git",          "command": "git",    "winget": "Git.Git",                   "required": true },
+    { "name": "PowerShell 7", "command": "pwsh",   "winget": "Microsoft.PowerShell",      "required": true },
     { "name": ".NET 10 SDK",  "command": "dotnet", "winget": "Microsoft.DotNet.SDK.10",   "required": true },
     { "name": "uv (Python)",  "command": "uv",     "winget": "astral-sh.uv",              "required": true },
     { "name": "Node.js",      "command": "node",   "winget": "OpenJS.NodeJS.LTS",         "required": true },
