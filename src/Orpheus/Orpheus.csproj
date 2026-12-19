@@ -24,7 +24,7 @@
   <ItemGroup>
     <!-- The chat page and xterm.js, served to the embedded browser from inside the exe. -->
     <EmbeddedResource Include="Assets\claude\*.html;Assets\claude\*.js;Assets\claude\*.css" LogicalName="claude/%(Filename)%(Extension)" />
-    <!-- The Notes page, built from notes-editor (npm run build there). -->
+    <!-- The Notes page, built from notes-editor (src/notes-editor: npm run build). -->
     <EmbeddedResource Include="Assets\notes\*.html;Assets\notes\*.js;Assets\notes\*.css" LogicalName="notes/%(Filename)%(Extension)" />
   </ItemGroup>
 

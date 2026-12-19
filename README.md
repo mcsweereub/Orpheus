@@ -19,7 +19,7 @@ Run `scripts/install.ps1` again at any time to update the installed copy after m
 ```
 Orpheus.sln
 scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates the app icon)
-notes-editor/            notes editor source (Milkdown). npm install, then npm run build writes src/Orpheus/Assets/notes
+src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/Orpheus/
   App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, global hotkey
   Assets/                      app icon; claude/ (chat page, xterm.js) and notes/ (built editor), embedded in the exe
@@ -31,8 +31,8 @@ src/Orpheus/
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
   Controls/                    GridPackPanel (dashboard grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
-  Helpers/                     UI factory helpers, themed dialogs, converters
-  Views/Pages/                 Dashboard, Apps, Settings, ModuleView (embedded module UI), ClaudeView (chat), NotesView
+  Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme)
+  Views/Pages/                 Dashboard, Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
   Views/Dialogs/               Add widget, Add/edit app, Import from Start Menu
   Widgets/                     WidgetBase, WidgetRegistry and the built-in widgets
   Diagnostics/                 --selftest, --capture and --moduletest developer checks
@@ -192,7 +192,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   the orpheus tools only pass data on to your own local modules. Files you attach are read by Claude Code, so their
   contents are part of your Claude conversation (processed by Anthropic, like anything else you share with Claude). The chat page is served
   from inside the exe and can't navigate anywhere else.
-- **Developer switches** (`--selftest`, `--capture`, `MYHUB_DATA`) exist only in Debug builds, not in the installed exe.
+- **Developer switches** (`--selftest`, `--capture`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
 - Settings (including notes and to-dos) are stored as plain JSON in your profile, protected by normal
   Windows account permissions. Don't keep passwords in the Notes widget.
 
@@ -217,8 +217,8 @@ Open `Orpheus.sln` in Visual Studio or Rider, or from a terminal:
 cd src/Orpheus
 dotnet run
 # Checks that don't touch your real settings:
-$env:MYHUB_DATA = "$env:TEMP\myhub-test"
-dotnet run -- --selftest $env:TEMP\myhub-test\out   # services, icons, app scan -> selftest.txt
-dotnet run -- --capture  $env:TEMP\myhub-test\shots # renders each page to PNG
+$env:ORPHEUS_DATA = "$env:TEMP\orpheus-test"
+dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app scan -> selftest.txt
+dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
 ```

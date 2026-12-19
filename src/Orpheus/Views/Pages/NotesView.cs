@@ -21,8 +21,7 @@ namespace Orpheus.Views.Pages;
 /// </summary>
 public sealed class NotesView : UserControl
 {
-    const string Origin = "https://myhub-notes.local/";
-    static Task<CoreWebView2Environment>? _environment;
+    const string Origin = "https://orpheus-notes.local/";
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     readonly Grid _body = new();
@@ -92,15 +91,8 @@ public sealed class NotesView : UserControl
     void OnThemeChanged() => Dispatcher.BeginInvoke(async () =>
     {
         if (_web?.CoreWebView2 is not { } core) return;
-        try
-        {
-            var script = ModuleView.ThemeScript();
-            if (_themeScriptId != null) core.RemoveScriptToExecuteOnDocumentCreated(_themeScriptId);
-            _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
-            await core.ExecuteScriptAsync(script);
-            if (Application.Current.Resources["BgColor"] is Color bg) _web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, bg.R, bg.G, bg.B);
-        }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
+        _themeScriptId = await EmbeddedWeb.ApplyTheme(core, _themeScriptId, runNow: true);
+        EmbeddedWeb.SetBackground(_web, "BgColor");
     });
 
     async Task EnsureWebView()
@@ -110,36 +102,21 @@ public sealed class NotesView : UserControl
         try
         {
             var web = new WebView2 { Visibility = Visibility.Hidden };
-            if (Application.Current.Resources["BgColor"] is Color bg) web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, bg.R, bg.G, bg.B);
+            EmbeddedWeb.SetBackground(web, "BgColor");
             _body.Children.Add(web);
-            _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(ConfigService.LocalDataDir, "WebView2"));
-            await web.EnsureCoreWebView2Async(await _environment);
+            await web.EnsureCoreWebView2Async(await EmbeddedWeb.Environment());
             var core = web.CoreWebView2;
             Lockdown(core);
-            _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(ModuleView.ThemeScript());
+            _themeScriptId = await EmbeddedWeb.ApplyTheme(core, null, runNow: false);
+            // Every request is answered from inside the exe, so the page can't reach the network.
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-            core.WebResourceRequested += (_, e) => e.Response = Serve(core.Environment, e.Request.Uri);
+            core.WebResourceRequested += (_, e) => e.Response = EmbeddedWeb.Serve(core.Environment, e.Request.Uri, Origin, "notes");
             core.WebMessageReceived += OnMessage;
             core.NavigationCompleted += (_, _) => { web.Visibility = Visibility.Visible; _message.Visibility = Visibility.Collapsed; };
             _web = web;
             core.Navigate(Origin + "notes.html");
         }
         finally { _initialising = false; }
-    }
-
-    static readonly Dictionary<string, string> Types = new() { [".html"] = "text/html", [".js"] = "text/javascript", [".css"] = "text/css" };
-
-    /// <summary>Only the page's own files, from inside the exe. Anything else (the network included) gets nothing.</summary>
-    static CoreWebView2WebResourceResponse Serve(CoreWebView2Environment env, string uri)
-    {
-        if (!uri.StartsWith(Origin, StringComparison.Ordinal)) return env.CreateWebResourceResponse(null, 403, "Forbidden", "");
-        var name = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.AbsolutePath.TrimStart('/') : "";
-        var stream = name.Length > 0 && !name.Contains('/') && !name.Contains("..")
-            ? Assembly.GetExecutingAssembly().GetManifestResourceStream("notes/" + name)
-            : null;
-        if (stream == null) return env.CreateWebResourceResponse(null, 404, "Not Found", "");
-        var type = Types.GetValueOrDefault(Path.GetExtension(name), "application/octet-stream");
-        return env.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {type}; charset=utf-8\r\nCache-Control: no-store");
     }
 
     void Lockdown(CoreWebView2 core)

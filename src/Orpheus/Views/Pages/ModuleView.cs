@@ -19,8 +19,6 @@ namespace Orpheus.Views.Pages;
 /// </summary>
 public sealed class ModuleView : UserControl
 {
-    static Task<CoreWebView2Environment>? _environment;
-
     readonly ModuleHost _host;
     readonly Grid _body = new();
     readonly StackPanel _overlay = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560 };
@@ -179,11 +177,9 @@ public sealed class ModuleView : UserControl
         try
         {
             var web = new WebView2 { Visibility = Visibility.Collapsed };
-            if (Application.Current.Resources["BgColor"] is Color bg)
-                web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, bg.R, bg.G, bg.B);
+            EmbeddedWeb.SetBackground(web, "BgColor");
             _body.Children.Insert(0, web);
-            _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(ConfigService.LocalDataDir, "WebView2"));
-            await web.EnsureCoreWebView2Async(await _environment);
+            await web.EnsureCoreWebView2Async(await EmbeddedWeb.Environment());
             Lockdown(web.CoreWebView2);
             _web = web;
             await ApplyTheme(web.CoreWebView2, reloaded: true);
@@ -195,12 +191,7 @@ public sealed class ModuleView : UserControl
         finally { _initialising = false; }
     }
 
-    // -- hub theme ------------------------------------------------------------------------------------
-    // Module pages get Orpheus's colours as CSS custom properties on <html> (--hub-bg, --hub-surface,
-    // --hub-surface-alt, --hub-line, --hub-text, --hub-subtext, --hub-accent, --hub-accent-soft,
-    // --hub-on-accent, --hub-radius, --hub-radius-small, --hub-font), data-hub-theme="dark|light", and a
-    // "hubtheme" event on window when they change. Only colours and sizes are passed, never data. A module
-    // that doesn't use them is unaffected.
+    // Module pages get Orpheus's colours (see EmbeddedWeb.ThemeScript for the CSS variables they can use).
     string? _themeScriptId;
 
     void OnThemeChanged() => Dispatcher.BeginInvoke(async () =>
@@ -208,55 +199,8 @@ public sealed class ModuleView : UserControl
         if (_web?.CoreWebView2 is { } core) await ApplyTheme(core, reloaded: false);
     });
 
-    async Task ApplyTheme(CoreWebView2 core, bool reloaded)
-    {
-        var script = ThemeScript();
-        try
-        {
-            // Pages loaded from now on get it before anything is drawn (no flash of the module's own colours)...
-            if (_themeScriptId != null) core.RemoveScriptToExecuteOnDocumentCreated(_themeScriptId);
-            _themeScriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(script);
-            // ...and the page that's open now changes straight away.
-            if (!reloaded) await core.ExecuteScriptAsync(script);
-        }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException) { }
-    }
-
-    internal static string ThemeScript()
-    {
-        var r = Application.Current.Resources;
-        static string Hex(object? o) => o is SolidColorBrush b ? $"#{b.Color.R:X2}{b.Color.G:X2}{b.Color.B:X2}" : "";
-        static string Rgba(object? o) => o is SolidColorBrush b
-            ? $"rgba({b.Color.R},{b.Color.G},{b.Color.B},{(b.Color.A / 255.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)})" : "";
-        var bg = r["BgColor"] is Color c ? c : Colors.Black;
-        double radius = r["Radius"] is CornerRadius cr ? cr.TopLeft : 8;
-        double small = r["RadiusSmall"] is CornerRadius cs ? cs.TopLeft : 5;
-        string font = r["HubFont"] is FontFamily f ? f.Source : "Segoe UI";
-        var vars = new Dictionary<string, string>
-        {
-            ["--hub-bg"] = $"#{bg.R:X2}{bg.G:X2}{bg.B:X2}",
-            ["--hub-surface"] = Hex(r["SurfaceSolidBrush"]),
-            ["--hub-surface-alt"] = Hex(r["SurfaceAltBrush"]),
-            ["--hub-line"] = Hex(r["LineBrush"]),
-            ["--hub-text"] = Hex(r["TextBrush"]),
-            ["--hub-subtext"] = Hex(r["SubTextBrush"]),
-            ["--hub-accent"] = Hex(r["AccentBrush"]),
-            ["--hub-accent-soft"] = Rgba(r["AccentSoftBrush"]),
-            ["--hub-on-accent"] = Hex(r["OnAccentBrush"]),
-            ["--hub-radius"] = $"{radius:0}px",
-            ["--hub-radius-small"] = $"{small:0}px",
-            ["--hub-font"] = $"\"{font.Replace("\"", "")}\", \"Segoe UI\", system-ui, sans-serif",
-        };
-        string mode = ThemeService.Luminance(bg) > 0.5 ? "light" : "dark";
-        string json = System.Text.Json.JsonSerializer.Serialize(new { mode, vars });
-        // At document creation <html> may not exist yet, so wait for it.
-        return "(()=>{const t=" + json + ";const go=()=>{const r=document.documentElement;if(!r)return false;" +
-               "for(const[k,v] of Object.entries(t.vars)){if(v)r.style.setProperty(k,v);}" +
-               "r.setAttribute('data-hub-theme',t.mode);window.__hubTheme=t;" +
-               "try{window.dispatchEvent(new CustomEvent('hubtheme',{detail:t}));}catch(e){}return true;};" +
-               "if(!go()){const o=new MutationObserver(()=>{if(go())o.disconnect();});o.observe(document,{childList:true});" +
-               "document.addEventListener('DOMContentLoaded',go,{once:true});}})();";
-    }
+    async Task ApplyTheme(CoreWebView2 core, bool reloaded) =>
+        _themeScriptId = await EmbeddedWeb.ApplyTheme(core, _themeScriptId, runNow: !reloaded);
 
     void Lockdown(CoreWebView2 core)
     {

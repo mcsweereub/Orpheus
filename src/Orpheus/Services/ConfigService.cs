@@ -10,7 +10,7 @@ public static class ConfigService
 #if DEBUG
     // Debug builds can point at a scratch folder for testing. Release builds always use %APPDATA%.
     public static string DataDir { get; } =
-        Environment.GetEnvironmentVariable("MYHUB_DATA") is { Length: > 0 } custom
+        Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } custom
             ? custom
             : AppFolder(Environment.SpecialFolder.ApplicationData);
 #else
@@ -22,7 +22,7 @@ public static class ConfigService
     /// <summary>Machine-local data (module logs, embedded browser profile): %LOCALAPPDATA%\Orpheus.</summary>
     public static string LocalDataDir { get; } =
 #if DEBUG
-        Environment.GetEnvironmentVariable("MYHUB_DATA") is { Length: > 0 } scratch ? Path.Combine(scratch, "local") :
+        Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } scratch ? Path.Combine(scratch, "local") :
 #endif
         AppFolder(Environment.SpecialFolder.LocalApplicationData);
 

@@ -39,7 +39,7 @@ public class AnimatedBackground : FrameworkElement
 #if DEBUG
     /// <summary>Capture tool: pretend the mouse is here.</summary>
     internal Point? TestMouse { get; set; }
-    internal BgEffect? Effect => _effect;
+    internal BgEffect? CurrentEffect => _effect;
 #endif
 
     public AnimatedBackground()

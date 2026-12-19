@@ -1,5 +1,5 @@
 {
-  "name": "myhub-notes-editor",
+  "name": "orpheus-notes-editor",
   "private": true,
   "version": "1.0.0",
   "description": "Orpheus's Notes page (bundled into the exe as Assets/notes).",

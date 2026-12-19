@@ -119,12 +119,14 @@ public static class NotesStore
     static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
         { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3" };
 
+    /// <summary>Characters Windows won't allow in a file name, plus those Obsidian links treat specially.</summary>
+    static readonly HashSet<char> BadNameChars = Path.GetInvalidFileNameChars().Concat(['#', '^', '[', ']', '|']).ToHashSet();
+
     /// <summary>A title made safe as a file name (Obsidian shows the file name, so keep it readable).</summary>
     public static string SafeName(string title)
     {
-        var bad = Path.GetInvalidFileNameChars().Concat(['#', '^', '[', ']', '|']).ToHashSet();
         var sb = new StringBuilder();
-        foreach (var ch in title.Trim()) sb.Append(bad.Contains(ch) || char.IsControl(ch) ? ' ' : ch);
+        foreach (var ch in title.Trim()) sb.Append(BadNameChars.Contains(ch) || char.IsControl(ch) ? ' ' : ch);
         var name = string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
         if (name.Length > 100) name = name[..100].TrimEnd('.', ' ');
         if (Reserved.Contains(name)) name += "_";
@@ -149,22 +151,41 @@ public static class NotesStore
 
     // ------------------------------------------------------------ reading
 
+    /// <summary>
+    /// Each note's details as last read, by full path. List() runs on every change, every Find and every Claude or
+    /// module request, so only files whose version (write time and size) changed are read and parsed again.
+    /// </summary>
+    static readonly Dictionary<string, NoteInfo> InfoCache = new(StringComparer.OrdinalIgnoreCase);
+
     public static List<NoteInfo> List()
     {
         var root = Folder;
         if (!Directory.Exists(root)) return new();
         var list = new List<NoteInfo>();
-        foreach (var full in EnumerateNotes(root).Take(MaxNotes))
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        lock (InfoCache)
         {
-            try
+            foreach (var full in EnumerateNotes(root).Take(MaxNotes))
             {
-                var note = NoteFile.Parse(File.ReadAllText(full), Path.GetFileNameWithoutExtension(full));
-                var rel = Relative(full);
-                var fi = new FileInfo(full);
-                list.Add(new NoteInfo(rel, note.Title, FolderOf(rel), note.Tags, note.Sources, note.Created, note.Updated, fi.Length, VersionOf(full)));
+                try
+                {
+                    var fi = new FileInfo(full);
+                    var version = $"{fi.LastWriteTimeUtc.Ticks:x}-{fi.Length:x}";
+                    seen.Add(full);
+                    if (!InfoCache.TryGetValue(full, out var info) || info.Version != version)
+                    {
+                        var note = NoteFile.Parse(File.ReadAllText(full), Path.GetFileNameWithoutExtension(full));
+                        var rel = Relative(full);
+                        info = new NoteInfo(rel, note.Title, FolderOf(rel), note.Tags, note.Sources, note.Created, note.Updated, fi.Length, version);
+                        InfoCache[full] = info;
+                    }
+                    list.Add(info);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            // Forget deleted and renamed notes (and everything from a previous notes folder).
+            foreach (var gone in InfoCache.Keys.Where(k => !seen.Contains(k)).ToList()) InfoCache.Remove(gone);
         }
         return list.OrderByDescending(n => n.Updated).ToList();
     }
@@ -179,9 +200,13 @@ public static class NotesStore
             .OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    static IEnumerable<string> EnumerateNotes(string root) =>
-        Directory.EnumerateFiles(root, "*.md", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true })
-            .Where(f => !Relative(f).Split('/').Any(p => p.StartsWith('.')));
+    /// <summary>Every note file, skipping hidden folders and files (".obsidian", ".trash" and the like).</summary>
+    static IEnumerable<string> EnumerateNotes(string root)
+    {
+        var full = Path.GetFullPath(root);
+        return Directory.EnumerateFiles(full, "*.md", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true })
+            .Where(f => !Path.GetRelativePath(full, f).Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.')));
+    }
 
     static string FolderOf(string rel) => rel.Contains('/') ? rel[..rel.LastIndexOf('/')] : "";
 
@@ -216,7 +241,8 @@ public static class NotesStore
         foreach (var full in EnumerateNotes(Folder).Take(MaxNotes))
         {
             string text;
-            try { text = File.ReadAllText(full); } catch (IOException) { continue; }
+            try { text = File.ReadAllText(full); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
             var note = NoteFile.Parse(text, Path.GetFileNameWithoutExtension(full));
             var hay = note.Title + "\n" + string.Join(' ', note.Tags.Select(t => "#" + t)) + "\n" + note.Body;
             if (!words.All(w => hay.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;

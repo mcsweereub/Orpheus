@@ -2,7 +2,7 @@
 import * as esbuild from "esbuild";
 import { copyFileSync, mkdirSync } from "node:fs";
 
-const out = "../src/Orpheus/Assets/notes";
+const out = "../Orpheus/Assets/notes";
 mkdirSync(out, { recursive: true });
 
 await esbuild.build({

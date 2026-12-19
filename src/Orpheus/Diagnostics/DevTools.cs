@@ -14,7 +14,7 @@ namespace Orpheus.Diagnostics;
 /// Developer checks. Not shown in the UI:
 ///   Orpheus.exe --selftest &lt;dir&gt;   exercise services and write a report + sample icons
 ///   Orpheus.exe --capture &lt;dir&gt;    render each page to PNG and exit
-/// Set MYHUB_DATA to a scratch folder to keep your real settings untouched.
+/// Set ORPHEUS_DATA to a scratch folder to keep your real settings untouched.
 /// </summary>
 public static class DevTools
 {
@@ -225,7 +225,7 @@ public static class DevTools
 
         // Claude page chrome (header pickers, composer buttons) without starting Claude Code: the view is built
         // but never activated, so no browser or session starts. The model menu is opened to check it too.
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_CLAUDE") == "1")
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_CLAUDE") == "1")
         {
             var cv = new Views.Pages.ClaudeView();
             var host = new System.Windows.Controls.Border { Child = cv, Width = 1100, Height = 640 };
@@ -253,7 +253,7 @@ public static class DevTools
         }
 
         // Health, notifications, usage and backup settings; the low-memory banner (with made-up numbers) and the bell.
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_FEATURES") == "1")
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_FEATURES") == "1")
         {
             Services.NotificationCenter.Post("Test alert", "A notification posted by the capture test.", popup: false);
             w.ShowMemoryBannerForTest(new Services.MemoryWatch.Report(900, 16057,
@@ -278,7 +278,7 @@ public static class DevTools
             var rtb = new RenderTargetBitmap(380, 300, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(box);
             SavePng(rtb, Path.Combine(dir, "Feature-feed.png"));
-            if (Environment.GetEnvironmentVariable("MYHUB_TEST_BACKUP") is { Length: > 0 } backupDir)
+            if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_BACKUP") is { Length: > 0 } backupDir)
             {
                 ConfigService.Current.Backup.Folder = backupDir;
                 ConfigService.Current.Backup.Keep = 2;
@@ -297,7 +297,7 @@ public static class DevTools
         }
 
         // Wheel scrolling: small touchpad-style events should move a little, a mouse notch about 48px, and both glide.
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_SCROLL") == "1")
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SCROLL") == "1")
         {
             w.Navigate("Dashboard");
             await Task.Delay(500);
@@ -325,7 +325,7 @@ public static class DevTools
 
         // Custom title bar: Windows must see our maximise button as one (for Snap layouts), and the
         // strip beside it as a draggable caption. Also a real screen grab, since the frame isn't in the visual tree.
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_CHROME") == "1")
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_CHROME") == "1")
         {
             w.Navigate("Dashboard");
             await Task.Delay(500);
@@ -354,7 +354,7 @@ public static class DevTools
 
         // Animated background, with and without a (simulated) mouse passing through it.
         // Every animated background: the layer alone with a simulated mouse, plus timing of its frame work.
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_BG") == "1" && FindAll<Controls.AnimatedBackground>(w).FirstOrDefault() is { } bg)
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_BG") == "1" && FindAll<Controls.AnimatedBackground>(w).FirstOrDefault() is { } bg)
         {
             var theme = ConfigService.Current.Theme;
             var before = theme.BackgroundEffect;
@@ -371,7 +371,7 @@ public static class DevTools
                     await Task.Delay(100);
                 }
                 RenderElement(bg, Path.Combine(dir, $"Bg-{key}.png"));
-                if (bg.Effect is { } fx)
+                if (bg.CurrentEffect is { } fx)
                 {
                     var step = new System.Diagnostics.Stopwatch(); var draw = new System.Diagnostics.Stopwatch();
                     for (int i = 0; i < 60; i++)
@@ -449,7 +449,7 @@ public static class DevTools
         import.Close();
 
         // A real internet speed test on the dashboard (uses ~100+ MB of data, so opt-in).
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_SPEED") == "1")
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SPEED") == "1")
         {
             w.Navigate("Dashboard");
             await Task.Delay(900);
@@ -464,7 +464,7 @@ public static class DevTools
         }
 
         // A real hub module, captured from the screen because WebView2 content isn't in WPF's visual tree.
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_MODULE") is { Length: > 0 } moduleFolder)
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_MODULE") is { Length: > 0 } moduleFolder)
         {
             var m = Modules.ModuleManifest.Load(moduleFolder);
             if (!ConfigService.Current.Modules.Any(e => e.Id == m.Id))
@@ -488,7 +488,7 @@ public static class DevTools
         }
 
         // The Notes page with a scratch notes folder (never the real one).
-        if (Environment.GetEnvironmentVariable("MYHUB_TEST_NOTES") is { Length: > 0 } notesFolder)
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_NOTES") is { Length: > 0 } notesFolder)
         {
             ConfigService.Current.Notes.Folder = notesFolder;
             ConfigService.Current.Notes.ObsidianVault = "";

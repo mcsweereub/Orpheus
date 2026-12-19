@@ -29,8 +29,7 @@ namespace Orpheus.Views.Pages;
 /// </summary>
 public sealed class ClaudeView : UserControl
 {
-    const string Origin = "https://myhub-chat.local/";
-    static Task<CoreWebView2Environment>? _environment;
+    const string Origin = "https://orpheus-chat.local/";
 
     readonly Border _card;
     readonly Grid _cardBody = new();
@@ -512,35 +511,18 @@ public sealed class ClaudeView : UserControl
         try
         {
             var web = new WebView2 { Visibility = Visibility.Collapsed, Margin = new Thickness(1) };
-            if (TryColor("SurfaceBrush") is { } bg) web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, bg.R, bg.G, bg.B);
+            EmbeddedWeb.SetBackground(web, "SurfaceBrush");
             _cardBody.Children.Insert(0, web);
-            _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(ConfigService.LocalDataDir, "WebView2"));
-            await web.EnsureCoreWebView2Async(await _environment);
+            await web.EnsureCoreWebView2Async(await EmbeddedWeb.Environment());
             var core = web.CoreWebView2;
             Lockdown(core);
             core.AddWebResourceRequestedFilter(Origin + "*", CoreWebView2WebResourceContext.All);
-            core.WebResourceRequested += (_, e) => e.Response = Serve(core.Environment, e.Request.Uri);
+            core.WebResourceRequested += (_, e) => e.Response = EmbeddedWeb.Serve(core.Environment, e.Request.Uri, Origin, "claude");
             core.WebMessageReceived += OnMessage;
             _web = web;
             core.Navigate(Origin + "chat.html");
         }
         finally { _initialising = false; }
-    }
-
-    static readonly Dictionary<string, string> Types = new()
-    {
-        [".html"] = "text/html", [".js"] = "text/javascript", [".css"] = "text/css",
-    };
-
-    static CoreWebView2WebResourceResponse Serve(CoreWebView2Environment env, string uri)
-    {
-        var name = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.AbsolutePath.TrimStart('/') : "";
-        var stream = name.Length > 0 && !name.Contains('/') && !name.Contains("..")
-            ? Assembly.GetExecutingAssembly().GetManifestResourceStream("claude/" + name)
-            : null;
-        if (stream == null) return env.CreateWebResourceResponse(null, 404, "Not Found", "");
-        var type = Types.GetValueOrDefault(Path.GetExtension(name), "application/octet-stream");
-        return env.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {type}; charset=utf-8\r\nCache-Control: no-store");
     }
 
     void Lockdown(CoreWebView2 core)
