@@ -58,7 +58,8 @@ public static class EmbeddedWeb
     // Pages get Orpheus's colours as CSS custom properties on <html> (--hub-bg, --hub-surface,
     // --hub-surface-alt, --hub-line, --hub-text, --hub-subtext, --hub-accent, --hub-accent-soft,
     // --hub-on-accent, --hub-radius, --hub-radius-small, --hub-font), data-hub-theme="dark|light", and a
-    // "hubtheme" event on window when they change. Only colours and sizes are passed, never data. A page
+    // "hubtheme" event on window when they change. Since design version 1 they also get the design-language
+    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design="1". Only colours and sizes are passed, never data. A page
     // that doesn't use them is unaffected.
 
     /// <summary>
@@ -107,11 +108,21 @@ public static class EmbeddedWeb
             ["--hub-font"] = $"\"{font.Replace("\"", "")}\", \"Segoe UI\", system-ui, sans-serif",
         };
         string mode = ThemeService.Luminance(bg) > 0.5 ? "light" : "dark";
-        string json = JsonSerializer.Serialize(new { mode, vars });
+
+        // The design language (docs/design-language.md): spacing, type, motion, depth and a few derived colours.
+        static Color Col(object? o, Color fallback) => o is SolidColorBrush b ? b.Color : fallback;
+        var surface = Col(r["SurfaceSolidBrush"], bg);
+        var derived = DesignTokens.ForTheme(bg, surface, Col(r["LineBrush"], Colors.Gray), Col(r["TextBrush"], Colors.White),
+                                            Col(r["AccentBrush"], Colors.CornflowerBlue), radius, mode == "light");
+        foreach (var (k, v) in DesignTokens.Fixed) vars[k] = v;
+        foreach (var (k, v) in derived) vars[k] = v;
+
+        int design = DesignTokens.Version;
+        string json = JsonSerializer.Serialize(new { mode, design, vars });
         // At document creation <html> may not exist yet, so wait for it.
         return "(()=>{const t=" + json + ";const go=()=>{const r=document.documentElement;if(!r)return false;" +
                "for(const[k,v] of Object.entries(t.vars)){if(v)r.style.setProperty(k,v);}" +
-               "r.setAttribute('data-hub-theme',t.mode);window.__hubTheme=t;" +
+               "r.setAttribute('data-hub-theme',t.mode);r.setAttribute('data-hub-design',String(t.design));window.__hubTheme=t;" +
                "try{window.dispatchEvent(new CustomEvent('hubtheme',{detail:t}));}catch(e){}return true;};" +
                "if(!go()){const o=new MutationObserver(()=>{if(go())o.disconnect();});o.observe(document,{childList:true});" +
                "document.addEventListener('DOMContentLoaded',go,{once:true});}})();";

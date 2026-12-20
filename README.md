@@ -105,7 +105,12 @@ every minute with `?after=<last id>` and the module's token, expecting `{"notifi
 `--hub-surface`, `--hub-surface-alt`, `--hub-line`, `--hub-text`, `--hub-subtext`, `--hub-accent`, `--hub-accent-soft`,
 `--hub-on-accent`, `--hub-radius`, `--hub-radius-small`, `--hub-font`), sets `data-hub-theme="dark|light"`, and fires a
 `hubtheme` event when you change the theme. Only colours and sizes are passed. A module can use them with fallbacks,
-e.g. `background: var(--hub-bg, #15171c)`; Guardian and Privacy do.
+e.g. `background: var(--hub-bg, #15171c)`; Guardian and Privacy do. Pages also get the shared **design language**
+tokens (`data-hub-design="1"`): `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
+`--hub-focus-ring`, spacing (`--hub-space-3xs` … `--hub-space-3xl`), type (`--hub-type-caption` … `--hub-type-display`,
+`--hub-font-mono`, `--hub-measure`), depth (`--hub-radius-large`, `--hub-highlight`, `--hub-shadow-overlay`, `--hub-scrim`,
+`--hub-glass`) and motion (`--hub-duration-*`, `--hub-ease-*`). See [docs/design-language.md](docs/design-language.md)
+for values, before/after examples and a checklist for modules.
 
 **Automatic backups** (Settings → Your data): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
 Each is a zip of Orpheus's settings folder and your notes folder, plus, optionally, each module's `.<name>_data` folder (files over 100 MB are
