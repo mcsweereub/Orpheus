@@ -3,3 +3,6 @@ obj/
 publish/
 .vs/
 *.user
+
+# Night Shift jobs keep test data and screenshots here
+.scratch/
