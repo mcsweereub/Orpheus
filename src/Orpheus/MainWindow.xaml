@@ -156,6 +156,13 @@
                                 <TextBlock Text="Claude"/>
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="NavLocalAi" Style="{StaticResource NavButton}" GroupName="Nav" Tag="LocalAI" Checked="Nav_Checked"
+                                     ToolTip="Chat with the models in Ollama on this PC (Ctrl+6)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE99A;" FontSize="16" Margin="0,0,12,0"/>
+                                <TextBlock Text="Local AI"/>
+                            </StackPanel>
+                        </RadioButton>
 
                         <ContentControl x:Name="ModulesHeader" Margin="12,24,0,8" Focusable="False"/>
                         <StackPanel x:Name="ModulesPanel"/>

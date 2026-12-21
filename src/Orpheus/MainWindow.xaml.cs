@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     readonly Dictionary<string, ModuleView> _moduleViews = new();
     ClaudeView? _claude;
     NotesView? _notes;
+    LocalAiView? _localAi;
 
     public MainWindow()
     {
@@ -101,6 +102,8 @@ public partial class MainWindow : Window
             "Apps" => NavApps,
             "Settings" => NavSettings,
             "Claude" => NavClaude,
+            "LocalAI" => NavLocalAi,
+            "Settings:LocalAi" => NavSettings,
             "Notes" => NavNotes,
             _ when page.StartsWith("notes:") => NavNotes,
             _ when page.StartsWith("module:") => ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => (r.Tag as string) == page),
@@ -109,6 +112,7 @@ public partial class MainWindow : Window
         if (target.IsChecked == true) Nav_Checked(target, new RoutedEventArgs());
         else target.IsChecked = true;
         if (page.StartsWith("notes:")) _notes?.OpenNote(page["notes:".Length..]);
+        if (page == "Settings:LocalAi") SettingsPage.ShowLocalAi();
     }
 
     void Nav_Checked(object sender, RoutedEventArgs e)
@@ -129,6 +133,11 @@ public partial class MainWindow : Window
         if (tag == "Notes")
         {
             ShowNotes();
+            return;
+        }
+        if (tag == "LocalAI")
+        {
+            ShowLocalAi();
             return;
         }
         ModuleLayer.Visibility = Visibility.Collapsed;
@@ -158,6 +167,7 @@ public partial class MainWindow : Window
         foreach (var v in _moduleViews.Values) v.Visibility = v == view ? Visibility.Visible : Visibility.Collapsed;
         if (_claude != null) _claude.Visibility = Visibility.Collapsed;
         if (_notes != null) _notes.Visibility = Visibility.Collapsed;
+        if (_localAi != null) _localAi.Visibility = Visibility.Collapsed;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
         view.Activate();
@@ -173,6 +183,7 @@ public partial class MainWindow : Window
         }
         foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
         if (_notes != null) _notes.Visibility = Visibility.Collapsed;
+        if (_localAi != null) _localAi.Visibility = Visibility.Collapsed;
         _claude.Visibility = Visibility.Visible;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
@@ -189,10 +200,37 @@ public partial class MainWindow : Window
         }
         foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
         if (_claude != null) _claude.Visibility = Visibility.Collapsed;
+        if (_localAi != null) _localAi.Visibility = Visibility.Collapsed;
         _notes.Visibility = Visibility.Visible;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
         _notes.Activate();
+    }
+
+    /// <summary>The Local AI page lives in the module layer too, so a reply keeps streaming while you look elsewhere.</summary>
+    void ShowLocalAi()
+    {
+        LocalAiPage.Visibility = Visibility.Visible;
+        foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
+        if (_claude != null) _claude.Visibility = Visibility.Collapsed;
+        if (_notes != null) _notes.Visibility = Visibility.Collapsed;
+        Host.Visibility = Visibility.Collapsed;
+        ModuleLayer.Visibility = Visibility.Visible;
+        LocalAiPage.Activate();
+    }
+
+    /// <summary>The Local AI page, made the first time it's needed.</summary>
+    public LocalAiView LocalAiPage
+    {
+        get
+        {
+            if (_localAi == null)
+            {
+                _localAi = new LocalAiView { Visibility = Visibility.Collapsed };
+                ModuleLayer.Children.Add(_localAi);
+            }
+            return _localAi;
+        }
     }
 
     void RefreshModules()
@@ -422,6 +460,7 @@ public partial class MainWindow : Window
             case Key.D3: Navigate("Settings"); e.Handled = true; break;
             case Key.D4: Navigate("Claude"); e.Handled = true; break;
             case Key.D5: Navigate("Notes"); e.Handled = true; break;
+            case Key.D6: Navigate("LocalAI"); e.Handled = true; break;
             case Key.N: Navigate("Apps"); AppsPage.AddApp(); e.Handled = true; break;
         }
     }

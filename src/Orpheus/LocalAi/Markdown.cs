@@ -130,7 +130,14 @@ public static partial class Markdown
                 continue;
             }
             var p = new Paragraph { Margin = new Thickness(0, 0, 0, 3) };
-            AddInlines(p.Inlines, m.Groups[3].Value);
+            var itemText = m.Groups[3].Value;
+            // Task lists: "- [ ] todo" and "- [x] done".
+            if (itemText.Length >= 3 && itemText[0] == '[' && itemText[2] == ']' && itemText[1] is ' ' or 'x' or 'X')
+            {
+                p.Inlines.Add(new Run(itemText[1] == ' ' ? "\u2610  " : "\u2611  "));
+                itemText = itemText[3..].TrimStart();
+            }
+            AddInlines(p.Inlines, itemText);
             i++;
             // Continuation lines (indented, not a new item) belong to this item.
             while (i < to && lines[i].Trim().Length > 0 && !ListRx().IsMatch(lines[i]) && lines[i].StartsWith("  "))

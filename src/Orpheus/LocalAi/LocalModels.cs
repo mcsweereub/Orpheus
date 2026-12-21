@@ -5,6 +5,10 @@ namespace Orpheus.LocalAi;
 /// <summary>Sorting models into Efficient and Uncensored, a short note on each, and whether it fits in memory.</summary>
 public static class LocalModels
 {
+    /// <summary>Raised when Settings pulls or removes a model, or changes the address, so the page looks again.</summary>
+    public static event Action? Changed;
+    public static void NotifyChanged() => Changed?.Invoke();
+
     /// <summary>
     /// Abliterated ("uncensored") models: refusals removed. Same rule as Night Shift's local worker:
     /// huihui_ai/* and names containing "abliterat" or "uncensored".
