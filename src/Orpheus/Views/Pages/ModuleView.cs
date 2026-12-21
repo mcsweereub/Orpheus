@@ -23,6 +23,7 @@ public sealed class ModuleView : UserControl
     readonly Grid _body = new();
     readonly StackPanel _overlay = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560 };
     readonly TextBlock _status;
+    readonly System.Windows.Shapes.Ellipse _statusDot;
     readonly TextBlock _overlayTitle, _overlayText;
     readonly Button _primary, _logButton;
     readonly Button _reload, _restart, _stop;
@@ -46,16 +47,18 @@ public sealed class ModuleView : UserControl
         foreach (var b in new[] { _reload, _restart, _stop, log }) buttons.Children.Add(b);
         header.Children.Add(buttons);
 
-        var icon = Ui.Glyph(ModuleManager.Glyph(host.Entry.Icon), 16, "AccentBrush");
+        var icon = Ui.Glyph(ModuleManager.Glyph(host.Entry.Icon), 16, "SubTextBrush");
         icon.VerticalAlignment = VerticalAlignment.Center;
         icon.Margin = new Thickness(0, 0, 12, 0);
         header.Children.Add(icon);
-        var title = Ui.Text(host.Entry.Name, 18, weight: FontWeights.SemiBold);
+        var title = Ui.Text(host.Entry.Name, 16, weight: FontWeights.SemiBold);
         title.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(title);
-        _status = Ui.Text("", 12.5, "SubTextBrush");
+        // Just a dot and a word ("running", "stopped"). The port is a developer detail: it's in the tooltip.
+        _statusDot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 1, 8, 0) };
+        header.Children.Add(_statusDot);
+        _status = Ui.Text("", 13, "FaintBrush");
         _status.VerticalAlignment = VerticalAlignment.Center;
-        _status.Margin = new Thickness(14, 2, 0, 0);
         header.Children.Add(_status);
 
         // Overlay shown while starting / stopped / failed. (Nothing can be drawn over a WebView2, so it's hidden instead.)
@@ -111,24 +114,29 @@ public sealed class ModuleView : UserControl
         _stop.IsEnabled = _host.State is ModuleState.Running or ModuleState.Starting;
         _restart.IsEnabled = _host.State != ModuleState.Starting;
 
+        _status.Text = MainWindow.ModuleStateWord(_host.State);
+        _statusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, _host.State switch
+        {
+            ModuleState.Running => "AccentBrush",
+            ModuleState.Starting => "WarningBrush",
+            ModuleState.Failed => "DangerBrush",
+            _ => "OffBrush",
+        });
+        _status.ToolTip = running ? $"Running on port {_host.Port}" : null;
         switch (_host.State)
         {
             case ModuleState.Starting:
-                _status.Text = "Starting…";
                 ShowOverlay($"Starting {name}…", _host.Message.StartsWith("Waiting")
                     ? _host.Message
                     : "Waiting for its backend to answer. The first start can take a little while.");
                 break;
             case ModuleState.Running:
-                _status.Text = $"Running on port {_host.Port}";
                 _ = ShowPage();
                 break;
             case ModuleState.Failed:
-                _status.Text = "Not running";
                 ShowOverlay($"{name} isn't running", _host.Message, "Try again", () => _ = Start());
                 break;
             default:
-                _status.Text = "Stopped";
                 ShowOverlay($"{name} is stopped", "Its backend isn't running. Start it to use the module.", "Start", () => _ = Start());
                 break;
         }

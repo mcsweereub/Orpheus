@@ -14,7 +14,7 @@ namespace Orpheus.Widgets;
 /// </summary>
 public class WorldTimeWidget : WidgetBase
 {
-    static readonly (string Id, string City, string Tz)[] Cities =
+    internal static readonly (string Id, string City, string Tz)[] Cities =
     {
         ("nz", "Auckland", "New Zealand Standard Time"), ("uk", "London", "GMT Standard Time"),
         ("syd", "Sydney", "AUS Eastern Standard Time"), ("ny", "New York", "Eastern Standard Time"),

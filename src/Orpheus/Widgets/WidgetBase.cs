@@ -19,7 +19,10 @@ public record WidgetSize(string Key, string Label, int Cols, int Rows)
         new WidgetSize("XWide", "Extra wide (3×1)", 3, 1),
     };
 
-    public static WidgetSize Of(string key) => All.FirstOrDefault(s => s.Key == key) ?? All[0];
+    /// <summary>The dashboard's bands (header, hero, number strip, module chips): the whole width, their own height.</summary>
+    public static readonly WidgetSize Full = new("Full", "Full width", 0, 0);
+
+    public static WidgetSize Of(string key) => key == Full.Key ? Full : All.FirstOrDefault(s => s.Key == key) ?? All[0];
 }
 
 /// <summary>Base class for dashboard mini-apps. Widgets store their state in Config.Settings.</summary>
@@ -30,7 +33,16 @@ public abstract class WidgetBase : UserControl
     /// <summary>Whether the frame shows the widget's icon and title in its header.</summary>
     public virtual bool ShowTitle => true;
 
-    public WidgetSize Size => WidgetSize.Of(Config.Size);
+    /// <summary>
+    /// A full-width band (header, hero, number strip): spans the dashboard at its own height, always "Full" size.
+    /// Ordinary widgets live on the grid of square cells and can't be made full width.
+    /// </summary>
+    public virtual bool FullWidth => false;
+
+    /// <summary>Draws its own surface (or none): the frame adds no panel, line or padding, only the drag strip and ⋯ menu.</summary>
+    public virtual bool Frameless => false;
+
+    public WidgetSize Size => FullWidth ? WidgetSize.Full : WidgetSize.Of(Config.Size);
     public bool IsCompact => Size.Cols == 1 && Size.Rows == 1;
 
     /// <summary>Build the UI. Called once after Config is assigned.</summary>

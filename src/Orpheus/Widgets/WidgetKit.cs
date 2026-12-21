@@ -37,7 +37,7 @@ public static class WidgetKit
     public static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
     /// <summary>A plain trend line in one theme colour (the dashboard's number strip).</summary>
-    public static FrameworkElement Trend(IReadOnlyList<double> v, Brush stroke, double height = 28)
+    public static FrameworkElement Trend(IReadOnlyList<double> v, string strokeKey, double height = 28)
     {
         if (v.Count < 2) return new Border { Height = height };
         double min = v.Min(), max = v.Max(), span = max - min;
@@ -50,7 +50,9 @@ public static class WidgetKit
                 if (i == 0) ctx.BeginFigure(pt, false, false); else ctx.LineTo(pt, true, true);
             }
         geo.Freeze();
-        return new Path { Data = geo, Stretch = Stretch.Fill, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, Stroke = stroke, Height = height };
+        var p = new Path { Data = geo, Stretch = Stretch.Fill, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, Height = height };
+        p.SetResourceReference(Shape.StrokeProperty, strokeKey); // follows theme changes
+        return p;
     }
 
     /// <summary>For public web APIs: a generic client name, nothing about the user.</summary>

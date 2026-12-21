@@ -40,10 +40,9 @@ public class WidgetHost : Border, IScalable
         Info = info;
         Widget = widget;
 
-        SetResourceReference(BackgroundProperty, "SurfaceBrush");
-        SetResourceReference(BorderBrushProperty, "LineBrush");
         SetResourceReference(CornerRadiusProperty, "Radius");
         BorderThickness = new Thickness(1);
+        ResetBorder();
         AllowDrop = true;
 
         var grid = new Grid();
@@ -53,8 +52,8 @@ public class WidgetHost : Border, IScalable
         var header = new DockPanel
         {
             Background = Brushes.Transparent,
-            Margin = new Thickness(16, 8, 6, 0),
-            Height = 30,
+            Margin = new Thickness(16, 8, 8, 0),
+            Height = 32,
             Cursor = Cursors.SizeAll,
             ToolTip = "Drag to move",
         };
@@ -70,12 +69,14 @@ public class WidgetHost : Border, IScalable
 
         if (widget.ShowTitle)
         {
-            var icon = Ui.Glyph(info.Glyph, 12, "AccentBrush");
+            // A quiet uppercase label, like the dashboard's section labels (the accent is kept for what matters).
+            var icon = Ui.Glyph(info.Glyph, 12, "FaintBrush");
             icon.VerticalAlignment = VerticalAlignment.Center;
             icon.Margin = new Thickness(0, 0, 8, 0);
             header.Children.Add(icon);
-            _title = Ui.Text(TitleText, 12.5, "SubTextBrush", FontWeights.SemiBold);
+            _title = Ui.Label(TitleText);
             _title.VerticalAlignment = VerticalAlignment.Center;
+            _title.TextTrimming = TextTrimming.CharacterEllipsis;
             header.Children.Add(_title);
         }
         else header.Children.Add(new Border());
@@ -88,11 +89,21 @@ public class WidgetHost : Border, IScalable
             // No title: the widget gets the whole card (the header strip only overlays it for drag and ⋯).
             Grid.SetRow(content, 0);
             Grid.SetRowSpan(content, 2);
-            content.Padding = new Thickness(18, 14, 18, 14);
+            content.Padding = new Thickness(16, 16, 16, 16);
             Panel.SetZIndex(header, 1);
         }
+        // Bands and frameless widgets lay themselves out (their own padding, no scaling).
+        if (widget.FullWidth || widget.Frameless) content.Padding = new Thickness(0);
+        if (widget.FullWidth)
+        {
+            // Only a small handle in the top-right corner, so the band's own buttons stay clickable.
+            header.Margin = new Thickness(0, 4, 4, 0);
+            header.HorizontalAlignment = HorizontalAlignment.Right;
+            header.VerticalAlignment = VerticalAlignment.Top;
+            header.Width = 32;
+        }
         grid.Children.Add(content);
-        grid.LayoutTransform = _scale;
+        if (!widget.FullWidth) grid.LayoutTransform = _scale;
         Child = grid;
 
         MouseEnter += (_, _) => _menuBtn.Opacity = 1;
@@ -104,10 +115,14 @@ public class WidgetHost : Border, IScalable
         header.MouseRightButtonUp += (_, e) => { ShowMenu(); e.Handled = true; };
 
         DragOver += OnDragOver;
-        DragLeave += (_, _) => SetResourceReference(BorderBrushProperty, "LineBrush");
+        DragLeave += (_, _) => ResetBorder();
         Drop += OnDrop;
 
         ApplySpan();
+        // A widget that hides itself (the Night Shift hero without Night Shift) takes its frame with it.
+        Visibility = widget.Visibility;
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(VisibilityProperty, typeof(UIElement))
+            .AddValueChanged(widget, (_, _) => Visibility = widget.Visibility);
         widget.CardImageChanged += ApplyCardImage;
         ApplyCardImage();
     }
@@ -117,7 +132,8 @@ public class WidgetHost : Border, IScalable
     {
         if (Widget.CardImage is not { } img)
         {
-            SetResourceReference(BackgroundProperty, "SurfaceBrush");
+            if (Widget.Frameless) Background = Brushes.Transparent;
+            else SetResourceReference(BackgroundProperty, "SurfaceBrush");
             Resources.Remove("TextBrush");
             Resources.Remove("SubTextBrush");
             return;
@@ -140,8 +156,21 @@ public class WidgetHost : Border, IScalable
 
     string TitleText => Config.Settings.TryGetValue("_title", out var t) && !string.IsNullOrWhiteSpace(t) ? t : Info.Title;
 
+    /// <summary>A panel's 1px line; frameless widgets keep an invisible one so the drop highlight still has somewhere to show.</summary>
+    void ResetBorder()
+    {
+        if (Widget.Frameless) BorderBrush = Brushes.Transparent;
+        else SetResourceReference(BorderBrushProperty, "LineBrush");
+    }
+
     void ApplySpan()
     {
+        if (Widget.FullWidth)
+        {
+            GridPackPanel.SetColSpan(this, 0);
+            GridPackPanel.SetRowSpan(this, 1);
+            return;
+        }
         var s = WidgetSize.Of(Config.Size);
         GridPackPanel.SetColSpan(this, s.Cols);
         GridPackPanel.SetRowSpan(this, s.Rows);
@@ -169,7 +198,7 @@ public class WidgetHost : Border, IScalable
 
     void OnDrop(object sender, DragEventArgs e)
     {
-        SetResourceReference(BorderBrushProperty, "LineBrush");
+        ResetBorder();
         if (e.Data.GetData(typeof(WidgetHost)) is WidgetHost src && src != this)
             ReorderRequested?.Invoke(src, this);
         e.Handled = true;
@@ -183,7 +212,7 @@ public class WidgetHost : Border, IScalable
 
         if (Widget.ShowTitle)
             cm.Items.Add(Ui.Item("Rename…", Rename));
-        foreach (var s in WidgetSize.All)
+        foreach (var s in Widget.FullWidth ? Array.Empty<WidgetSize>() : WidgetSize.All)
         {
             var size = s;
             cm.Items.Add(Ui.Item(size.Label, () =>
@@ -194,7 +223,7 @@ public class WidgetHost : Border, IScalable
                 ConfigService.Save();
             }, Config.Size == size.Key));
         }
-        cm.Items.Add(new Separator());
+        if (!Widget.FullWidth) cm.Items.Add(new Separator());
         cm.Items.Add(Ui.Item("Remove widget", () => RemoveRequested?.Invoke(this)));
 
         _menuOpen = true;
