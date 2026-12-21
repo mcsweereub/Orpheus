@@ -372,10 +372,41 @@ public class NightShiftHero : WidgetBase
             bars.Children.Add(week);
         }
         else bars.Children.Add(Band.Wrap("Usage shows here once Night Shift has run a job.", 13, "SubTextBrush"));
+        if (Spend(Obj(state, "totals")) is { } spend) bars.Children.Add(spend);
         side.Child = bars;
         Grid.SetColumn(side, 1);
         grid.Children.Add(side);
         Content = grid;
+    }
+
+    /// <summary>Spend as numbers: Claude at API prices and local-model tokens, this week and all time
+    /// (Night Shift's "totals"; older versions don't send it, so nothing shows).</summary>
+    static FrameworkElement? Spend(JsonElement t)
+    {
+        if (t.ValueKind != JsonValueKind.Object) return null;
+        var claude = Obj(t, "claude");
+        var local = Obj(t, "local");
+        static string Tokens(double n) => n >= 1e6 ? (n / 1e6).ToString("0.0") + "M" : n >= 1e4 ? (n / 1e3).ToString("0") + "k" : n.ToString("N0");
+        var grid = new Grid { Margin = new Thickness(0, 20, 0, 0) };
+        for (int i = 0; i < 4; i++) grid.ColumnDefinitions.Add(new ColumnDefinition());
+        (string Label, string Value, string Tip)[] cells =
+        [
+            ("Claude week", "$" + Num(claude, "week_usd").ToString("0.00"), $"{Num(claude, "week_jobs"):0} jobs this week, at API prices"),
+            ("Claude total", "$" + Num(claude, "all_usd").ToString("0.00"), $"{Num(claude, "all_jobs"):0} jobs in all, at API prices"),
+            ("Local week", Tokens(Num(local, "week_in") + Num(local, "week_out")), $"Tokens this week: {Num(local, "week_in"):N0} read, {Num(local, "week_out"):N0} written, {Num(local, "week_jobs"):0} jobs. No Claude usage."),
+            ("Local total", Tokens(Num(local, "all_in") + Num(local, "all_out")), $"Tokens in all: {Num(local, "all_in"):N0} read, {Num(local, "all_out"):N0} written, {Num(local, "all_jobs"):0} jobs. No Claude usage."),
+        ];
+        for (int i = 0; i < cells.Length; i++)
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 12, 0), ToolTip = cells[i].Tip };
+            sp.Children.Add(Ui.Label(cells[i].Label));
+            var v = WidgetKit.Num(cells[i].Value, 20);
+            v.Margin = new Thickness(0, 4, 0, 0);
+            sp.Children.Add(v);
+            Grid.SetColumn(sp, i);
+            grid.Children.Add(sp);
+        }
+        return grid;
     }
 
     static FrameworkElement StatusLine(string dotBrush, string text, bool glow)
