@@ -34,10 +34,12 @@ public partial class SettingsView : UserControl
         "#FACC15", "#FF8A5C", "#F43F5E", "#E0517A", "#B57CFF", "#E5E5E5",
     };
 
-    static readonly string[] FontChoices =
+    /// <summary>Label shown, and the value saved. The first is the default (Windows 11's UI font).</summary>
+    static readonly (string Label, string Value)[] FontChoices =
     {
-        "Segoe UI", "Segoe UI Variable Display", "Bahnschrift", "Calibri", "Cascadia Code",
-        "Consolas", "Georgia", "Trebuchet MS", "Verdana",
+        ("Segoe UI Variable", ThemePresets.DefaultFont), ("Segoe UI", "Segoe UI"), ("Bahnschrift", "Bahnschrift"),
+        ("Calibri", "Calibri"), ("Cascadia Code", "Cascadia Code"), ("Consolas", "Consolas"), ("Georgia", "Georgia"),
+        ("Trebuchet MS", "Trebuchet MS"), ("Verdana", "Verdana"),
     };
 
     readonly Dictionary<string, (TextBox Box, Border Swatch)> _colorRows = new();
@@ -130,10 +132,10 @@ public partial class SettingsView : UserControl
 
     void BuildFonts()
     {
-        foreach (var f in FontChoices)
+        foreach (var (label, value) in FontChoices)
         {
-            var name = f;
-            var rb = new RadioButton { Content = f, GroupName = "Font", FontFamily = new FontFamily(f) };
+            var name = value;
+            var rb = new RadioButton { Content = label, Tag = value, GroupName = "Font", FontFamily = new FontFamily(value) };
             rb.Styled("ChipButton");
             rb.Checked += (_, _) =>
             {
@@ -275,7 +277,16 @@ public partial class SettingsView : UserControl
                     ConfigService.Current.Theme.BackgroundImageOpacity = keepImageOpacity;
                 }
             }
-            else T.CopyColorsFrom(p);
+            else
+            {
+                T.CopyColorsFrom(p);
+                // An Instrument scheme is a whole look: its font and corner radius come with it (both can be changed after).
+                if (p.LineStrong != null)
+                {
+                    T.FontFamily = ThemePresets.DefaultFont;
+                    T.CornerRadius = p.CornerRadius;
+                }
+            }
             ApplyTheme();
             LoadValues();
         };
@@ -312,8 +323,6 @@ public partial class SettingsView : UserControl
 
             RadiusSlider.Value = T.CornerRadius;
             RadiusValue.Text = $"{T.CornerRadius:0}";
-            SurfaceSlider.Value = T.SurfaceOpacity;
-            SurfaceValue.Text = $"{T.SurfaceOpacity:P0}";
             BgOpacitySlider.Value = T.BackgroundImageOpacity;
             BgOpacityValue.Text = $"{T.BackgroundImageOpacity:P0}";
             EffectSlider.Value = T.BackgroundEffectStrength;
@@ -324,7 +333,7 @@ public partial class SettingsView : UserControl
             BgName.Text = string.IsNullOrEmpty(T.BackgroundImage) ? "None" : Path.GetFileName(T.BackgroundImage);
 
             foreach (RadioButton rb in FontPanel.Children)
-                rb.IsChecked = string.Equals(rb.Content as string, T.FontFamily, StringComparison.OrdinalIgnoreCase);
+                rb.IsChecked = string.Equals(rb.Tag as string, T.FontFamily, StringComparison.OrdinalIgnoreCase);
             foreach (RadioButton rb in StartPagePanel.Children)
                 rb.IsChecked = (rb.Tag as string) == c.StartPage;
             foreach (RadioButton rb in ColumnsPanel.Children)
@@ -370,6 +379,11 @@ public partial class SettingsView : UserControl
     {
         if (string.Equals(GetColor(key), hex, StringComparison.OrdinalIgnoreCase)) return;
         typeof(ThemeSettings).GetProperty(key)?.SetValue(T, hex);
+        // The finer roles of a scheme were tuned to its base colours; once those change, let Orpheus work them out again.
+        if (key is "Background" or "Surface" or "SurfaceAlt" or "Line") { T.Hover = T.Track = T.LineStrong = null; }
+        if (key is "Text" or "SubText") { T.Text2 = T.Faint = null; }
+        if (key is "Background") { T.Warning = T.Success = T.Danger = null; }
+        if (key is "Accent") T.OnAccent = null;
         if (!T.Name.EndsWith("(custom)")) T.Name = "Custom";
         ApplyTheme();
         BuildPresets();
@@ -388,14 +402,6 @@ public partial class SettingsView : UserControl
         if (_loading || RadiusValue == null) return;
         T.CornerRadius = Math.Round(e.NewValue);
         RadiusValue.Text = $"{T.CornerRadius:0}";
-        ApplyTheme();
-    }
-
-    void SurfaceSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_loading || SurfaceValue == null) return;
-        T.SurfaceOpacity = Math.Round(e.NewValue, 2);
-        SurfaceValue.Text = $"{T.SurfaceOpacity:P0}";
         ApplyTheme();
     }
 
@@ -420,7 +426,6 @@ public partial class SettingsView : UserControl
             if (!string.Equals(Path.GetFullPath(dlg.FileName), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
                 File.Copy(dlg.FileName, dest, true);
             T.BackgroundImage = dest;
-            if (T.SurfaceOpacity > 0.9) T.SurfaceOpacity = 0.82;
             ApplyTheme();
             LoadValues();
         }
@@ -468,6 +473,7 @@ public partial class SettingsView : UserControl
         ConfigService.Current.HotkeyEnabled = HotkeyBox.IsChecked == true;
         ConfigService.Save();
         (Application.Current.MainWindow as MainWindow)?.SetHotkey(ConfigService.Current.HotkeyEnabled);
+        BuildAppStatus();
     }
 
     void StartupBox_Click(object sender, RoutedEventArgs e) =>

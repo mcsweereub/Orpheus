@@ -68,13 +68,11 @@ public partial class MainWindow : Window
         MemoryWatch.Changed += r => Dispatcher.BeginInvoke(() => ShowMemoryBanner(r));
         RefreshBell();
 
-        HintText.Text = "Ctrl+Alt+H brings Orpheus to the front from anywhere.";
-        if (IsElevated())
-        {
-            // Everything launched from an elevated hub inherits admin rights, usually by accident.
-            HintText.Text = "⚠ Orpheus is running as administrator, so every app you launch from it will too. Start it normally unless you need that.";
-            HintText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentBrush");
-        }
+        // Everything launched from an elevated hub inherits admin rights, usually by accident (also in Settings → Status).
+        IsAdmin = IsElevated();
+        AdminWarning.Visibility = IsAdmin ? Visibility.Visible : Visibility.Collapsed;
+        ModulesHeader.Content = Ui.Label("Modules");
+        RecentHeader.Content = Ui.Label("Recent");
         RefreshRecent();
         RefreshModules();
         Navigate(c.StartPage);
@@ -210,15 +208,34 @@ public partial class MainWindow : Window
             _moduleViews.Remove(id);
         }
 
+        foreach (var h in _dotHooked) h.StateChanged -= OnModuleState;
+        _dotHooked.Clear();
+        _dotUpdaters.Clear();
         foreach (var host in hosts)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new DockPanel { LastChildFill = true };
+            // A small dot on the right while the module runs (its words are on the dashboard and in the tooltip).
+            var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentBrush");
+            DockPanel.SetDock(dot, Dock.Right);
+            row.Children.Add(dot);
             var glyph = Ui.Glyph(ModuleManager.Glyph(host.Entry.Icon), 16);
-            glyph.Margin = new Thickness(0, 0, 14, 0);
+            glyph.Margin = new Thickness(0, 0, 12, 0);
             glyph.ClearValue(TextBlock.ForegroundProperty); // inherit the nav button's colour
+            DockPanel.SetDock(glyph, Dock.Left);
             row.Children.Add(glyph);
-            row.Children.Add(new TextBlock { Text = host.Entry.Name, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 140 });
-            var rb = new RadioButton { Content = row, GroupName = "Nav", Tag = "module:" + host.Entry.Id, ToolTip = host.Entry.Name };
+            row.Children.Add(new TextBlock { Text = host.Entry.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+            var rb = new RadioButton { Content = row, GroupName = "Nav", Tag = "module:" + host.Entry.Id, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            void ShowState()
+            {
+                bool on = host.State == ModuleState.Running;
+                dot.Visibility = on ? Visibility.Visible : Visibility.Hidden;
+                rb.ToolTip = $"{host.Entry.Name} · {ModuleStateWord(host.State)}";
+            }
+            ShowState();
+            _dotUpdaters[host] = ShowState;
+            host.StateChanged += OnModuleState;
+            _dotHooked.Add(host);
             rb.Styled("NavButton");
             rb.Checked += Nav_Checked;
             ModulesPanel.Children.Add(rb);
@@ -245,6 +262,20 @@ public partial class MainWindow : Window
             else Navigate("Dashboard");
         }
     }
+
+    readonly List<ModuleHost> _dotHooked = new();
+    readonly Dictionary<ModuleHost, Action> _dotUpdaters = new();
+
+    void OnModuleState() => Dispatcher.BeginInvoke(() => { foreach (var u in _dotUpdaters.Values) u(); });
+
+    /// <summary>One plain word for a module's state, as shown on the dashboard and in tooltips.</summary>
+    public static string ModuleStateWord(ModuleState s) => s switch
+    {
+        ModuleState.Running => "running",
+        ModuleState.Starting => "starting",
+        ModuleState.Failed => "failed",
+        _ => "stopped",
+    };
 
     void RefreshRecent()
     {
@@ -289,8 +320,22 @@ public partial class MainWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
         Native.UnregisterHotKey(hwnd, HotkeyId);
-        if (enabled && !Native.RegisterHotKey(hwnd, HotkeyId, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, 0x48))
-            HintText.Text = "Ctrl+Alt+H is in use by another app.";
+        // A clash is reported in Settings → Status, not in the sidebar.
+        HotkeyInUse = enabled && !Native.RegisterHotKey(hwnd, HotkeyId, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, 0x48);
+    }
+
+    /// <summary>Ctrl+Alt+H was wanted but another app already owns it.</summary>
+    public static bool HotkeyInUse { get; private set; }
+    /// <summary>Orpheus is running elevated, so everything it launches is too.</summary>
+    public static bool IsAdmin { get; private set; }
+
+    /// <summary>The sidebar's "Search or run…" box. Opens app search for now; the command palette comes later.</summary>
+    void SearchBox_Click(object sender, RoutedEventArgs e) => OpenSearch();
+
+    void OpenSearch()
+    {
+        Navigate("Apps");
+        Dispatcher.BeginInvoke(AppsPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -369,8 +414,7 @@ public partial class MainWindow : Window
         {
             case Key.F:
             case Key.K:
-                Navigate("Apps");
-                Dispatcher.BeginInvoke(AppsPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
+                OpenSearch();
                 e.Handled = true;
                 break;
             case Key.D1: Navigate("Dashboard"); e.Handled = true; break;

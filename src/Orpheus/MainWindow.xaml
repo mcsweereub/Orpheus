@@ -63,30 +63,31 @@
         <ctl:AnimatedBackground/>
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="228"/>
+                <ColumnDefinition Width="232"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Sidebar -->
-            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-                <DockPanel Margin="14,20,14,16">
-                    <DockPanel DockPanel.Dock="Top" Margin="8,0,0,30">
+            <!-- Sidebar: flat, on the page background (opaque, so a background effect never shows behind the nav),
+                 with a quiet line on its right edge. -->
+            <Border Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource TrackBrush}" BorderThickness="0,0,1,0">
+                <DockPanel Margin="16,24,16,16">
+                    <DockPanel DockPanel.Dock="Top" Margin="12,0,0,24">
                         <!-- Notifications: the bell shows how many are unread. -->
                         <Button x:Name="BellButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" VerticalAlignment="Center"
                                 ToolTip="Notifications" Click="BellButton_Click" WindowChrome.IsHitTestVisibleInChrome="True">
                             <Grid>
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xEA8F;" FontSize="15"/>
-                                <Border x:Name="BellBadge" Background="{DynamicResource AccentBrush}" CornerRadius="7" MinWidth="14" Height="14"
-                                        Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-9,0" Visibility="Collapsed">
-                                    <TextBlock x:Name="BellCount" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xEA8F;" FontSize="16"/>
+                                <Border x:Name="BellBadge" Background="{DynamicResource AccentBrush}" CornerRadius="8" MinWidth="16" Height="16"
+                                        Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0" Visibility="Collapsed">
+                                    <TextBlock x:Name="BellCount" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}"
+                                               FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                             </Grid>
                         </Button>
                     <StackPanel Orientation="Horizontal">
                         <!-- The golden lyre from the app icon (scripts/make-icon.ps1 draws the same shapes). -->
-                        <Border Width="36" Height="36">
-                            <Viewbox Margin="1">
+                        <Border Width="24" Height="24">
+                            <Viewbox>
                                 <Canvas Width="200" Height="180">
                                     <Canvas.RenderTransform><TranslateTransform X="-28" Y="-38"/></Canvas.RenderTransform>
                                     <Canvas.Resources>
@@ -103,53 +104,63 @@
                                 </Canvas>
                             </Viewbox>
                         </Border>
-                        <TextBlock Text="Orpheus" FontSize="21" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Orpheus" FontSize="16" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     </DockPanel>
 
-                    <TextBlock DockPanel.Dock="Bottom" x:Name="HintText" FontSize="11.5" Margin="10,12,0,0"
-                               Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
+                    <!-- Pinned to the bottom: search (Ctrl+K), Settings, and a warning when Orpheus runs as administrator. -->
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <TextBlock x:Name="AdminWarning" FontSize="12" Margin="12,0,0,12" Visibility="Collapsed" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WarningBrush}"
+                                   Text="⚠ Running as administrator: every app you launch from Orpheus will be too."/>
+                        <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Settings" Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" FontSize="16" Margin="0,0,12,0"/>
+                                <TextBlock Text="Settings"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <Button x:Name="SearchBox" Click="SearchBox_Click" Margin="0,4,0,0" Padding="12,8" HorizontalContentAlignment="Stretch"
+                                BorderBrush="{DynamicResource LineBrush}" ToolTip="Search your apps (Ctrl+K)">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="Ctrl K" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Search or run…" FontSize="13" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Button>
+                    </StackPanel>
 
                     <!-- Scrolls when the window is too short for every page and module (small screens). -->
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-6,0" Padding="0,0,6,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-8,0" Padding="0,0,8,0">
                     <StackPanel>
                         <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Dashboard" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" FontSize="16" Margin="0,0,14,0"/>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" FontSize="16" Margin="0,0,12,0"/>
                                 <TextBlock Text="Dashboard"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavApps" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Apps" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE71D;" FontSize="16" Margin="0,0,14,0"/>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE71D;" FontSize="16" Margin="0,0,12,0"/>
                                 <TextBlock Text="Apps"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavNotes" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Notes" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE70B;" FontSize="16" Margin="0,0,14,0"/>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE70B;" FontSize="16" Margin="0,0,12,0"/>
                                 <TextBlock Text="Notes"/>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Settings" Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" FontSize="16" Margin="0,0,14,0"/>
-                                <TextBlock Text="Settings"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavClaude" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Claude" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8BD;" FontSize="16" Margin="0,0,14,0"/>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE8BD;" FontSize="16" Margin="0,0,12,0"/>
                                 <TextBlock Text="Claude"/>
                             </StackPanel>
                         </RadioButton>
 
-                        <TextBlock x:Name="ModulesHeader" Text="MODULES" FontSize="11" FontWeight="SemiBold" Margin="12,30,0,8"
-                                   Foreground="{DynamicResource SubTextBrush}"/>
+                        <ContentControl x:Name="ModulesHeader" Margin="12,24,0,8" Focusable="False"/>
                         <StackPanel x:Name="ModulesPanel"/>
 
-                        <TextBlock x:Name="RecentHeader" Text="RECENT" FontSize="11" FontWeight="SemiBold" Margin="12,30,0,8"
-                                   Foreground="{DynamicResource SubTextBrush}"/>
+                        <ContentControl x:Name="RecentHeader" Margin="12,24,0,8" Focusable="False"/>
                         <StackPanel x:Name="RecentPanel"/>
                     </StackPanel>
                     </ScrollViewer>
@@ -172,7 +183,7 @@
 
                 <!-- Low-memory warning: a row of its own, because embedded browsers would draw over an overlay. -->
                 <Border x:Name="MemoryBanner" Grid.Row="1" Visibility="Collapsed" Margin="24,0,24,10" Padding="14,10"
-                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
                         CornerRadius="{DynamicResource Radius}"/>
                 <ContentControl x:Name="Host" Grid.Row="2" Focusable="False"/>
                 <!-- Module pages stay in the tree (hidden when not shown) so their embedded browsers keep their state. -->

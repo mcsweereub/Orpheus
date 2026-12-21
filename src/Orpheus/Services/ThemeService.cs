@@ -54,28 +54,51 @@ public static class ThemeService
         var text = ParseColor(t.Text, Colors.White);
         var sub = ParseColor(t.SubText, Colors.Gray);
         var accent = ParseColor(t.Accent, Colors.CornflowerBlue);
-        byte surfA = (byte)Math.Round(Math.Clamp(t.SurfaceOpacity, 0.2, 1) * 255);
+        bool light = Luminance(bg) > 0.5;
 
+        // Roles added with the Instrument schemes. Themes saved before them leave these empty, so work them out.
+        var hover = ParseColor(t.Hover, Mix(surface, text, 0.05));
+        var track = ParseColor(t.Track, Mix(surface, line, 0.5));
+        var lineStrong = ParseColor(t.LineStrong, Helpers.DesignTokens.LineStrong(line, text, bg, surface));
+        var onAccent = ParseColor(t.OnAccent, Luminance(accent) > 0.6 ? Color.FromRgb(0x10, 0x12, 0x16) : Colors.White);
+        var text2 = ParseColor(t.Text2, Mix(text, sub, 0.5));
+        var faint = ParseColor(t.Faint, sub);
+        var warning = ParseColor(t.Warning, ParseColor(light ? "#9A5B00" : "#F5B83D", Colors.Orange));
+        var success = ParseColor(t.Success, ParseColor(light ? "#0E7A3E" : "#3DD68C", Colors.Green));
+        var danger = ParseColor(t.Danger, ParseColor(light ? "#C42B1C" : "#F2545B", Colors.Red));
+
+        r["IsLightTheme"] = light;
         r["BgColor"] = bg;
         r["TextColor"] = text;
         r["AccentColor"] = accent;
         r["BgBrush"] = B(bg);
-        r["SurfaceBrush"] = B(WithAlpha(surface, surfA));
+        // Panels are always opaque: background images and effects show around them, never through them.
+        r["SurfaceBrush"] = B(surface);
         r["SurfaceAltBrush"] = B(alt);
-        r["SurfaceSolidBrush"] = B(surface); // popups: nothing behind them to show through
+        r["SurfaceSolidBrush"] = B(surface);
         r["LineBrush"] = B(line);
+        r["LineStrongBrush"] = B(lineStrong);
+        r["TrackBrush"] = B(track);
         r["TextBrush"] = B(text);
+        r["Text2Brush"] = B(text2);
         r["SubTextBrush"] = B(sub);
+        r["FaintBrush"] = B(faint);
         r["AccentBrush"] = B(accent);
         r["AccentSoftBrush"] = B(WithAlpha(accent, 0x30));
+        r["AccentGlowBrush"] = B(WithAlpha(accent, 0x2E));
+        // Hover and pressed are see-through so they work on any surface; HoverSolid is the scheme's own hover step.
         r["HoverBrush"] = B(WithAlpha(text, 0x12));
+        r["HoverSolidBrush"] = B(hover);
         r["PressedBrush"] = B(WithAlpha(text, 0x22));
-        r["OnAccentBrush"] = B(Luminance(accent) > 0.6 ? Color.FromRgb(0x10, 0x12, 0x16) : Colors.White);
+        r["OnAccentBrush"] = B(onAccent);
+        r["WarningBrush"] = B(warning);
+        r["SuccessBrush"] = B(success);
+        r["DangerBrush"] = B(danger);
+        r["OffBrush"] = B(Mix(faint, bg, 0.35)); // stopped / idle dots: present but quiet
         r["Radius"] = new CornerRadius(t.CornerRadius);
         r["RadiusSmall"] = new CornerRadius(Math.Round(t.CornerRadius * 0.6));
 
-        try { r["HubFont"] = new FontFamily(string.IsNullOrWhiteSpace(t.FontFamily) ? "Segoe UI" : t.FontFamily); }
-        catch { r["HubFont"] = new FontFamily("Segoe UI"); }
+        r["HubFont"] = Font(t.FontFamily);
 
         var img = LoadImage(t.BackgroundImage);
         if (img != null) r["BgImage"] = img; else r.Remove("BgImage");
@@ -86,6 +109,23 @@ public static class ThemeService
         foreach (Window w in Application.Current.Windows) ApplyChrome(w);
         ThemeChanged?.Invoke();
     }
+
+    /// <summary>The user's font, always followed by the default so a missing font falls back to Segoe UI Variable / Segoe UI.</summary>
+    static FontFamily Font(string? name)
+    {
+        var list = string.IsNullOrWhiteSpace(name) ? ThemePresets.DefaultFont : name.Trim() + ", " + ThemePresets.DefaultFont;
+        try { return new FontFamily(list); }
+        catch { return new FontFamily(ThemePresets.DefaultFont); }
+    }
+
+    public static Color Mix(Color a, Color b, double t) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * t),
+        (byte)Math.Round(a.G + (b.G - a.G) * t),
+        (byte)Math.Round(a.B + (b.B - a.B) * t));
+
+    /// <summary>A theme brush by resource key (for code that can't use a resource reference).</summary>
+    public static Brush Brush(string key) =>
+        Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
 
     static ImageSource? LoadImage(string? path)
     {
