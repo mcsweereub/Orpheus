@@ -71,6 +71,8 @@ public partial class App : Application
         // including any edit still waiting in the save-soon timer (notes, converter amount).
         SessionEnding += (_, _) => { if (ConfigService.IsLoaded) ConfigService.Save(); };
         if (captureDir == null) Claude.HubMcpServer.Start();
+        if (captureDir != null) LocalAi.Ollama.Offline = true; // captures use sample data, never the real models
+        else if (ConfigService.Current.LocalAi.StartOllama) _ = Task.Run(LocalAi.Ollama.EnsureRunning);
 
         var window = new MainWindow();
         MainWindow = window;

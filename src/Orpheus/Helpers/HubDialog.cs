@@ -35,6 +35,14 @@ public static class HubDialog
         return w.ShowDialog() == true;
     }
 
+    /// <summary>A dialog showing your own controls with just a close button.</summary>
+    public static void Show(Window? owner, string title, string message, UIElement content, double width = 560, string closeText = "Close")
+    {
+        var w = Build(owner, title, message, content, closeText, false, win => win.DialogResult = true);
+        w.Width = width;
+        w.ShowDialog();
+    }
+
     public static bool Confirm(Window? owner, string title, string message, string okText = "OK")
     {
         var w = Build(owner, title, message, null, okText, true, win => win.DialogResult = true);

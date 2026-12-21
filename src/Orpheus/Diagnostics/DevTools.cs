@@ -254,6 +254,8 @@ public static class DevTools
             Render(w, Path.Combine(dir, page + ".png"));
         }
 
+        await CaptureLocalAi(w, dir);
+
         // Claude page chrome (header pickers, composer buttons) without starting Claude Code: the view is built
         // but never activated, so no browser or session starts. The model menu is opened to check it too.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_CLAUDE") == "1")
@@ -568,6 +570,103 @@ public static class DevTools
         }
 
         Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// The Local AI page: as it is with Ollama out of reach (capture never contacts it), then with sample models
+    /// and a sample chat at the normal and the short window size, with an uncensored model active, the model
+    /// menu's rows, and its Settings section. Night Shift is pretended to be installed (never run) so its buttons show.
+    /// </summary>
+    static async Task CaptureLocalAi(MainWindow w, string dir)
+    {
+        LocalAi.NightShiftCli.TestExe = "nightshift.exe (capture)";
+        LocalAi.ChatStore.InMemory = true;
+        var log = new System.Text.StringBuilder();
+        w.Navigate("LocalAI");
+        await Task.Delay(900);
+        Render(w, Path.Combine(dir, "LocalAI-offline.png"));
+        var page = w.LocalAiPage;
+        page.ShowSample(false);
+        await Task.Delay(700);
+        Render(w, Path.Combine(dir, "LocalAI.png"));
+        // The short window size (as in the dashboard captures), whatever state the window was saved in.
+        {
+            var state = w.WindowState;
+            double ow = w.Width, oh = w.Height;
+            w.WindowState = WindowState.Normal;
+            w.Width = 1020; w.Height = 560;
+            await Task.Delay(900);
+            Render(w, Path.Combine(dir, "LocalAI-short.png"));
+            w.Width = ow; w.Height = oh;
+            w.WindowState = state;
+            await Task.Delay(600);
+        }
+
+        // The queue form (Claude, then local) and the queue list, from sample Night Shift output.
+        async Task Dialog(string title, string file, Func<Window, Task>? more = null)
+        {
+            Window? win = null;
+            for (int i = 0; i < 60 && win == null; i++)
+            {
+                await Task.Delay(100);
+                win = Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.Title == title && x.IsVisible);
+            }
+            if (win == null) { log.AppendLine("FAIL: no dialog " + title); return; }
+            await Task.Delay(1200);
+            Render(win, Path.Combine(dir, file));
+            if (more != null) await more(win);
+            win.Close();
+        }
+        var form = Dialog("Queue as Night Shift job", "LocalAI-queue-claude.png", async win =>
+        {
+            if (FindAll<System.Windows.Controls.RadioButton>(win).FirstOrDefault(r => r.Content as string == "Local model") is { } local)
+            {
+                local.IsChecked = true;
+                await Task.Delay(600);
+                Render(win, Path.Combine(dir, "LocalAI-queue-local.png"));
+            }
+        });
+        page.QueueJobForTest();
+        await form;
+        var queue = Dialog("Night Shift queue", "LocalAI-queue-list.png");
+        page.ShowQueueForTest();
+        await queue;
+        page.ShowSample(true);
+        await Task.Delay(700);
+        Render(w, Path.Combine(dir, "LocalAI-uncensored.png"));
+
+        var menu = new System.Windows.Controls.Border { Child = page.ModelMenuPreview(), Width = 520 };
+        menu.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SurfaceSolidBrush");
+        menu.Measure(new Size(520, double.PositiveInfinity));
+        menu.Arrange(new Rect(menu.DesiredSize));
+        menu.UpdateLayout();
+        var rtb = new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth), (int)Math.Ceiling(menu.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(menu);
+        SavePng(rtb, Path.Combine(dir, "LocalAI-models.png"));
+
+        w.Navigate("Settings:LocalAi");
+        await Task.Delay(1200);
+        Render(w, Path.Combine(dir, "Settings-localai.png"));
+
+        // Checks that don't need eyes: grouping, Markdown blocks, and Night Shift arguments kept apart.
+        void Check(bool ok, string what) => log.AppendLine((ok ? "pass: " : "FAIL: ") + what);
+        Check(LocalAi.LocalModels.IsUncensored("huihui_ai/qwen3.5-abliterated:9b") && LocalAi.LocalModels.IsUncensored("someone/llama-abliterated")
+              && !LocalAi.LocalModels.IsUncensored("qwen3.5:4b") && !LocalAi.LocalModels.IsUncensored("gemma4:26b"), "efficient/uncensored grouping");
+        var blocks = LocalAi.Markdown.ToBlocks("# Title\n\nSome **bold** and `code`.\n\n- a\n- b\n  - nested\n\n```\nx = 1\n```\n\n> quote\n\n| a | b |\n|---|---|\n").ToList();
+        Check(blocks.Count == 6 && blocks[0] is System.Windows.Documents.Paragraph && blocks[2] is System.Windows.Documents.List
+              && blocks[4] is System.Windows.Documents.Section, $"Markdown blocks ({string.Join(", ", blocks.Select(b => b.GetType().Name))})");
+        var tricky = "Fix \"quotes\" & pipes | ; rm -rf --prompt x";
+        var args = LocalAi.NightShiftCli.LocalArgs(new LocalAi.NightShiftCli.LocalJob { Task = "summarise", Title = tricky, Text = "text\nwith lines", MaxWords = 120, RunNow = true });
+        Check(args.Contains(tricky) && args.Contains("text\nwith lines") && args[0] == "add" && args[1] == "--local" && args.Contains("--run")
+              && args[args.IndexOf("--origin") + 1] == "you (Orpheus)", "local job arguments: " + string.Join(" ¦ ", args));
+        var research = LocalAi.NightShiftCli.LocalArgs(new LocalAi.NightShiftCli.LocalJob { Task = "research", Title = "Q", Text = "Why?", Profile = "uncensored", Model = "huihui_ai/qwen3.5-abliterated:9b" });
+        Check(research.Contains("--question") && !research.Contains("--text") && research.Contains("uncensored"), "research job arguments: " + string.Join(" ¦ ", research));
+        Check(LocalAi.Ollama.IsValidName("huihui_ai/qwen3.5-abliterated:9b") && !LocalAi.Ollama.IsValidName("x; rm") && !LocalAi.Ollama.IsValidName(""), "model name check");
+        Check(!LocalAi.LocalModels.Fits(new LocalAi.OllamaModel("big", 17_000_000_000, "", "", ""), 12_000_000_000, false)
+              && LocalAi.LocalModels.Fits(new LocalAi.OllamaModel("small", 3_400_000_000, "", "", ""), 12_000_000_000, false), "fits in free RAM");
+        Check(LocalAi.NightShiftCli.Projects().All(p => Directory.Exists(Path.Combine(p, ".git")) || File.Exists(Path.Combine(p, ".git"))), $"project picker ({LocalAi.NightShiftCli.Projects().Count} repos)");
+        File.WriteAllText(Path.Combine(dir, "localai.txt"), log.ToString());
+        LocalAi.NightShiftCli.TestExe = null;
     }
 
     /// <summary>One element on its own, over the theme background colour.</summary>

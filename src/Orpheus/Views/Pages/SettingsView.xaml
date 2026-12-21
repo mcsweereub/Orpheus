@@ -226,6 +226,12 @@
                 </StackPanel>
             </Border>
 
+            <!-- Local AI (built in SettingsView.LocalAi.cs) -->
+            <TextBlock x:Name="LocalAiHeader" Text="Local AI" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel x:Name="LocalAiPanel"/>
+            </Border>
+
             <!-- Notes -->
             <TextBlock Text="Notes" Style="{StaticResource SectionHeader}"/>
             <Border Style="{StaticResource Card}">

@@ -29,6 +29,7 @@ src/Orpheus/
   Services/Notes/              notes: Markdown files, module inbox, Obsidian copy
   Modules/                     hub modules: manifest validation, backend process host, manager
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge
+  LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
   Controls/                    GridPackPanel (dashboard grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
   Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme)
@@ -82,6 +83,30 @@ own Claude model setting; changing it restarts a running module.
 
 **Saved prompts**: one-click buttons under the chat. Right-click one to edit, move or delete it; **Save a prompt**
 makes a new one (optionally tied to a module, so the chat switches to that module's model first).
+
+**Local AI** (sidebar → Local AI, Ctrl+6): chat with the models in [Ollama](https://ollama.com) on this PC. Nothing
+leaves the laptop and it uses no Claude usage. Replies stream in (Esc or ■ stops one) and are shown with Markdown;
+under each reply are the model, its speed (tokens/s), the tokens it wrote and the time taken. Chats are saved in
+`%LOCALAPPDATA%\Orpheus\local-ai\chats` (newest 200); the page reopens the last one, + starts a new one and the clock
+button lists earlier ones. Models come in two groups from Ollama's list: **Efficient** (the official models) and
+**Uncensored (abliterated)** (`huihui_ai/*` and names containing "abliterated" or "uncensored"; refusals removed,
+measured less accurate). The model menu shows each one's size, whether it fits in free memory, and a one-line note.
+While an uncensored model is active a warning strip shows above the chat and its replies are labelled. **Load** /
+**Unload** put the model in memory now or free it (`keep_alive: 0`). Every request sends the context size (`num_ctx`)
+and a short keep-alive, so models leave memory when idle. Thinking is off unless you allow it (it's slow on a CPU).
+
+With Night Shift installed (`C:\Code\PersonalApps\NightShift\bin\nightshift.exe`, or the Night Shift module's folder),
+two buttons appear under the chat. **Queue as Night Shift job** opens a form filled in from the conversation: title,
+project, and either a Claude prompt or a local job (task type summarise / extract / classify / research, model
+profile Efficient or Uncensored, optional model, text or question, and run now). **Draft title and prompt** asks the
+current model to write them; you always check the form and press Queue. **Show the queue** lists Night Shift's jobs
+with **Run now** on waiting local jobs. Orpheus runs `nightshift add`, `add --local … --json`, `list --json`, `run <id>`
+and `models --json` with each value as a separate argument (no shell), and the origin `you (Orpheus)`. Local jobs need
+the Night Shift version with the local worker; until then the Local model option is greyed out with the reason.
+
+Settings → Local AI: Ollama's address (default `http://127.0.0.1:11434`), the default model for each group,
+context size (4k–32k, default 8k), how long a model stays in memory (default 5 minutes), thinking, reopening the last
+chat, starting Ollama with Orpheus, and pulling (with progress) or removing models.
 
 **Claude usage** (Settings → Claude): tokens used in the last 5 hours, today and the last 7 days, for the chat
 (Claude Code's own session files for the working folder) and for each module. Orpheus starts every module with
@@ -173,7 +198,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
 | Ctrl+Alt+H | Bring Orpheus to the front / minimise it (works anywhere) |
 | Ctrl+F or Ctrl+K | Search apps |
 | Ctrl+N | Add an app |
-| Ctrl+1 / 2 / 3 / 4 / 5 | Dashboard / Apps / Settings / Claude / Notes |
+| Ctrl+1 / 2 / 3 / 4 / 5 / 6 | Dashboard / Apps / Settings / Claude / Notes / Local AI |
 
 ## Security notes
 
@@ -198,6 +223,10 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   the orpheus tools only pass data on to your own local modules. Files you attach are read by Claude Code, so their
   contents are part of your Claude conversation (processed by Anthropic, like anything else you share with Claude). The chat page is served
   from inside the exe and can't navigate anywhere else.
+- **Local AI stays on this PC.** Chats go only to the Ollama address in Settings and are saved in your local profile.
+  Model replies are shown as text only (Markdown is turned into document text, never markup that can run), and
+  links open in your browser only if they're http(s). Night Shift is called with an argument list, never through a
+  shell, and nothing is queued until you press Queue.
 - **Developer switches** (`--selftest`, `--capture`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
 - Settings (including notes and to-dos) are stored as plain JSON in your profile, protected by normal
   Windows account permissions. Don't keep passwords in the Notes widget.
@@ -225,6 +254,7 @@ dotnet run
 # Checks that don't touch your real settings:
 $env:ORPHEUS_DATA = "$env:TEMP\orpheus-test"
 dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app scan -> selftest.txt
-dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG
+dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG (Local AI with sample data, normal and
+                                                      # short window, plus its forms; never contacts Ollama or runs Night Shift)
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
 ```

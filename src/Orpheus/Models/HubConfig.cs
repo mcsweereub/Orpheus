@@ -15,6 +15,7 @@ public class HubConfig
     public NotificationSettings Notifications { get; set; } = new();
     public BackupSettings Backup { get; set; } = new();
     public NotesSettings Notes { get; set; } = new();
+    public LocalAiSettings LocalAi { get; set; } = new();
     /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with Orpheus are kept running.</summary>
     public int ModuleIdleStopMinutes { get; set; }
     /// <summary>Order the sidebar's modules by how often they're opened (recent use counts more) instead of the list order.</summary>
@@ -133,6 +134,28 @@ public class BackupSettings
     public DateTime? LastBackup { get; set; }
     public string? LastError { get; set; }
 }
+/// <summary>The Local AI page: chat with models in Ollama on this PC.</summary>
+public class LocalAiSettings
+{
+    /// <summary>Where Ollama listens.</summary>
+    public string Address { get; set; } = "http://127.0.0.1:11434";
+    /// <summary>The model last chosen on the page (remembered between runs).</summary>
+    public string LastModel { get; set; } = "";
+    /// <summary>The model picked when you switch to each group; empty = the first installed one.</summary>
+    public string DefaultEfficient { get; set; } = "qwen3.5:4b";
+    public string DefaultUncensored { get; set; } = "huihui_ai/qwen3.5-abliterated:9b";
+    /// <summary>Context size sent with every request (num_ctx). Bigger remembers more of the chat but uses more RAM.</summary>
+    public int ContextSize { get; set; } = 8192;
+    /// <summary>How long a model stays in memory after its last reply (Ollama keep_alive, e.g. "5m"; "0" = unload at once).</summary>
+    public string KeepAlive { get; set; } = "5m";
+    /// <summary>Let models that can think do so before replying (slower on a CPU).</summary>
+    public bool Think { get; set; }
+    /// <summary>Start Ollama when Orpheus starts, if it isn't running.</summary>
+    public bool StartOllama { get; set; }
+    /// <summary>Open the last conversation when the page opens.</summary>
+    public bool ContinueLast { get; set; } = true;
+}
+
 public class NotesSettings
 {
     /// <summary>Where notes are kept (one Markdown file each); empty = Notes in your user folder.</summary>
