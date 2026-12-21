@@ -59,7 +59,7 @@ public static class EmbeddedWeb
     // --hub-surface-alt, --hub-line, --hub-text, --hub-subtext, --hub-accent, --hub-accent-soft,
     // --hub-on-accent, --hub-radius, --hub-radius-small, --hub-font), data-hub-theme="dark|light", and a
     // "hubtheme" event on window when they change. Since design version 1 they also get the design-language
-    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design="1". Only colours and sizes are passed, never data. A page
+    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design (now "2", which added track, text-2, faint, hover-solid and accent-glow). Only colours and sizes are passed, never data. A page
     // that doesn't use them is unaffected.
 
     /// <summary>
