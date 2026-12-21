@@ -191,6 +191,16 @@ public static class DevTools
                                PathUtil.Resolve(@"\\attacker\share\app.exe") == null;
             Log($"Remote icon/resolve refused: {(iconRefused ? "pass" : "FAIL")}");
 
+            // Themes: an unedited old Graphite is upgraded (keeping the user's font); other saved themes load unchanged,
+            // with the newer roles left empty for ThemeService to work out.
+            var oldG = ConfigService.Parse("""{"Theme":{"Name":"Graphite","Background":"#161616","Surface":"#1F1F1F","SurfaceAlt":"#292929","Line":"#333333","Text":"#EDEDED","SubText":"#9A9A9A","Accent":"#E5E5E5","FontFamily":"Georgia","CornerRadius":14}}""");
+            Log($"Old Graphite upgraded: {(oldG?.Theme.Background == "#000000" && oldG.Theme.LineStrong == "#5E5E5E" && oldG.Theme.FontFamily == "Georgia" && oldG.Theme.CornerRadius == 14 ? "pass" : "FAIL")}");
+            var edited = ConfigService.Parse("""{"Theme":{"Name":"Graphite","Background":"#161617","Surface":"#1F1F1F","SurfaceAlt":"#292929","Line":"#333333","Text":"#EDEDED","SubText":"#9A9A9A","Accent":"#E5E5E5"}}""");
+            Log($"Edited Graphite kept: {(edited?.Theme.Background == "#161617" && edited.Theme.LineStrong == null ? "pass" : "FAIL")}");
+            var mid = ConfigService.Parse("""{"Theme":{"Name":"Midnight","Background":"#0E1014","Surface":"#171A21","SurfaceAlt":"#20242E","Line":"#2A2F3B","Text":"#E9EBF1","SubText":"#8A91A5","Accent":"#7C8CFF","FontFamily":"Segoe UI"}}""");
+            Log($"Saved Midnight loads unchanged: {(mid?.Theme.Accent == "#7C8CFF" && mid.Theme.Hover == null && mid.Theme.FontFamily == "Segoe UI" ? "pass" : "FAIL")}");
+            Log($"New install is Graphite: {(new HubConfig().Theme.Name == "Graphite" && new HubConfig().Theme.BackgroundEffect == "none" ? "pass" : "FAIL")}");
+            Log($"Every Instrument scheme has no effect and the default font: {(ThemePresets.All.Take(7).All(p => p.BackgroundEffect == "none" && p.FontFamily == ThemePresets.DefaultFont) ? "pass" : "FAIL")}");
             Log("Widgets registered: " + string.Join(", ", Widgets.WidgetRegistry.All.Select(w => w.Type)));
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");

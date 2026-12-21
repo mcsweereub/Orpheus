@@ -69,12 +69,13 @@ public class WidgetHost : Border, IScalable
 
         if (widget.ShowTitle)
         {
-            // A quiet uppercase label, like the dashboard's section labels (the accent is kept for what matters).
+            // A quiet title (the accent is kept for what matters). Sentence case rather than tracked capitals,
+            // which don't fit names like "System Monitor" on a small card.
             var icon = Ui.Glyph(info.Glyph, 12, "FaintBrush");
             icon.VerticalAlignment = VerticalAlignment.Center;
             icon.Margin = new Thickness(0, 0, 8, 0);
             header.Children.Add(icon);
-            _title = Ui.Label(TitleText);
+            _title = Ui.Text(TitleText, 13, "SubTextBrush");
             _title.VerticalAlignment = VerticalAlignment.Center;
             _title.TextTrimming = TextTrimming.CharacterEllipsis;
             header.Children.Add(_title);
