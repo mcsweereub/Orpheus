@@ -276,7 +276,7 @@ public sealed partial class LocalAiView : UserControl
             _ollamaError = null;
             HideOverlay();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
         {
             _models = new();
             _loaded = new();
@@ -295,7 +295,7 @@ public sealed partial class LocalAiView : UserControl
     {
         if (_ollamaError != null || _sample) return;
         try { _loaded = await Ollama.Loaded(); UpdateModelUi(); }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException) { }
     }
 
     async void StartOllama()
@@ -380,7 +380,7 @@ public sealed partial class LocalAiView : UserControl
             if (loaded) await Ollama.Unload(name); else await Ollama.Load(name);
             _loaded = await Ollama.Loaded();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
         {
             HubDialog.Alert(Window.GetWindow(this), loaded ? "Couldn't unload it" : "Couldn't load it", ex.Message);
         }
@@ -466,12 +466,13 @@ public sealed partial class LocalAiView : UserControl
     async Task Ask(string text)
     {
         // What the model sees: the conversation so far (replies that failed before writing anything are left out).
-        var history = _chat.Messages.Where(m => m.Content.Length > 0).Select(m => new ChatTurn(m.Role, m.Content)).ToList();
+        var chat = _chat; // you may switch chats while it writes; the reply stays with this one
+        var history = chat.Messages.Where(m => m.Content.Length > 0).Select(m => new ChatTurn(m.Role, m.Content)).ToList();
         history.Add(new ChatTurn("user", text));
-        _chat.Messages.Add(new ChatMessage { Role = "user", Content = text });
+        chat.Messages.Add(new ChatMessage { Role = "user", Content = text });
         var reply = new ChatMessage { Role = "assistant", Model = _model };
-        _chat.Messages.Add(reply);
-        _chat.Updated = DateTime.Now;
+        chat.Messages.Add(reply);
+        chat.Updated = DateTime.Now;
         _live = reply;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
@@ -497,7 +498,8 @@ public sealed partial class LocalAiView : UserControl
             FlushLive();
             reply.Note = "Stopped.";
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.IO.IOException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.IO.IOException
+                                       or System.Text.Json.JsonException or InvalidOperationException)
         {
             FlushLive();
             reply.Note = "Error: " + (ex is TaskCanceledException ? "Ollama stopped answering." : ex.Message);
@@ -507,10 +509,13 @@ public sealed partial class LocalAiView : UserControl
         _cts = null;
         _live = null;
         _liveSection = null;
-        Render();
-        ScrollToEnd(force: false);
+        if (_chat == chat)
+        {
+            Render();
+            ScrollToEnd(force: false);
+        }
         UpdateModelUi();
-        ChatStore.Save(_chat);
+        ChatStore.Save(chat);
         await RefreshLoaded();
     }
 

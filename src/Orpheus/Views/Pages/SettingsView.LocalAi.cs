@@ -191,7 +191,7 @@ public partial class SettingsView
             _settingsModels = await Ollama.Tags();
             _ollamaStatus.Text = $"Ollama {ver} is running · {_settingsModels.Count} model{(_settingsModels.Count == 1 ? "" : "s")} · {LocalModels.Gb(LocalModels.FreeRam())} free";
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
         {
             _settingsModels = new();
             _ollamaStatus.Text = "Not running at this address" + (Ollama.FindExe() == null ? " (Ollama isn't installed: get it from ollama.com)." : ".");
@@ -244,7 +244,7 @@ public partial class SettingsView
             LocalModels.NotifyChanged();
         }
         catch (OperationCanceledException) { _pullStatus.Text = "Cancelled. Pulling it again carries on where it stopped."; }
-        catch (Exception ex) when (ex is HttpRequestException or System.IO.IOException)
+        catch (Exception ex) when (ex is HttpRequestException or System.IO.IOException or InvalidOperationException)
         {
             _pullStatus.Text = "Couldn't pull it: " + ex.Message;
         }
