@@ -20,6 +20,23 @@ public static class Ui
         return t;
     }
 
+    /// <summary>
+    /// A section label: 12px uppercase with +0.08em tracking. WPF has no letter-spacing, so the tracking is
+    /// drawn by spacing the characters with thin gaps (Typography can't do it either).
+    /// </summary>
+    public static TextBlock Label(string text, string brush = "FaintBrush")
+    {
+        var t = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.None, TextWrapping = TextWrapping.NoWrap };
+        t.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        t.SetResourceReference(FrameworkElement.StyleProperty, "SectionLabel");
+        t.Text = Track(text.ToUpperInvariant());
+        System.Windows.Automation.AutomationProperties.SetName(t, text); // screen readers get the plain words
+        return t;
+    }
+
+    /// <summary>Letter-spaces text by about 0.08em with hair spaces (U+200A, ~1/10 em in Segoe UI) between characters.</summary>
+    public static string Track(string s) => string.Join("\u200A", s.ToCharArray());
+
     public static TextBlock Glyph(string glyph, double size = 14, string brush = "TextBrush")
     {
         var t = Text(glyph, size, brush);

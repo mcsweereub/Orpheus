@@ -51,9 +51,17 @@ Roles, not colours: a module asks for "the text colour", Orpheus decides what th
 | Accent | `--hub-accent` | existing | theme | The one primary action per view, focus ring, selection, links |
 | Accent soft | `--hub-accent-soft` | existing | accent at ~19% alpha | Selected row or tab background |
 | On accent | `--hub-on-accent` | existing | dark or white, from accent brightness | Text on accent fills |
-| Danger | `--hub-danger` | **new** | dark `#F2545B` / light `#C42B1C` | Errors, destructive actions |
-| Success | `--hub-success` | **new** | dark `#3DD68C` / light `#0E7A3E` | Done, healthy |
-| Warning | `--hub-warning` | **new** | dark `#F5B83D` / light `#9A5B00` | Needs attention |
+| Danger | `--hub-danger` | design v2: from theme | scheme's own, else dark `#F2545B` / light `#C42B1C` | Errors, destructive actions |
+| Success | `--hub-success` | design v2: from theme | scheme's own, else dark `#3DD68C` / light `#0E7A3E` | Done, healthy, rising numbers |
+| Warning | `--hub-warning` | design v2: from theme | scheme's own, else dark `#F5B83D` / light `#9A5B00` | Needs attention |
+| Hover solid | `--hub-hover-solid` | **new in v2** | scheme, else surface-alt | Opaque hover and selected-nav fill |
+| Track | `--hub-track` | **new in v2** | scheme, else a step between line and surface | Empty part of bars and gauges, sidebar edge |
+| Text 2 | `--hub-text-2` | **new in v2** | scheme, else between text and subtext | Body text one step below headings |
+| Faint | `--hub-faint` | **new in v2** | scheme, else subtext toward bg (still ≥4.5:1) | Labels, units, timestamps |
+| Accent glow | `--hub-accent-glow` | **new in v2** | accent at low alpha | A soft halo around a live dot; never a fill |
+
+Design version 2 (`data-hub-design="2"` on `<html>`) added the last five rows and made danger/success/warning follow the
+scheme. Every name from version 1 still exists with the same meaning; nothing was renamed.
 
 Rules:
 - **One accent, used sparingly** (F-ACCENT): one accent-filled primary button per view; no accent-tinted sidebars or
@@ -62,10 +70,53 @@ Rules:
   ("⚠ Couldn't save") (F-NOTCOLOUR).
 - **Text ≥4.5:1; borders that identify controls and focus rings ≥3:1** (F-CONTRAST). Use `--hub-line-strong` for
   input borders; `--hub-line` is too faint for that.
-- **Accent as text** (links): fine on dark presets; on light presets check it. Today *Rose*'s accent is 3.5:1 on
-  its background, so on Rose links need an underline and should not be the only cue.
+- **Accent as text** (links): fine on every scheme (Paper's blue is 5.0:1, the lowest). Daylight's accent is
+  4.5:1, right on the line, so on Daylight links should still carry an underline.
 
-How the built-in presets measure (from `uv run --no-project python scripts/theme-contrast.py`):
+### Schemes (the Instrument look)
+
+Seven schemes share one structure: near-black (or, for Paper, near-white) background, an opaque panel one step
+up, a hover step, a track step, a hairline, a strong line and one accent. Graphite is the default for new installs.
+The six dark schemes share text `#F2F4F7`, text-2 `#C9CFD8`, subtext `#A3ABB8`, faint `#8A93A1`, warning
+`#FFB547`, success `#3DDC97`, danger `#FF7A7A`. Corner radius 12.
+
+| Scheme | bg | panel | hover | track | line | line-strong | accent | on accent |
+|---|---|---|---|---|---|---|---|---|
+| Graphite | `#000000` | `#0A0A0A` | `#141414` | `#1C1C1C` | `#2A2A2A` | `#5E5E5E` | `#FFFFFF` | `#000000` |
+| Ice | `#07080A` | `#0D0F13` | `#14171C` | `#1A1E24` | `#262B33` | `#5F646C` | `#4CC2FF` | `#04121A` |
+| Ember | `#0A0807` | `#120E0C` | `#1A1512` | `#221B17` | `#30261F` | `#69605B` | `#FF8A3D` | `#1A0A00` |
+| Acid | `#060806` | `#0B0E0B` | `#121612` | `#181D18` | `#232A23` | `#5E6660` | `#C6FF3D` | `#0B1200` |
+| Violet | `#08070C` | `#0E0D15` | `#15131F` | `#1B1928` | `#272437` | `#626072` | `#A78BFA` | `#120A2A` |
+| Rose | `#0A0708` | `#120D0F` | `#1A1316` | `#22181C` | `#31232A` | `#6A5E65` | `#FF5C7A` | `#1F0309` |
+| Paper | `#F5F6F8` | `#FFFFFF` | `#E9ECF1` | `#E2E6EC` | `#D5DAE1` | `#858C96` | `#0062E6` | `#FFFFFF` |
+
+Paper's text roles: text `#0B0D10`, text-2 `#2B3038`, subtext `#4A515C`, faint `#5B6370`, warning `#A35500`,
+success `#0C7F4E`, danger `#C8283C`.
+
+**Shades changed from the mockup to pass contrast:**
+- *Line-strong* in every scheme. The mockup's values (`#383838`, `#2E343D`, `#3B2F27`, `#2D362D`, `#322E45`,
+  `#3D2C34`, `#AEB6C2`) were 1.5–1.9:1, too faint to identify a control; each was moved toward the text colour
+  until it reaches 3:1 against both bg and panel.
+- *Paper warning* `#B45F00` → `#A35500` (4.2 → 4.5+:1) and *Paper success* `#0E8A55` → `#0C7F4E` (4.1 → 4.5+:1).
+
+How they measure (worst of background and panel, from `uv run --no-project python scripts/theme-contrast.py`):
+
+| Scheme | text | text-2 | subtext | faint | line-strong | accent | on accent | status (worst) |
+|---|---|---|---|---|---|---|---|---|
+| Graphite | 18.0 | 12.6 | 8.6 | 6.4 | 3.1 | 19.8 | 21.0 | 7.8 |
+| Ice | 17.4 | 12.2 | 8.3 | 6.2 | 3.2 | 9.6 | 9.5 | 7.6 |
+| Ember | 17.4 | 12.3 | 8.3 | 6.2 | 3.1 | 8.2 | 8.2 | 7.6 |
+| Acid | 17.6 | 12.4 | 8.4 | 6.3 | 3.3 | 16.4 | 16.1 | 7.7 |
+| Violet | 17.5 | 12.3 | 8.3 | 6.2 | 3.2 | 7.1 | 7.0 | 7.7 |
+| Rose | 17.5 | 12.3 | 8.3 | 6.2 | 3.1 | 6.5 | 6.6 | 7.6 |
+| Paper | 18.0 | 12.3 | 7.4 | 5.6 | 3.1 | 5.0 | 5.4 | 4.7 |
+
+### Classic presets
+
+Kept for anyone who uses them: Midnight, Daylight, Forest, Sunset, Ocean, Grape. They only set the original roles;
+Orpheus works out the rest. The old Graphite (`#161616` grey) and the old light Rose were dropped because the new
+schemes reuse those names. A saved copy of the old Graphite that was never edited is upgraded to the new one,
+keeping the user's font, radius and background effect; an edited copy is left alone.
 
 | Preset | text | subtext | accent | line-strong (derived) | status (worst) |
 |---|---|---|---|---|---|
@@ -74,12 +125,10 @@ How the built-in presets measure (from `uv run --no-project python scripts/theme
 | Forest | 15.8 | 6.7 | 9.6 | `#5F6E66` 3.5 / 3.2 | 5.0 |
 | Sunset | 15.8 | 6.5 | 8.0 | `#7D6A72` 3.7 / 3.5 | 5.1 |
 | Ocean | 15.9 | 6.4 | 8.8 | `#5A6983` 3.4 / 3.1 | 5.1 |
-| Graphite | 15.5 | 6.4 | 14.4 | `#6B6B6B` 3.4 / 3.1 | 4.9 |
-| Rose | 15.0 | 4.8 | 3.5 | `#948589` 3.3 / 3.5 | 5.0 |
 | Grape | 15.9 | 6.3 | 6.6 | `#716980` 3.7 / 3.4 | 5.3 |
 
-(Contrast against the preset's background; line-strong is against background / surface.) Every preset passes AA.
-The research aims for ~7:1 subtext on dark; the presets are at 6.1–6.7, see the proposal at the end.
+(Contrast against the preset's background; line-strong is against background / surface.) Every scheme and preset
+passes AA; the script exits with an error if one stops passing.
 
 ---
 
@@ -106,8 +155,14 @@ Also **new**: `--hub-control-height` = 32px (standard button/input height on des
 
 ## Type
 
-Font: `--hub-font` (the user's choice, Segoe UI by default) and **new** `--hub-font-mono` (Cascadia Mono, then
-Consolas) for code, IDs, timestamps and numbers in tables.
+Font: `--hub-font` (the user's choice; Segoe UI Variable by default since design v2, falling back to Segoe UI) and
+**new** `--hub-font-mono` (Cascadia Mono, then Consolas) for code, IDs, timestamps and every number a user reads
+as a value: clocks, prices, percentages. Cascadia Mono ships with Windows Terminal; machines without it get
+Consolas.
+
+**Section labels** ("MODULES", "KEY NUMBERS"): 12px, uppercase, `--hub-faint`, with `letter-spacing:
+var(--hub-label-tracking)` (+0.08em). Use them to name a group, never as a card's own title (long uppercase titles
+truncate; card titles are sentence case).
 
 Each type role is a CSS `font` shorthand (weight, size / line-height, family), so one line sets all three:
 `font: var(--hub-type-ui)`.
@@ -134,9 +189,9 @@ not break with line-height 1.5 and extra letter spacing (WCAG 1.4.12). The `font
 
 | Variable | Status | Value | Use |
 |---|---|---|---|
-| `--hub-radius-small` | existing | 0.6 × user's radius (default 8px) | Buttons, inputs, chips, tooltips |
-| `--hub-radius` | existing | user's corner radius (default 14px) | Cards, menus, dialogs |
-| `--hub-radius-large` | **new** | 1.33 × user's radius (default 19px) | Full-screen sheets, large hero panels |
+| `--hub-radius-small` | existing | 0.6 × user's radius (default 7px) | Buttons, inputs, chips, tooltips |
+| `--hub-radius` | existing | user's corner radius (default 12px; 14px before v2) | Cards, menus, dialogs |
+| `--hub-radius-large` | **new** | 1.33 × user's radius (default 16px) | Full-screen sheets, large hero panels |
 | `--hub-highlight` | **new** | dark `rgba(255,255,255,.06)`, light transparent | 1px top/edge highlight on raised dark surfaces |
 | `--hub-shadow-overlay` | **new** | dark `0 8px 24px rgba(0,0,0,.45)`, light `0 8px 24px rgba(16,18,22,.14)` | Menus, popovers, dialogs only |
 | `--hub-scrim` | **new** | dark `rgba(0,0,0,.55)`, light `rgba(16,18,22,.32)` | Dim layer behind a modal dialog |
@@ -145,8 +200,8 @@ not break with line-height 1.5 and extra letter spacing (WCAG 1.4.12). The `font
 **Four levels only** (F-DEPTH, F-DARK):
 
 1. **Base**: `--hub-bg`.
-2. **Raised** (cards, panels): `--hub-surface`, plus `box-shadow: inset 0 1px 0 var(--hub-highlight)` on dark. No
-   drop shadow.
+2. **Raised** (cards, panels): `--hub-surface`, always opaque, with a 1px `--hub-line` border. No drop shadow.
+   (The Instrument schemes are near-black, so the 1px line does the work the inset highlight used to.)
 3. **Overlay** (menus, popovers, command palette, toasts): `--hub-surface-alt` + `--hub-shadow-overlay`.
 4. **Modal** (dialogs): overlay + `--hub-scrim` behind it.
 
@@ -332,7 +387,7 @@ all fallbacks once, plus base styles for buttons, inputs, cards, menus and table
 - [ ] No hard-coded colours, sizes or durations: everything goes through a `--hub-*` variable with a fallback.
 - [ ] Fallbacks match the values in this document (hub-kit will hold them in one place).
 - [ ] The page listens for the `hubtheme` event if it draws anything in canvas/SVG with theme colours.
-- [ ] Both `data-hub-theme="dark"` and `"light"` look right (switch Orpheus to Daylight and back).
+- [ ] Both `data-hub-theme="dark"` and `"light"` look right (switch Orpheus to Paper and back).
 
 **Colour**
 - [ ] One accent-filled primary action per view; no accent headings or tinted panels.
@@ -366,23 +421,31 @@ all fallbacks once, plus base styles for buttons, inputs, cards, menus and table
 
 ## Proposal: restyling Orpheus's own windows
 
-Not done in this change; proposed as follow-up work.
+Status after restyle 1/3 (the Instrument look, December 2026; before/after captures in `docs/mockups/restyle-*.png`):
+steps 1, 2, 4 and 5 are **done or superseded**, 3 is superseded by the Instrument schemes, 6 is still open.
 
-1. **Use the same tokens in WPF.** Add `DesignTokens` equivalents to `Themes/Styles.xaml` (spacing as `Thickness`
+1. ✅ **Done.** **Use the same tokens in WPF.** Add `DesignTokens` equivalents to `Themes/Styles.xaml` (spacing as `Thickness`
    resources, type sizes, `Duration` resources for 100/150/200/300ms, and `KeySpline` easing that matches the
-   cubic-beziers) so the hub and modules are built from one scale.
-2. **Tune the Midnight default toward the research palette:** subtext `#8A91A5` → about `#A3A9B4` (6.1 → ~8:1),
+   cubic-beziers) so the hub and modules are built from one scale. `Themes/Styles.xaml` now holds type sizes,
+   spacing, durations and easings, plus `SectionLabel` and `Mono` styles.
+2. ✅ **Superseded.** Graphite replaced Midnight as the default, radius is 12, and `ThemeService` has LineStrong,
+   Track, Hover, Text2, Faint, Danger, Success and Warning brushes. Midnight itself is unchanged. Original text: **Tune the Midnight default toward the research palette:** subtext `#8A91A5` → about `#A3A9B4` (6.1 → ~8:1),
    corner radius 14 → 12, and add the derived `LineStrong`, `Danger/Success/Warning` brushes to `ThemeService`
    (the WPF side currently has none of these).
-3. **Add an "Orpheus" preset** with the research palette (bg `#0E0F12`, surface `#16181C`, surface-alt `#1E2127`,
+3. ✅ **Superseded** by the seven Instrument schemes (Ice is close to this palette). Original text: **Add an "Orpheus" preset** with the research palette (bg `#0E0F12`, surface `#16181C`, surface-alt `#1E2127`,
    line `#2A2E36`, text `#ECEEF1`, subtext `#A3A9B4`, accent `#4CC2FF`) and its light twin, then consider making it
    the default for new installs only (existing users keep their theme).
-4. **Rose and Daylight accents** are at 3.5:1 and about 4.5:1 (borderline) on their backgrounds: darken them
-   slightly so links pass 4.5:1 with room to spare.
-5. **Audit windows against the checklist above**, especially: focus visuals on custom-templated buttons, input
+4. ✅ **Partly superseded.** The old light Rose is gone (Rose is now a dark scheme, accent 6.5:1). Daylight's accent
+   is still 4.5:1 and unchanged, since it's a classic preset kept as it was. Original text: **Rose and Daylight
+   accents** are at 3.5:1 and about 4.5:1 (borderline) on their backgrounds: darken them slightly so links pass
+   4.5:1 with room to spare.
+5. ✅ **Done.** Custom buttons share a `FocusRing` focus visual; inputs, toggles and outlined buttons use
+   LineStrong; the speed dial animates for 300ms; the background effect is off by default, draws one still frame
+   when Windows animations are off, and never shows through panels (panels are always opaque, and the card-opacity
+   slider was removed). Original text: **Audit windows against the checklist above**, especially: focus visuals on custom-templated buttons, input
    borders (use `LineStrong`), animation durations, and that the animated backgrounds stop when Windows animation
    effects are off.
-6. **Ship hub-kit**: a small CSS file (and React snippet) holding every fallback and the base styles, which new
+6. ⬜ **Open.** **Ship hub-kit**: a small CSS file (and React snippet) holding every fallback and the base styles, which new
    modules copy from a template, so each module isn't redoing this by hand.
 
 To check theme presets after changing them: `uv run --no-project python scripts/theme-contrast.py`.

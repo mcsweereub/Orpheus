@@ -35,6 +35,7 @@ public class AnimatedBackground : FrameworkElement
     bool _running;
     TimeSpan _lastFrame;
     double _t;
+    bool _still;
 
 #if DEBUG
     /// <summary>Capture tool: pretend the mouse is here.</summary>
@@ -110,7 +111,16 @@ public class AnimatedBackground : FrameworkElement
         double dt = Math.Min(0.1, (now - _lastFrame).TotalSeconds);
         _lastFrame = now;
 
-        if (!SystemParameters.ClientAreaAnimation) dt = 0; // "show animations" off: hold still
+        // Windows "Animation effects" off: draw one still frame, then do no more work until they're back on.
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            if (_still) return;
+            _still = true;
+            _effect.Advance(0, _t, null);
+            InvalidateVisual();
+            return;
+        }
+        _still = false;
         _t += dt;
         Point? mouse = win.IsMouseOver ? Mouse.GetPosition(this) : null;
 #if DEBUG

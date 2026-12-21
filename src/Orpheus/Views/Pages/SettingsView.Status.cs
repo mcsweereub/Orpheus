@@ -20,8 +20,44 @@ public partial class SettingsView
 {
     // ---------------- module health ----------------
 
+    /// <summary>Orpheus's own warnings (moved out of the sidebar), or a line saying all is well.</summary>
+    void BuildAppStatus()
+    {
+        AppStatusList.Children.Clear();
+        void Row(string brush, string icon, string text)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var g = Ui.Glyph(icon, 14, brush);
+            g.Margin = new Thickness(0, 2, 12, 0);
+            g.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(g, Dock.Left);
+            row.Children.Add(g);
+            var t = Ui.Text(text, 14);
+            t.TextWrapping = TextWrapping.Wrap;
+            t.TextTrimming = TextTrimming.None;
+            row.Children.Add(t);
+            AppStatusList.Children.Add(row);
+        }
+        bool any = false;
+        if (ConfigService.Current.HotkeyEnabled && MainWindow.HotkeyInUse)
+        {
+            any = true;
+            Row("WarningBrush", "\uE7BA", "Ctrl+Alt+H is in use by another app, so it can't bring Orpheus to the front. Close that app (or change its shortcut) and restart Orpheus.");
+        }
+        if (MainWindow.IsAdmin)
+        {
+            any = true;
+            Row("WarningBrush", "\uE7BA", "Orpheus is running as administrator, so every app you launch from it will too. Start it normally unless you need that.");
+        }
+        if (!any)
+            Row("SuccessBrush", "\uE73E", ConfigService.Current.HotkeyEnabled
+                ? "Orpheus is fine. Ctrl+Alt+H brings it to the front from anywhere."
+                : "Orpheus is fine.");
+    }
+
     void BuildHealth()
     {
+        BuildAppStatus();
         HealthList.Children.Clear();
         var hosts = ModuleManager.All;
         if (hosts.Count == 0) { HealthList.Children.Add(Ui.Text("No modules yet.", 13, "SubTextBrush")); }
@@ -58,7 +94,7 @@ public partial class SettingsView
                 ModuleState.Running => WidgetKit.Up,
                 ModuleState.Starting => WidgetKit.Amber,
                 ModuleState.Failed => WidgetKit.Down,
-                _ => Brushes.Gray,
+                _ => WidgetKit.Grey,
             });
             dot.VerticalAlignment = VerticalAlignment.Top;
             dot.Margin = new Thickness(0, 6, 10, 0);

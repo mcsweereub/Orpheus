@@ -17,7 +17,7 @@ public partial class DashboardView : UserControl
         // Fit the layout to the visible height too, so wide, short windows don't blow widgets up.
         Scroller.SizeChanged += (_, _) =>
         {
-            Board.FitHeight = Math.Max(0, Scroller.ActualHeight - Board.Margin.Bottom);
+            Board.FitHeight = Math.Max(0, Scroller.ActualHeight - 56);
             ApplySideSpace();
         };
         Build();
@@ -26,8 +26,8 @@ public partial class DashboardView : UserControl
     /// <summary>Extra empty space either side of the widgets, as a share of the page width (Settings → General).</summary>
     public void ApplySideSpace()
     {
-        double side = Math.Max(0, Scroller.ActualWidth - 34) * ConfigService.Current.DashboardSideSpace;
-        Board.Margin = new Thickness(side, 0, side, 34);
+        double side = Math.Max(0, Scroller.ActualWidth - 96) * ConfigService.Current.DashboardSideSpace;
+        Board.Margin = new Thickness(side, 0, side, 0);
     }
 
     IEnumerable<WidgetHost> Hosts => Board.Children.OfType<WidgetHost>();
@@ -70,8 +70,12 @@ public partial class DashboardView : UserControl
         return host;
     }
 
-    void UpdateEmpty() =>
-        EmptyState.Visibility = Board.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    void UpdateEmpty()
+    {
+        bool empty = Board.Children.Count == 0;
+        EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        AddButton.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     void AddWidget_Click(object sender, RoutedEventArgs e)
     {
@@ -79,6 +83,16 @@ public partial class DashboardView : UserControl
         if (dlg.ShowDialog() != true || dlg.Picked == null) return;
 
         var cfg = new WidgetConfig { Type = dlg.Picked.Type, Size = dlg.Picked.DefaultSize };
+        // Bands go above the grid of widgets (after any bands already there), where the layout expects them.
+        if (cfg.Size == WidgetSize.Full.Key)
+        {
+            var list = ConfigService.Current.Widgets;
+            int at = list.TakeWhile(w => w.Size == WidgetSize.Full.Key).Count();
+            list.Insert(at, cfg);
+            ConfigService.Save();
+            Build();
+            return;
+        }
         ConfigService.Current.Widgets.Add(cfg);
         ConfigService.Save();
         AddHost(cfg);

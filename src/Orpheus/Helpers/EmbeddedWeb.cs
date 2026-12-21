@@ -59,7 +59,7 @@ public static class EmbeddedWeb
     // --hub-surface-alt, --hub-line, --hub-text, --hub-subtext, --hub-accent, --hub-accent-soft,
     // --hub-on-accent, --hub-radius, --hub-radius-small, --hub-font), data-hub-theme="dark|light", and a
     // "hubtheme" event on window when they change. Since design version 1 they also get the design-language
-    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design="1". Only colours and sizes are passed, never data. A page
+    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design (now "2", which added track, text-2, faint, hover-solid and accent-glow). Only colours and sizes are passed, never data. A page
     // that doesn't use them is unaffected.
 
     /// <summary>
@@ -81,6 +81,17 @@ public static class EmbeddedWeb
         return id;
     }
 
+    /// <summary>"Georgia, Segoe UI Variable Text, Segoe UI" as a CSS font-family list, each name quoted.</summary>
+    public static string CssFontList(string families)
+    {
+        var names = families.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(n => n.Replace("\"", "").Replace("\\", "")).Where(n => n.Length > 0)
+            .Concat(new[] { "Segoe UI Variable Text", "Segoe UI" })
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(n => $"\"{n}\"");
+        return string.Join(", ", names) + ", system-ui, sans-serif";
+    }
+
     /// <summary>A script that applies the current theme to the page.</summary>
     public static string ThemeScript()
     {
@@ -91,7 +102,7 @@ public static class EmbeddedWeb
         var bg = r["BgColor"] is Color c ? c : Colors.Black;
         double radius = r["Radius"] is CornerRadius cr ? cr.TopLeft : 8;
         double small = r["RadiusSmall"] is CornerRadius cs ? cs.TopLeft : 5;
-        string font = r["HubFont"] is FontFamily f ? f.Source : "Segoe UI";
+        string font = r["HubFont"] is FontFamily f ? f.Source : Models.ThemePresets.DefaultFont;
         var vars = new Dictionary<string, string>
         {
             ["--hub-bg"] = $"#{bg.R:X2}{bg.G:X2}{bg.B:X2}",
@@ -105,7 +116,7 @@ public static class EmbeddedWeb
             ["--hub-on-accent"] = Hex(r["OnAccentBrush"]),
             ["--hub-radius"] = $"{radius:0}px",
             ["--hub-radius-small"] = $"{small:0}px",
-            ["--hub-font"] = $"\"{font.Replace("\"", "")}\", \"Segoe UI\", system-ui, sans-serif",
+            ["--hub-font"] = CssFontList(font),
         };
         string mode = ThemeService.Luminance(bg) > 0.5 ? "light" : "dark";
 
@@ -116,6 +127,18 @@ public static class EmbeddedWeb
                                             Col(r["AccentBrush"], Colors.CornflowerBlue), radius, mode == "light");
         foreach (var (k, v) in DesignTokens.Fixed) vars[k] = v;
         foreach (var (k, v) in derived) vars[k] = v;
+
+        // Design version 2: the theme's own values for roles the Instrument schemes set (older themes get
+        // them worked out by ThemeService), so pages match Orpheus exactly.
+        vars["--hub-line-strong"] = Hex(r["LineStrongBrush"]);
+        vars["--hub-danger"] = Hex(r["DangerBrush"]);
+        vars["--hub-success"] = Hex(r["SuccessBrush"]);
+        vars["--hub-warning"] = Hex(r["WarningBrush"]);
+        vars["--hub-track"] = Hex(r["TrackBrush"]);
+        vars["--hub-hover-solid"] = Hex(r["HoverSolidBrush"]);
+        vars["--hub-text-2"] = Hex(r["Text2Brush"]);
+        vars["--hub-faint"] = Hex(r["FaintBrush"]);
+        vars["--hub-accent-glow"] = Rgba(r["AccentGlowBrush"]);
 
         int design = DesignTokens.Version;
         string json = JsonSerializer.Serialize(new { mode, design, vars });

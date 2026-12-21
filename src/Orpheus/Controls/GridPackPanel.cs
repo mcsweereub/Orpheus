@@ -61,7 +61,13 @@ public class GridPackPanel : Panel
     public static void SetRowSpan(UIElement e, int v) => e.SetValue(RowSpanProperty, v);
 
     public double MinUnit { get; set; } = 170;
-    public double Gap { get; set; } = 14;
+    /// <summary>Space between cells inside a group of widgets.</summary>
+    public double Gap { get; set; } = 16;
+    /// <summary>Space around a full-width band (header, hero, number strip): more than inside a group.</summary>
+    public double SectionGap { get; set; } = 32;
+
+    /// <summary>A ColSpan of 0 means "full width": the child spans the grid at its own natural height and isn't scaled.</summary>
+    public static bool IsFullWidth(UIElement e) => GetColSpan(e) <= 0;
 
     readonly List<Rect> _rects = new();
 
@@ -76,12 +82,20 @@ public class GridPackPanel : Panel
             while (cols > 1 && (width - (cols - 1) * Gap) / cols < DesignUnit * MinScale) cols--;
         }
         else cols = Math.Max(1, (int)Math.Floor((width + Gap) / (MinUnit + Gap)));
-        // Pack first: positions in cells don't depend on the cell size.
+        // Pack first: positions in cells don't depend on the cell size. Full-width children split the
+        // widgets into groups; each group packs on its own grid below the band before it.
         var occupied = new List<bool[]>();
-        var cells = new List<(int R, int C, int Cs, int Rs)>();
-        int rows = 0;
+        var cells = new List<(int R, int C, int Cs, int Rs, int Group)>();
+        int rows = 0, group = 0;
         foreach (UIElement child in InternalChildren)
         {
+            if (IsFullWidth(child))
+            {
+                cells.Add((-1, 0, 0, 0, group));
+                group++;
+                occupied.Clear();
+                continue;
+            }
             int cs = Math.Clamp(GetColSpan(child), 1, cols);
             int rs = Math.Max(1, GetRowSpan(child));
             var (r, c) = FindSlot(occupied, cols, cs, rs);
@@ -90,7 +104,7 @@ public class GridPackPanel : Panel
                 while (occupied.Count <= y) occupied.Add(new bool[cols]);
                 for (int x = c; x < c + cs; x++) occupied[y][x] = true;
             }
-            cells.Add((r, c, cs, rs));
+            cells.Add((r, c, cs, rs, group));
             rows = Math.Max(rows, r + rs);
         }
 
@@ -107,20 +121,41 @@ public class GridPackPanel : Panel
             }
         }
         double scale = Columns > 0 ? unit / DesignUnit : 1;
+        double gridWidth = Math.Min(width, cols * (unit + Gap) - Gap);
 
+        // Lay out top to bottom: a group of cells, then a band, then the next group...
         _rects.Clear();
+        double top = 0;          // where the current group starts
+        double groupBottom = 0;  // bottom of the lowest cell placed in the current group
+        bool groupHasCells = false;
         for (int i = 0; i < InternalChildren.Count; i++)
         {
             var child = InternalChildren[i];
-            var (r, c, cs, rs) = cells[i];
-            var rect = new Rect(c * (unit + Gap), r * (unit + Gap), cs * unit + (cs - 1) * Gap, rs * unit + (rs - 1) * Gap);
+            var (r, c, cs, rs, _) = cells[i];
+            if (r < 0)
+            {
+                // Close the group above (if any), then place the band at its natural height.
+                double y = groupHasCells ? groupBottom + SectionGap : top;
+                if (child is IScalable fs) fs.SetScale(1);
+                child.Measure(new Size(gridWidth, double.PositiveInfinity));
+                double h = child.Visibility == Visibility.Collapsed ? 0 : child.DesiredSize.Height;
+                _rects.Add(new Rect(0, y, gridWidth, h));
+                top = h > 0 ? y + h + SectionGap : y;
+                groupBottom = top;
+                groupHasCells = false;
+                continue;
+            }
+            var rect = new Rect(c * (unit + Gap), top + r * (unit + Gap), cs * unit + (cs - 1) * Gap, rs * unit + (rs - 1) * Gap);
             if (child is IScalable s) s.SetScale(scale);
             child.Measure(rect.Size);
             _rects.Add(rect);
+            groupBottom = Math.Max(groupBottom, rect.Bottom);
+            groupHasCells = true;
         }
 
-        double height = rows == 0 ? 0 : rows * (unit + Gap) - Gap;
-        return new Size(Math.Min(width, cols * (unit + Gap) - Gap), height);
+        double height = groupHasCells ? groupBottom : Math.Max(0, top - SectionGap);
+        if (InternalChildren.Count == 0) height = 0;
+        return new Size(gridWidth, height);
     }
 
     static (int Row, int Col) FindSlot(List<bool[]> occ, int cols, int cs, int rs)

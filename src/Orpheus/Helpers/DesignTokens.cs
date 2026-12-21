@@ -12,7 +12,7 @@ namespace Orpheus.Helpers;
 public static class DesignTokens
 {
     /// <summary>Bumped when tokens are added or their meaning changes. Pages see it as data-hub-design.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>Spacing, type and motion: identical in every theme.</summary>
     public static readonly IReadOnlyDictionary<string, string> Fixed = new Dictionary<string, string>
@@ -39,6 +39,8 @@ public static class DesignTokens
         ["--hub-type-headline"] = "600 32px/40px var(--hub-font)",
         ["--hub-type-display"] = "600 40px/48px var(--hub-font)",
         ["--hub-measure"] = "70ch",
+        // Uppercase section labels (12px) are tracked out by this much.
+        ["--hub-label-tracking"] = "0.08em",
 
         // Motion: short, decelerating on the way in, quicker on the way out.
         ["--hub-duration-instant"] = "100ms",

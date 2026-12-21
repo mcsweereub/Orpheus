@@ -7,6 +7,11 @@ public static class WidgetRegistry
 {
     public static readonly IReadOnlyList<WidgetInfo> All = new[]
     {
+        // Full-width bands (the Instrument dashboard). Size "Full" is fixed for these.
+        new WidgetInfo("header", "Clock & Places", "\uE823", "Date, greeting and a big clock, with other places' times beside it.", "Full", () => new HeaderBand()),
+        new WidgetInfo("nightshift", "Night Shift", "\uE708", "What Night Shift is working on, and your Claude usage. Shows once the Night Shift module is added.", "Full", () => new NightShiftHero()),
+        new WidgetInfo("keynumbers", "Key Numbers", "\uE9D2", "A strip of the numbers that matter: an exchange rate, markets, CPU and memory, with trend lines.", "Full", () => new KeyNumbersBand()),
+        new WidgetInfo("modulechips", "Module Chips", "\uE74C", "Every hub module as a chip with its state; click one to open it.", "Full", () => new ModuleChipsBand()),
         new WidgetInfo("clock", "Clock", "", "Time, date and a greeting.", "Wide", () => new ClockWidget()),
         new WidgetInfo("quicklaunch", "Quick Launch", "", "Your pinned, recent or most-used apps.", "Wide", () => new QuickLaunchWidget()),
         new WidgetInfo("search", "Web Search", "", "Search the web straight from the dashboard.", "Wide", () => new SearchWidget()),

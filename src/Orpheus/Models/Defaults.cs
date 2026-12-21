@@ -29,13 +29,18 @@ public static class Defaults
         return c;
     }
 
+    /// <summary>
+    /// The Instrument arrangement (docs/mockups/dashboard-instrument.dc.html): header, one hero, the number strip
+    /// and module chips across the top, then a few everyday widgets. Every one can be removed or moved.
+    /// </summary>
     public static List<WidgetConfig> DefaultWidgets() => new()
     {
-        new() { Type = "clock", Size = "Wide" },
-        new() { Type = "search", Size = "Wide" },
+        new() { Type = "header", Size = "Full" },
+        new() { Type = "nightshift", Size = "Full" },
+        new() { Type = "keynumbers", Size = "Full" },
+        new() { Type = "modulechips", Size = "Full" },
         new() { Type = "calendar", Size = "Large" },
         new() { Type = "quicklaunch", Size = "Wide" },
-        new() { Type = "system", Size = "Small" },
         new() { Type = "weather", Size = "Small" },
         new() { Type = "notes", Size = "Tall" },
         new() { Type = "todo", Size = "Tall" },

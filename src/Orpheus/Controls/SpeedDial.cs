@@ -40,9 +40,13 @@ public class SpeedDial : FrameworkElement
     }
 
     /// <summary>Moves the needle smoothly to <paramref name="v"/>.</summary>
-    public void AnimateTo(double v, double ms = 350) =>
+    public void AnimateTo(double v, double ms = 300)
+    {
+        // Jump straight there when Windows animation effects are off.
+        if (!SystemParameters.ClientAreaAnimation) { BeginAnimation(ValueProperty, null); Value = v; return; }
         BeginAnimation(ValueProperty, new DoubleAnimation(v, TimeSpan.FromMilliseconds(ms))
         { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
 
     /// <summary>Position 0..1 along the arc for a speed, piecewise-linear between ticks.</summary>
     static double Fraction(double v)

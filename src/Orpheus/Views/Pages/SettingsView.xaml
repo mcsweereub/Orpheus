@@ -41,11 +41,6 @@
                         <TextBlock x:Name="RadiusValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
                         <Slider x:Name="RadiusSlider" Minimum="0" Maximum="26" ValueChanged="RadiusSlider_ValueChanged" MaxWidth="420" HorizontalAlignment="Stretch"/>
                     </DockPanel>
-                    <DockPanel Margin="0,0,0,14">
-                        <TextBlock Text="Card opacity" Width="190" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="SurfaceValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
-                        <Slider x:Name="SurfaceSlider" Minimum="0.3" Maximum="1" ValueChanged="SurfaceSlider_ValueChanged" MaxWidth="420"/>
-                    </DockPanel>
                     <DockPanel Margin="0,0,0,8">
                         <TextBlock Text="Font" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
                         <WrapPanel x:Name="FontPanel"/>
@@ -65,7 +60,7 @@
                         <TextBlock Text="Animated background" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
                         <StackPanel>
                             <WrapPanel x:Name="EffectPanel"/>
-                            <TextBlock Text="A generated, slowly moving pattern behind the app that reacts gently to your mouse. Live weather follows the Weather widget's current conditions." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
+                            <TextBlock Text="A generated, slowly moving pattern behind the app that reacts gently to your mouse. It shows around panels, never through them, and holds still when Windows animation effects are off. Live weather follows the Weather widget's current conditions." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
                         </StackPanel>
                     </DockPanel>
                     <DockPanel x:Name="EffectStrengthRow" Margin="0,6,0,0">
@@ -156,10 +151,12 @@
                 </StackPanel>
             </Border>
 
-            <!-- Module health -->
-            <TextBlock Text="Module health" Style="{StaticResource SectionHeader}"/>
+            <!-- Status: Orpheus's own warnings, then module health -->
+            <TextBlock Text="Status" Style="{StaticResource SectionHeader}"/>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
+                    <StackPanel x:Name="AppStatusList" Margin="0,0,0,16"/>
+                    <TextBlock Text="Module health" FontWeight="SemiBold" Margin="0,0,0,4"/>
                     <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"
                                Text="How each module has been starting on this PC, what it's using now, and its recent failures. Orpheus tries a failed start once more by itself."/>
                     <StackPanel x:Name="HealthList"/>

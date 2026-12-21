@@ -31,8 +31,8 @@ public partial class CurrencyWidget : WidgetBase
 
     static readonly (int Days, string Label)[] Ranges = { (7, "1 week"), (30, "1 month"), (90, "3 months"), (365, "1 year") };
 
-    static readonly Brush Up = Frozen(Color.FromRgb(0x2E, 0xA0, 0x43));
-    static readonly Brush Down = Frozen(Color.FromRgb(0xE5, 0x53, 0x4B));
+    static Brush Up => WidgetKit.Up;
+    static Brush Down => WidgetKit.Down;
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromHours(1) };
     readonly Dictionary<string, List<(DateTime Date, double Rate)>> _series = new();

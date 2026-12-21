@@ -106,7 +106,8 @@ every minute with `?after=<last id>` and the module's token, expecting `{"notifi
 `--hub-on-accent`, `--hub-radius`, `--hub-radius-small`, `--hub-font`), sets `data-hub-theme="dark|light"`, and fires a
 `hubtheme` event when you change the theme. Only colours and sizes are passed. A module can use them with fallbacks,
 e.g. `background: var(--hub-bg, #15171c)`; Guardian and Privacy do. Pages also get the shared **design language**
-tokens (`data-hub-design="1"`): `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
+tokens (`data-hub-design="2"`): `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
+`--hub-hover-solid`, `--hub-track`, `--hub-text-2`, `--hub-faint`, `--hub-accent-glow`, `--hub-label-tracking`,
 `--hub-focus-ring`, spacing (`--hub-space-3xs` … `--hub-space-3xl`), type (`--hub-type-caption` … `--hub-type-display`,
 `--hub-font-mono`, `--hub-measure`), depth (`--hub-radius-large`, `--hub-highlight`, `--hub-shadow-overlay`, `--hub-scrim`,
 `--hub-glass`) and motion (`--hub-duration-*`, `--hub-ease-*`). See [docs/design-language.md](docs/design-language.md)

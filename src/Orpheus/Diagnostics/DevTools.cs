@@ -191,6 +191,16 @@ public static class DevTools
                                PathUtil.Resolve(@"\\attacker\share\app.exe") == null;
             Log($"Remote icon/resolve refused: {(iconRefused ? "pass" : "FAIL")}");
 
+            // Themes: an unedited old Graphite is upgraded (keeping the user's font); other saved themes load unchanged,
+            // with the newer roles left empty for ThemeService to work out.
+            var oldG = ConfigService.Parse("""{"Theme":{"Name":"Graphite","Background":"#161616","Surface":"#1F1F1F","SurfaceAlt":"#292929","Line":"#333333","Text":"#EDEDED","SubText":"#9A9A9A","Accent":"#E5E5E5","FontFamily":"Georgia","CornerRadius":14}}""");
+            Log($"Old Graphite upgraded: {(oldG?.Theme.Background == "#000000" && oldG.Theme.LineStrong == "#5E5E5E" && oldG.Theme.FontFamily == "Georgia" && oldG.Theme.CornerRadius == 14 ? "pass" : "FAIL")}");
+            var edited = ConfigService.Parse("""{"Theme":{"Name":"Graphite","Background":"#161617","Surface":"#1F1F1F","SurfaceAlt":"#292929","Line":"#333333","Text":"#EDEDED","SubText":"#9A9A9A","Accent":"#E5E5E5"}}""");
+            Log($"Edited Graphite kept: {(edited?.Theme.Background == "#161617" && edited.Theme.LineStrong == null ? "pass" : "FAIL")}");
+            var mid = ConfigService.Parse("""{"Theme":{"Name":"Midnight","Background":"#0E1014","Surface":"#171A21","SurfaceAlt":"#20242E","Line":"#2A2F3B","Text":"#E9EBF1","SubText":"#8A91A5","Accent":"#7C8CFF","FontFamily":"Segoe UI"}}""");
+            Log($"Saved Midnight loads unchanged: {(mid?.Theme.Accent == "#7C8CFF" && mid.Theme.Hover == null && mid.Theme.FontFamily == "Segoe UI" ? "pass" : "FAIL")}");
+            Log($"New install is Graphite: {(new HubConfig().Theme.Name == "Graphite" && new HubConfig().Theme.BackgroundEffect == "none" ? "pass" : "FAIL")}");
+            Log($"Every Instrument scheme has no effect and the default font: {(ThemePresets.All.Take(7).All(p => p.BackgroundEffect == "none" && p.FontFamily == ThemePresets.DefaultFont) ? "pass" : "FAIL")}");
             Log("Widgets registered: " + string.Join(", ", Widgets.WidgetRegistry.All.Select(w => w.Type)));
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
@@ -215,6 +225,27 @@ public static class DevTools
     public static async void Capture(MainWindow w, string dir)
     {
         Directory.CreateDirectory(dir);
+        // ORPHEUS_TEST_THEME=Ice (any preset name): capture in that scheme. ORPHEUS_TEST_HERO=1: sample Night Shift data.
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_THEME") is { Length: > 0 } scheme && ThemePresets.Find(scheme) is { } preset)
+        {
+            ConfigService.Current.Theme.CopyColorsFrom(preset);
+            ThemeService.Apply(ConfigService.Current.Theme);
+        }
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_HERO") == "1")
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            Widgets.NightShiftHero.TestData = (
+                $$$"""{"counts":{"queued":1,"to_merge":3,"running":1},"usage":{"five_hour":0.64,"five_hour_resets_at":{{{now + 7200}}},"seven_day":0.24,"seven_day_resets_at":{{{now + 4 * 86400}}}},"settings":{"five_hour_cap":75,"five_hour_cap_weekdays_only":true},"caps":{"start":60,"stop":85}}""",
+                $$$"""[{"title":"Orpheus: Local AI page","status":"running","turns":64,"started_at":{{{now - 2460}}},"budget":{"turns":350}}]""");
+            w.Dashboard.Build(); // the widgets were made before the sample existed
+        }
+        var fonts = new System.Text.StringBuilder();
+        foreach (var name in new[] { ThemePresets.DefaultFont, ThemePresets.MonoFont })
+        {
+            var tf = new Typeface(new FontFamily(name), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            fonts.AppendLine($"{name}: {(tf.TryGetGlyphTypeface(out var g) ? g.FontUri.ToString() : "not found")}");
+        }
+        File.WriteAllText(Path.Combine(dir, "fonts.txt"), fonts.ToString());
         await Task.Delay(2500);
         foreach (var page in new[] { "Dashboard", "Apps", "Settings" })
         {
@@ -422,7 +453,7 @@ public static class DevTools
         }
 
         var original = ConfigService.Current.Theme.Clone();
-        ConfigService.Current.Theme.CopyColorsFrom(ThemePresets.All[1]);
+        ConfigService.Current.Theme.CopyColorsFrom(ThemePresets.Find("Paper")!);
         ThemeService.Apply(ConfigService.Current.Theme);
         w.Navigate("Dashboard");
         await Task.Delay(900);

@@ -79,6 +79,10 @@ public static class ConfigService
         var cfg = JsonSerializer.Deserialize<HubConfig>(json, Options);
         if (cfg == null) return null;
         cfg.Theme ??= ThemePresets.All[0].Clone();
+        // The old Graphite preset (#161616 ground) became the Instrument Graphite. Only an unedited copy is
+        // upgraded; the font, radius and background the user picked stay as they were.
+        if (cfg.Theme.Name == "Graphite" && cfg.Theme.SameColorsAs(ThemePresets.OldGraphite))
+            cfg.Theme.CopyColorsFrom(ThemePresets.All[0]);
         cfg.Apps ??= new();
         cfg.Widgets ??= new();
         cfg.CustomThemes ??= new();

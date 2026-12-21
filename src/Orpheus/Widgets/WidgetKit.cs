@@ -14,12 +14,46 @@ namespace Orpheus.Widgets;
 /// <summary>Small building blocks shared by the newer widgets.</summary>
 public static class WidgetKit
 {
-    public static readonly Brush Up = Frozen(Color.FromRgb(0x2E, 0xA0, 0x43));
-    public static readonly Brush Down = Frozen(Color.FromRgb(0xE5, 0x53, 0x4B));
-    public static readonly Brush Amber = Frozen(Color.FromRgb(0xE0, 0xA1, 0x2B));
-    public static readonly Brush Grey = Frozen(Color.FromRgb(0x80, 0x80, 0x88));
+    // Status colours come from the theme (each scheme tunes them to pass 4.5:1 on its own background).
+    public static Brush Up => ThemeService.Brush("SuccessBrush");
+    public static Brush Down => ThemeService.Brush("DangerBrush");
+    public static Brush Amber => ThemeService.Brush("WarningBrush");
+    public static Brush Grey => ThemeService.Brush("OffBrush");
+
+    /// <summary>Numbers, times and code (Cascadia Mono): every digit the same width.</summary>
+    public static readonly FontFamily Mono = new(Models.ThemePresets.MonoFont);
+
+    /// <summary>A number in the mono font.</summary>
+    public static TextBlock Num(string text, double size, string brush = "TextBrush", FontWeight? weight = null)
+    {
+        var t = Ui.Text(text, size, brush, weight);
+        t.FontFamily = Mono;
+        return t;
+    }
+
+    /// <summary>A small uppercase section label with wide tracking (12px, +0.08em), as on the dashboard.</summary>
+    public static TextBlock Label(string text, string brush = "FaintBrush") => Ui.Label(text, brush);
 
     public static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+
+    /// <summary>A plain trend line in one theme colour (the dashboard's number strip).</summary>
+    public static FrameworkElement Trend(IReadOnlyList<double> v, string strokeKey, double height = 28)
+    {
+        if (v.Count < 2) return new Border { Height = height };
+        double min = v.Min(), max = v.Max(), span = max - min;
+        if (span <= 0) span = 1;
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
+            for (int i = 0; i < v.Count; i++)
+            {
+                var pt = new Point(i, (max - v[i]) / span * 100);
+                if (i == 0) ctx.BeginFigure(pt, false, false); else ctx.LineTo(pt, true, true);
+            }
+        geo.Freeze();
+        var p = new Path { Data = geo, Stretch = Stretch.Fill, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round, Height = height };
+        p.SetResourceReference(Shape.StrokeProperty, strokeKey); // follows theme changes
+        return p;
+    }
 
     /// <summary>For public web APIs: a generic client name, nothing about the user.</summary>
     public static readonly HttpClient Web = MakeWeb();
