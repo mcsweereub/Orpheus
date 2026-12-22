@@ -56,6 +56,7 @@ public partial class SettingsView : UserControl
         BuildStartPage();
         BuildIdleAndBackupChoices();
         BuildLocalAi();
+        BuildLink();
         LoadValues();
         _healthTimer.Tick += (_, _) => BuildHealth();
         IsVisibleChanged += (_, _) =>
@@ -63,7 +64,7 @@ public partial class SettingsView : UserControl
             if (IsVisible)
             {
                 RefreshShortcutStatus(); BuildModulesList(); RefreshClaude();
-                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup(); RefreshNotes(); RefreshLocalAi();
+                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup(); RefreshNotes(); RefreshLocalAi(); RefreshLink();
                 _healthTimer.Start();
             }
             else _healthTimer.Stop();

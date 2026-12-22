@@ -8,11 +8,22 @@ namespace Orpheus.Services;
 public static class ConfigService
 {
 #if DEBUG
-    // Debug builds can point at a scratch folder for testing. Release builds always use %APPDATA%.
-    public static string DataDir { get; } =
-        Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } custom
-            ? custom
-            : AppFolder(Environment.SpecialFolder.ApplicationData);
+    // Debug builds can point at a scratch folder for testing (--data <folder>, or ORPHEUS_DATA). Release builds always use %APPDATA%.
+    static readonly string? Scratch = ScratchFolder();
+
+    static string? ScratchFolder()
+    {
+        var args = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(args, "--data");
+        // A --data with nothing after it stops here, rather than quietly using the real settings.
+        if (i >= 0) return i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : throw new ArgumentException("--data needs a folder.");
+        return Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } custom ? custom : null;
+    }
+
+    /// <summary>Whether this run uses a scratch folder instead of your real settings.</summary>
+    public static bool IsScratch => Scratch != null;
+
+    public static string DataDir { get; } = Scratch ?? AppFolder(Environment.SpecialFolder.ApplicationData);
 #else
     public static string DataDir { get; } = AppFolder(Environment.SpecialFolder.ApplicationData);
 #endif
@@ -22,7 +33,7 @@ public static class ConfigService
     /// <summary>Machine-local data (module logs, embedded browser profile): %LOCALAPPDATA%\Orpheus.</summary>
     public static string LocalDataDir { get; } =
 #if DEBUG
-        Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } scratch ? Path.Combine(scratch, "local") :
+        Scratch != null ? Path.Combine(Scratch, "local") :
 #endif
         AppFolder(Environment.SpecialFolder.LocalApplicationData);
 

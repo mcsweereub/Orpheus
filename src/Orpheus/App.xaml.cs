@@ -41,6 +41,13 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (args.Contains("--linktest"))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            bool ok = await Diagnostics.LinkTest.RunAsync(ArgAfter(args, "--linktest") ?? Path.Combine(Path.GetTempPath(), "orpheus-linktest"));
+            Shutdown(ok ? 0 : 1);
+            return;
+        }
         if (args.Contains("--moduletest"))
         {
             int i = Array.IndexOf(args, "--moduletest");
@@ -71,7 +78,7 @@ public partial class App : Application
         // including any edit still waiting in the save-soon timer (notes, converter amount).
         SessionEnding += (_, _) => { if (ConfigService.IsLoaded) ConfigService.Save(); };
         if (captureDir == null) Claude.HubMcpServer.Start();
-        if (captureDir != null) LocalAi.Ollama.Offline = true; // captures use sample data, never the real models
+        if (captureDir != null) LocalAi.Ollama.Offline = Link.LinkService.Offline = true; // captures use sample data, never the real models or the network
         else if (ConfigService.Current.LocalAi.StartOllama) _ = Task.Run(LocalAi.Ollama.EnsureRunning);
 
         var window = new MainWindow();

@@ -14,7 +14,7 @@ namespace Orpheus.Diagnostics;
 /// Developer checks. Not shown in the UI:
 ///   Orpheus.exe --selftest &lt;dir&gt;   exercise services and write a report + sample icons
 ///   Orpheus.exe --capture &lt;dir&gt;    render each page to PNG and exit
-/// Set ORPHEUS_DATA to a scratch folder to keep your real settings untouched.
+/// Add --data &lt;folder&gt; (or set ORPHEUS_DATA) to use a scratch folder and keep your real settings untouched.
 /// </summary>
 public static class DevTools
 {
@@ -205,6 +205,9 @@ public static class DevTools
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
             Log($"Lights key storage: {(Widgets.LightsWidget.Unprotect(sealedKey) == "0123456789abcdef" && !sealedKey.Contains("0123") ? "pass" : "FAIL")}");
+            var linkDir = Path.Combine(dir, "link");
+            Task.Run(() => LinkTest.RunAsync(linkDir)).GetAwaiter().GetResult();
+            foreach (var line in File.ReadAllLines(Path.Combine(linkDir, "linktest.txt"))) Log("Link " + line);
             Log("OK");
         }
         catch (Exception ex) { Log("FAILED: " + ex); }
@@ -255,6 +258,7 @@ public static class DevTools
         }
 
         await CaptureLocalAi(w, dir);
+        await CaptureLink(w, dir);
 
         // Claude page chrome (header pickers, composer buttons) without starting Claude Code: the view is built
         // but never activated, so no browser or session starts. The model menu is opened to check it too.
@@ -667,6 +671,65 @@ public static class DevTools
         Check(LocalAi.NightShiftCli.Projects().All(p => Directory.Exists(Path.Combine(p, ".git")) || File.Exists(Path.Combine(p, ".git"))), $"project picker ({LocalAi.NightShiftCli.Projects().Count} repos)");
         File.WriteAllText(Path.Combine(dir, "localai.txt"), log.ToString());
         LocalAi.NightShiftCli.TestExe = null;
+    }
+
+    /// <summary>Settings → Link and its dialogs with made-up PCs. Only with a scratch data folder, as it writes link.json.</summary>
+    static async Task CaptureLink(MainWindow w, string dir)
+    {
+        if (!ConfigService.IsScratch) return;
+        var node = Link.LinkService.Node;
+        var peer = new Link.LinkPeer { Id = new string('a', 32), Name = "OLD-LAPTOP", Address = "100.101.102.103", Port = 47811, PairedAt = DateTime.UtcNow, LastSeen = DateTime.UtcNow.AddMinutes(-4) };
+        var modules = ConfigService.Current.Modules;
+        var added = new[] { ("finigan", "Finigan"), ("momentum", "Momentum"), ("scholar", "Scholar"), ("guardian", "Guardian") }
+            .Where(x => modules.All(m => m.Id != x.Item1)).Select(x => new ModuleEntry { Id = x.Item1, Name = x.Item2, Folder = Path.Combine(dir, x.Item1) }).ToList();
+        modules.AddRange(added);
+        node.Update(s =>
+        {
+            s.Enabled = true;
+            s.PcName = "NEW-LAPTOP";
+            s.Peers = [peer];
+            s.Log =
+            [
+                new() { At = DateTime.Now, Module = "Finigan", What = "received", Pc = peer.Name, Bytes = 4_200_000, FromVersion = 6, ToVersion = 7 },
+                new() { At = DateTime.Now.AddHours(-2), Module = "Momentum", What = "sent", Pc = peer.Name, Bytes = 310_000, ToVersion = 12 },
+                new() { At = DateTime.Now.AddHours(-3), Module = "Scholar", What = "failed", Pc = peer.Name, Note = "The connection dropped part-way." },
+            ];
+        });
+        w.Navigate("Settings:Link");
+        await Task.Delay(1200);
+        Render(w, Path.Combine(dir, "Settings-link.png"));
+
+        async Task Shot(string title, string file)
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                await Task.Delay(100);
+                if (Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.Title == title && x.IsVisible) is not { } win) continue;
+                await Task.Delay(700);
+                Render(win, Path.Combine(dir, file));
+                win.Close();
+                return;
+            }
+        }
+        Link.CopyInfo Copy(long version, long bytes, int daysAgo) => new() { Version = version, Bytes = bytes, Files = 1, Hash = version.ToString(), Modified = version == 0 ? default : DateTime.UtcNow.AddDays(-daysAgo) };
+        Link.LinkModule Mod(string name) => new(name.ToLowerInvariant(), name, dir, false);
+        var review = Shot("Sync with OLD-LAPTOP", "Link-review.png");
+        Views.Dialogs.LinkDialogs.ShowReview(w, peer,
+        [
+            (Mod("Finigan"), Copy(1, 90_000, 1), Copy(1, 4_200_000, 9), Link.LinkCompare.FirstSync),
+            (Mod("Momentum"), Copy(1, 310_000, 2), Copy(1, 290_000, 12), Link.LinkCompare.FirstSync),
+            (Mod("Scholar"), Copy(0, 0, 0), Copy(1, 18_400_000, 20), Link.LinkCompare.FirstSync),
+            (Mod("Quizzler"), Copy(3, 120_000, 3), Copy(3, 120_000, 3), Link.LinkCompare.Same),
+        ], ["Covr"]);
+        await review;
+        var conflict = Shot("Finigan changed on both PCs", "Link-conflict.png");
+        Views.Dialogs.LinkDialogs.Choose(w, "Finigan", new Link.LinkOutcome(Link.LinkOutcomeKind.NeedsChoice, peer) { Ours = Copy(8, 4_300_000, 0), Theirs = Copy(9, 4_250_000, 1), Compare = Link.LinkCompare.Conflict });
+        await conflict;
+        var code = Shot("Pair another PC", "Link-code.png");
+        Views.Dialogs.LinkDialogs.ShowCode(w);
+        await code;
+        node.Update(s => { s.Enabled = false; s.Peers.Clear(); s.Log.Clear(); });
+        foreach (var a in added) modules.Remove(a);
     }
 
     /// <summary>One element on its own, over the theme background colour.</summary>

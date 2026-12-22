@@ -232,6 +232,12 @@
                 <StackPanel x:Name="LocalAiPanel"/>
             </Border>
 
+            <!-- Link (built in SettingsView.Link.cs) -->
+            <TextBlock x:Name="LinkHeader" Text="Link" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel x:Name="LinkPanel"/>
+            </Border>
+
             <!-- Notes -->
             <TextBlock Text="Notes" Style="{StaticResource SectionHeader}"/>
             <Border Style="{StaticResource Card}">
