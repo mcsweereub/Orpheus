@@ -61,6 +61,10 @@ public static class Ollama
         return req;
     }
 
+    /// <summary>The paired PC whose models are used (so chats go to it), or null for this PC's own.</summary>
+    public static string? RemotePc => Link.LinkService.Active && Link.LinkService.Node.State.OllamaFrom is { Length: > 0 } id
+        ? Link.LinkService.Node.Peers.FirstOrDefault(p => p.Id == id)?.Name : null;
+
     static (string Base, string Key)? Remote() => Link.LinkService.Active ? Link.LinkService.Node.RemoteOllama() : null;
 
     static async Task<JsonNode?> GetJson(string path, TimeSpan timeout, CancellationToken ct = default)

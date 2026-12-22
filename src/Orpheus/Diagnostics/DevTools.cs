@@ -698,6 +698,12 @@ public static class DevTools
         w.Navigate("Settings:Link");
         await Task.Delay(1200);
         Render(w, Path.Combine(dir, "Settings-link.png"));
+        if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.Content is System.Windows.Controls.ScrollViewer sv)
+        {
+            sv.ScrollToVerticalOffset(sv.VerticalOffset + 620);
+            await Task.Delay(400);
+            Render(w, Path.Combine(dir, "Settings-link-2.png"));
+        }
 
         async Task Shot(string title, string file)
         {
@@ -730,6 +736,68 @@ public static class DevTools
         await code;
         node.Update(s => { s.Enabled = false; s.Peers.Clear(); s.Log.Clear(); });
         foreach (var a in added) modules.Remove(a);
+        await LinkedModuleStart(w, dir);
+    }
+
+    /// <summary>
+    /// The real path a module takes when you open it, with a second PC's end on loopback: its page is opened, the newer
+    /// data is fetched before its program runs, and the title bar says so. (The program is whoami.exe, so the start itself fails.)
+    /// </summary>
+    static async Task LinkedModuleStart(MainWindow w, string dir)
+    {
+        var log = new StringBuilder();
+        void Check(bool ok, string what) => log.AppendLine((ok ? "pass: " : "FAIL: ") + what);
+        ConfigService.Current.Notifications.WindowsPopups = false;
+        string Project(string pc)
+        {
+            var p = Path.Combine(dir, "linked", pc);
+            if (Directory.Exists(p)) Directory.Delete(p, true);
+            Directory.CreateDirectory(p);
+            File.WriteAllText(Path.Combine(p, "manifest.json"), """{"manifestVersion":1,"id":"linkdemo","name":"Link demo","backend":{"kind":"exe","command":["whoami.exe"]},"ui":{"iframe":{"path":"/"}}}""");
+            return p;
+        }
+        string here = Project("here"), there = Project("there");
+        void Write(string project, string v)
+        {
+            Directory.CreateDirectory(Path.Combine(project, ".linkdemo_data"));
+            Link.WinSqlite.Exec(Path.Combine(project, ".linkdemo_data", "d.db"), $"CREATE TABLE IF NOT EXISTS t(v); DELETE FROM t; INSERT INTO t VALUES('{v}');");
+        }
+        string? Read() => Link.WinSqlite.Scalar(Path.Combine(here, ".linkdemo_data", "d.db"), "SELECT v FROM t");
+        using var other = new Link.LinkNode(Path.Combine(there, "local"), "test", () => Task.FromResult<IReadOnlyList<Link.LinkModule>>([new("linkdemo", "Link demo", there, false)]));
+        other.Update(s => { s.Enabled = true; s.PcName = "OLD-LAPTOP"; });
+        other.Listen(System.Net.IPAddress.Loopback, 0);
+        var node = Link.LinkService.Node;
+        node.Update(s => s.Enabled = true);
+        node.Listen(System.Net.IPAddress.Loopback, 0);
+        await node.PairWith("127.0.0.1", other.ListenPort, other.NewCode());
+
+        Write(there, "one");
+        var m = Modules.ModuleManifest.Load(here);
+        var entry = new ModuleEntry { Id = m.Id, Name = m.Name, Folder = m.ModuleFolder, ApprovedHash = m.Hash };
+        ConfigService.Current.Modules.Add(entry);
+        Modules.ModuleManager.Reload();
+        var first = await Link.LinkService.Resolve(node.Peers[0], "linkdemo", Link.LinkChoice.TakeTheirs, w);
+        Check(first.Kind == Link.LinkOutcomeKind.Received && Read() == "one", "first sync applied from Orpheus");
+        Write(there, "two");
+        var host = Modules.ModuleManager.Find("linkdemo")!;
+        w.Navigate("module:linkdemo");
+        for (int i = 0; i < 100 && host.State is not Modules.ModuleState.Failed; i++) await Task.Delay(100);
+        await Task.Delay(500);
+        Check(Read() == "two", "opening the module's page fetched the newer data first");
+        Check(Link.LinkService.Status("linkdemo")?.Kind == Link.LinkOutcomeKind.Received, "status: " + Link.LinkService.Describe(Link.LinkService.Status("linkdemo")!).Text);
+        Render(w, Path.Combine(dir, "Link-module.png"));
+        other.StopListening();
+        await Task.Delay(200);
+        await Modules.ModuleManager.StartAsync(host, w);
+        await Task.Delay(300);
+        Check(Link.LinkService.Status("linkdemo")?.Kind == Link.LinkOutcomeKind.Offline && Read() == "two", "status: " + Link.LinkService.Describe(Link.LinkService.Status("linkdemo")!).Text);
+        Render(w, Path.Combine(dir, "Link-module-offline.png"));
+        File.WriteAllText(Path.Combine(dir, "link.txt"), log.ToString());
+
+        node.StopListening();
+        node.Update(s => { s.Enabled = false; s.Peers.Clear(); s.Log.Clear(); });
+        w.Navigate("Dashboard");
+        Modules.ModuleManager.Remove(entry);
     }
 
     /// <summary>One element on its own, over the theme background colour.</summary>

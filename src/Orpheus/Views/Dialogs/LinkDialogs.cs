@@ -90,11 +90,16 @@ public static class LinkDialogs
     {
         var pc = o.Peer!.Name;
         bool first = o.Compare == LinkCompare.FirstSync;
-        var later = new RadioButton { Content = "Decide later (use this PC's for now)", GroupName = "LinkChoice", IsChecked = true, Margin = new Thickness(0, 0, 0, 10) };
-        var ours = new RadioButton { Content = $"Keep this PC's   ({About(o.Ours!)})", GroupName = "LinkChoice", IsEnabled = o.Ours!.Version > 0, Margin = new Thickness(0, 0, 0, 10) };
+        var later = new RadioButton { Content = "Decide later (use this PC's for now)", GroupName = "LinkChoice", IsChecked = true };
+        var ours = new RadioButton { Content = $"Keep this PC's   ({About(o.Ours!)})", GroupName = "LinkChoice", IsEnabled = o.Ours!.Version > 0 };
         var theirs = new RadioButton { Content = $"Take {pc}'s   ({About(o.Theirs!)})", GroupName = "LinkChoice", IsEnabled = o.Theirs!.Version > 0 };
         var panel = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
-        foreach (var r in new[] { later, ours, theirs }) panel.Children.Add(r);
+        foreach (var r in new[] { later, ours, theirs })
+        {
+            r.Styled("ChipButton");
+            r.HorizontalAlignment = HorizontalAlignment.Stretch;
+            panel.Children.Add(r);
+        }
         panel.Children.Add(Wrapped("The copy you don't choose stays in the link's backups (Settings → Link).", 12, top: 14));
         bool ok = HubDialog.Form(owner, first ? $"First sync: {module}" : $"{module} changed on both PCs",
             first ? $"This PC and {pc} haven't synced {module} before. Which data should both use?"

@@ -108,7 +108,10 @@ public partial class SettingsView
 
     /// <summary>Scrolls to the Link section (from a module's title bar).</summary>
     public void ShowLink() => Dispatcher.BeginInvoke(() =>
-        LinkHeader.BringIntoView(new Rect(0, 0, 10, LinkPanel.ActualHeight + 60)), System.Windows.Threading.DispatcherPriority.Loaded);
+    {
+        // The section can be taller than the window, so put its heading at the top rather than "bring it into view".
+        if (Content is ScrollViewer sv) sv.ScrollToVerticalOffset(sv.VerticalOffset + LinkHeader.TranslatePoint(new Point(0, 0), sv).Y - 20);
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
 
     void RefreshLink()
     {
