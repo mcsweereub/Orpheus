@@ -29,8 +29,9 @@ Orpheus sets the variables on `<html>` before the page draws, sets `data-hub-the
 - **New in design version 1** (this document): everything marked *new* below. Pages that have them also get
   `data-hub-design="1"` on `<html>` and `window.__hubTheme.design === 1`. The number goes up when tokens are added
   or change meaning.
-- **Always give a fallback**, so the page still works when opened outside Orpheus (e.g. `npm run dev`):
-  `padding: var(--hub-space-md, 16px)`. The fallback values are the ones in the tables below.
+- **Start from [hub-kit](../hub-kit/README.md)**: one CSS file with every variable's Graphite value, so the page also
+  works outside Orpheus (e.g. `npm run dev`), plus styles for buttons, inputs, cards, tables, tabs, menus and badges.
+  A page without it must give a fallback each time, `padding: var(--hub-space-md, 16px)`, using the tables below.
 - Colours follow the user's chosen theme. Spacing, type and motion are the same in every theme.
 
 ---
@@ -271,7 +272,9 @@ Disabled: `opacity: .5` plus `cursor: not-allowed`, and say why nearby if it isn
 
 ## Before and after
 
-Examples of what a module's CSS looks like before and after adopting the language.
+Examples of what a module's CSS looks like before and after adopting the language. hub-kit already contains the "after"
+of each one; these show the reasoning, and are for pages that can't use the kit. (The fallback colours in them are the
+old Midnight ones; hub-kit has the current Graphite values.)
 
 ### Page and text
 
@@ -297,11 +300,11 @@ body {
         box-shadow: 0 4px 12px rgba(0,0,0,.5); }
 .card h3 { color: #7c8cff; font-size: 19px; }
 
-/* After: lighter surface is the depth cue; heading is neutral and bold */
+/* After: an opaque panel and one hairline, no shadow; heading is neutral and bold */
 .card {
-  background: var(--hub-surface, #171A21); border-radius: var(--hub-radius, 14px);
+  background: var(--hub-surface, #0A0A0A); border-radius: var(--hub-radius, 12px);
   padding: var(--hub-space-md, 16px);
-  box-shadow: inset 0 1px 0 var(--hub-highlight, rgba(255,255,255,.06));
+  border: 1px solid var(--hub-line, #2A2A2A);
 }
 .card h3 { margin: 0 0 var(--hub-space-xs, 8px); font: var(--hub-type-subtitle, 600 20px/28px "Segoe UI", sans-serif); }
 .cards { display: grid; gap: var(--hub-space-lg, 24px); }
@@ -380,12 +383,17 @@ that pattern (one block of `--x: var(--hub-x, fallback)` at the top) is the reco
 
 ## Module checklist
 
-For every module page, and the basis for a later shared **hub-kit** template (a starter CSS file that declares
-all fallbacks once, plus base styles for buttons, inputs, cards, menus and tables).
+For every module page. [hub-kit](../hub-kit/README.md) covers most of it; its `check.js`, pasted into the browser console,
+finds contrast, focus, size and sideways-scroll problems.
+
+**Shell** (the hub draws the frame; full rules in [hub-kit/README.md](../hub-kit/README.md#module-shell-rules))
+- [ ] No brand header, logo or module name in the page: the hub's title bar names it.
+- [ ] No accent colour of its own: `--hub-accent` is never set, only used.
+- [ ] One inner nav at most, flat, with an accent marker on the current view.
 
 **Tokens**
-- [ ] No hard-coded colours, sizes or durations: everything goes through a `--hub-*` variable with a fallback.
-- [ ] Fallbacks match the values in this document (hub-kit will hold them in one place).
+- [ ] No hard-coded colours, sizes or durations: everything goes through a `--hub-*` variable.
+- [ ] `hub-kit.css` is loaded first and unedited (or every variable has a fallback matching this document).
 - [ ] The page listens for the `hubtheme` event if it draws anything in canvas/SVG with theme colours.
 - [ ] Both `data-hub-theme="dark"` and `"light"` look right (switch Orpheus to Paper and back).
 
@@ -422,7 +430,7 @@ all fallbacks once, plus base styles for buttons, inputs, cards, menus and table
 ## Proposal: restyling Orpheus's own windows
 
 Status after restyle 1/3 (the Instrument look, December 2026; before/after captures in `docs/mockups/restyle-*.png`):
-steps 1, 2, 4 and 5 are **done or superseded**, 3 is superseded by the Instrument schemes, 6 is still open.
+steps 1, 2, 4 and 5 are **done or superseded**, 3 is superseded by the Instrument schemes, and 6 was done in restyle 2/3.
 
 1. ✅ **Done.** **Use the same tokens in WPF.** Add `DesignTokens` equivalents to `Themes/Styles.xaml` (spacing as `Thickness`
    resources, type sizes, `Duration` resources for 100/150/200/300ms, and `KeySpline` easing that matches the
@@ -445,7 +453,9 @@ steps 1, 2, 4 and 5 are **done or superseded**, 3 is superseded by the Instrumen
    slider was removed). Original text: **Audit windows against the checklist above**, especially: focus visuals on custom-templated buttons, input
    borders (use `LineStrong`), animation durations, and that the animated backgrounds stop when Windows animation
    effects are off.
-6. ⬜ **Open.** **Ship hub-kit**: a small CSS file (and React snippet) holding every fallback and the base styles, which new
-   modules copy from a template, so each module isn't redoing this by hand.
+6. ✅ **Done** (restyle 2/3): [`hub-kit/`](../hub-kit/README.md). Captures: `docs/mockups/hub-kit-graphite.png` and
+   `hub-kit-paper.png`. Moving the modules onto it is restyle 3/3. Original text: **Ship hub-kit**: a small CSS file (and
+   React snippet) holding every fallback and the base styles, which new modules copy from a template, so each module
+   isn't redoing this by hand.
 
 To check theme presets after changing them: `uv run --no-project python scripts/theme-contrast.py`.

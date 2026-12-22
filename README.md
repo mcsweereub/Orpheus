@@ -19,6 +19,7 @@ Run `scripts/install.ps1` again at any time to update the installed copy after m
 ```
 Orpheus.sln
 scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates the app icon)
+hub-kit/                 the shared look for module pages: hub-kit.css, a small React file, a demo page and the module shell rules
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/Orpheus/
   App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, global hotkey
@@ -136,7 +137,8 @@ tokens (`data-hub-design="2"`): `--hub-line-strong`, `--hub-danger`/`-success`/`
 `--hub-focus-ring`, spacing (`--hub-space-3xs` … `--hub-space-3xl`), type (`--hub-type-caption` … `--hub-type-display`,
 `--hub-font-mono`, `--hub-measure`), depth (`--hub-radius-large`, `--hub-highlight`, `--hub-shadow-overlay`, `--hub-scrim`,
 `--hub-glass`) and motion (`--hub-duration-*`, `--hub-ease-*`). See [docs/design-language.md](docs/design-language.md)
-for values, before/after examples and a checklist for modules.
+for values, before/after examples and a checklist for modules, and [hub-kit](hub-kit/README.md) for a stylesheet to copy
+into a module that already has all of it.
 
 **Automatic backups** (Settings → Your data): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
 Each is a zip of Orpheus's settings folder and your notes folder, plus, optionally, each module's `.<name>_data` folder (files over 100 MB are
@@ -227,7 +229,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   Model replies are shown as text only (Markdown is turned into document text, never markup that can run), and
   links open in your browser only if they're http(s). Night Shift is called with an argument list, never through a
   shell, and nothing is queued until you press Queue.
-- **Developer switches** (`--selftest`, `--capture`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
+- **Developer switches** (`--selftest`, `--capture`, `--hubkit`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
 - Settings (including notes and to-dos) are stored as plain JSON in your profile, protected by normal
   Windows account permissions. Don't keep passwords in the Notes widget.
 
@@ -257,4 +259,5 @@ dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app sca
 dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG (Local AI with sample data, normal and
                                                       # short window, plus its forms; never contacts Ollama or runs Night Shift)
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
+dotnet run -- --hubkit ../../hub-kit <out dir>       # hub-kit: values match the hub's, contrast in every scheme, pictures
 ```

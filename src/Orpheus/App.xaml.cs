@@ -49,6 +49,14 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        if (args.Contains("--hubkit"))
+        {
+            int i = Array.IndexOf(args, "--hubkit");
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            bool ok = await Diagnostics.HubKitCheck.RunAsync(args[i + 1], args[i + 2]);
+            Shutdown(ok ? 0 : 1);
+            return;
+        }
         captureDir = ArgAfter(args, "--capture");
 #endif
 
