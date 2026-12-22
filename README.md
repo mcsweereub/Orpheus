@@ -22,7 +22,7 @@ scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates 
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/Orpheus/
   App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, global hotkey
-  Assets/                      app icon; claude/ (chat page, xterm.js) and notes/ (built editor), embedded in the exe
+  Assets/                      app icon; claude/ (chat page, xterm.js), dash/ (Dashboard and Today), notes/ (built editor) and fonts/, embedded in the exe
   Themes/Styles.xaml           all control styles (colours come from ThemeService at runtime)
   Models/                      config, app entries, widget configs, themes, first-run defaults
   Services/                    config storage, theming, icons, launching, shortcuts, Start Menu scan, path safety
@@ -31,9 +31,9 @@ src/Orpheus/
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
-  Controls/                    GridPackPanel (dashboard grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
-  Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme)
-  Views/Pages/                 Dashboard, Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
+  Controls/                    GridPackPanel (widget grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
+  Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme), HubFonts (bundled fonts and pairings), ChartColors (graph colours from the two accents)
+  Views/Pages/                 DashView (Dashboard and Today), Widgets, Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
   Views/Dialogs/               Add widget, Add/edit app, Import from Start Menu
   Widgets/                     WidgetBase, WidgetRegistry and the built-in widgets
   Diagnostics/                 --selftest, --capture and --moduletest developer checks
@@ -48,14 +48,28 @@ src/Orpheus/
 - Right-click an app to pin it to Quick Launch, open its file location, edit or remove it.
 - The sidebar lists your recently launched apps.
 
-**Dashboard widgets**: Clock, Quick Launch, Web Search, Calendar, Weather (Open-Meteo, no key needed; background photo of the location from Wikipedia, or your own picture),
+**Dashboard** (Ctrl+1): graphs of what's going on, arranged in rows that fill the window, from a small laptop window to an
+ultrawide. At the top is the swarm, the moving core that stands for Orpheus, beside a short summary. Panels: weather, a
+market, the pound, Night Shift, this month's spending, this PC, to-dos, flight deals, habits, Claude spend, home and away,
+internet speed, local model tokens and budgets. **Arrange** moves, hides and adds panels. Hover a graph for exact values.
+
+**Today** (Ctrl+7): three lists around the swarm: what needs you, what's been done for you, and a timeline of today and
+tomorrow. Both pages only *read* from your modules and never start one; a panel for a stopped module shows its last data with
+the time, and a Start button. Click the swarm to ask Claude (typing, or Windows voice typing). **Read it out** speaks the
+summary with a voice already on the PC, and the swarm moves with each word. The last data is kept in
+`%LOCALAPPDATA%\Orpheus\dash-cache.json`, unencrypted and on this PC only; it includes Finigan's totals and budgets.
+
+**Widgets** (Ctrl+8): Clock, Quick Launch, Web Search, Calendar, Weather (Open-Meteo, no key needed; background photo of the location from Wikipedia, or your own picture),
 Exchange Rates (ECB daily rates via Frankfurter, no key needed: currency pairs such as NZD → GBP with a trend line, change over 1 week to 1 year, and a converter in the Large size),
 Speed Test (Cloudflare's public speed servers: a speedometer dial during the test, download, upload and latency,
-and a chart of every result over time; optional automatic tests and CSV export), System Monitor (CPU, memory and disk, each with the programs using the most), Notes, To-Do, Countdown, Smart Lights (Calex / Smart Life bulbs on your Wi-Fi: on/off, brightness, whites and colours, controlled directly over the network; setup fetches each bulb's key once from your Tuya developer project, and keys are stored encrypted for your Windows account), Markets (S&P 500 and gold by default, or any Yahoo Finance symbol; delayed prices, no key), NZ ↔ UK Time (both clocks, the gap, and a 24-hour strip of when you're both awake, with the next good time to call), Daylight (sunrise, sunset and daylight left, calculated on your PC), Air & Pollen (European AQI, pollutants and today's pollen peak from Open-Meteo), Flight Deals (the best current deals from your Dealer module; click to open Dealer), Security (overall state and anything needing attention from the Guardian module), Module Status (each module's state and port, with start and stop), and Docker & Ports (running containers and the ports programs are listening on, with Orpheus's modules labelled). Air & Pollen and Daylight use the Weather widget's location unless you set one. The dashboard keeps a fixed number of columns (Settings → General, default 5): resizing the window scales every widget instead of rearranging them. Widgets also shrink to fit the window's height and stop growing at the **Widget size** limit (Settings → General: Compact, Medium, Large or Fill the screen), so wide screens such as ultrawides centre the dashboard instead of blowing it up. Downloaded data (forecasts, rates, photos) is cached in `%LOCALAPPDATA%\Orpheus\widget-cache` so widgets show their last data immediately, even offline. Drag a widget's top edge to move it. Use ⋯ to resize it
+and a chart of every result over time; optional automatic tests and CSV export), System Monitor (CPU, memory and disk, each with the programs using the most), Notes, To-Do, Countdown, Smart Lights (Calex / Smart Life bulbs on your Wi-Fi: on/off, brightness, whites and colours, controlled directly over the network; setup fetches each bulb's key once from your Tuya developer project, and keys are stored encrypted for your Windows account), Markets (S&P 500 and gold by default, or any Yahoo Finance symbol; delayed prices, no key), NZ ↔ UK Time (both clocks, the gap, and a 24-hour strip of when you're both awake, with the next good time to call), Daylight (sunrise, sunset and daylight left, calculated on your PC), Air & Pollen (European AQI, pollutants and today's pollen peak from Open-Meteo), Flight Deals (the best current deals from your Dealer module; click to open Dealer), Security (overall state and anything needing attention from the Guardian module), Module Status (each module's state and port, with start and stop), and Docker & Ports (running containers and the ports programs are listening on, with Orpheus's modules labelled). Air & Pollen and Daylight use the Weather widget's location unless you set one. The page keeps a fixed number of columns (Settings → General, default 5): resizing the window scales every widget instead of rearranging them. Widgets also shrink to fit the window's height and stop growing at the **Widget size** limit (Settings → General: Compact, Medium, Large or Fill the screen), so wide screens such as ultrawides centre the widgets instead of blowing it up. Downloaded data (forecasts, rates, photos) is cached in `%LOCALAPPDATA%\Orpheus\widget-cache` so widgets show their last data immediately, even offline. Drag a widget's top edge to move it. Use ⋯ to resize it
 (1×1, 2×1, 1×2, 2×2, 3×1), rename it or remove it.
 
-**Themes**: 8 presets, every colour editable (with the Windows colour picker), corner roundness,
-card opacity, font, a background image, an animated generated background (Settings → Appearance): double helix, Helix 2.0 (the helix in perspective, growing as it comes toward the right with its near end two-thirds up the screen, wrapped in a cloud of loose dots in random colours), constellation, flow field, topographic lines, aurora, ripple grid, orbits, falling glyphs, Voronoi cells, starfield, or live weather (rain, snow, clouds, fog, storms, stars or sunny motes from the Weather widget's current conditions). Each reacts gently to the mouse. They're built to stay light: each frame's work is a few milliseconds at most, even on an ultrawide; glow and trail effects draw into a small bitmap the GPU scales up; and they slow to ~12 fps behind other windows, pause when minimised, and hold still when Windows animations are off, and saved custom themes. The title bar follows the theme.
+**Themes**: 13 presets built on two accent colours (Ember is the default), every colour editable (with the Windows colour
+picker), and any look can be saved as your own theme. Graph colours are worked out from the accents so lines stay easy to
+tell apart, or you can set them. **Fonts**: 13 sets, each pairing a title font, a text font and a number font, or choose the
+three yourself from 25 bundled fonts (all under the SIL Open Font License, in `Assets/fonts`) and whatever is installed.
+Also corner roundness, card opacity, a background image, an animated generated background (Settings → Appearance): double helix, Helix 2.0 (the helix in perspective, growing as it comes toward the right with its near end two-thirds up the screen, wrapped in a cloud of loose dots in random colours), constellation, flow field, topographic lines, aurora, ripple grid, orbits, falling glyphs, Voronoi cells, starfield, or live weather (rain, snow, clouds, fog, storms, stars or sunny motes from the Weather widget's current conditions). Each reacts gently to the mouse. They're built to stay light: each frame's work is a few milliseconds at most, even on an ultrawide; glow and trail effects draw into a small bitmap the GPU scales up; and they slow to ~12 fps behind other windows, pause when minimised, and hold still when Windows animations are off. The title bar follows the theme.
 
 **Hub modules**: your own programs with a web UI (for example TheInformantGUI) run *inside* Orpheus.
 Click **Add module** in the sidebar (or Settings → Hub modules) and pick the project folder containing
@@ -131,7 +145,7 @@ every minute with `?after=<last id>` and the module's token, expecting `{"notifi
 `--hub-on-accent`, `--hub-radius`, `--hub-radius-small`, `--hub-font`), sets `data-hub-theme="dark|light"`, and fires a
 `hubtheme` event when you change the theme. Only colours and sizes are passed. A module can use them with fallbacks,
 e.g. `background: var(--hub-bg, #15171c)`; Guardian and Privacy do. Pages also get the shared **design language**
-tokens (`data-hub-design="2"`): `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
+tokens (`data-hub-design="3"`): `--hub-accent-2`, `--hub-accent-gradient`, `--hub-chart-1` to `-3`, `--hub-font-heading`, `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
 `--hub-hover-solid`, `--hub-track`, `--hub-text-2`, `--hub-faint`, `--hub-accent-glow`, `--hub-label-tracking`,
 `--hub-focus-ring`, spacing (`--hub-space-3xs` … `--hub-space-3xl`), type (`--hub-type-caption` … `--hub-type-display`,
 `--hub-font-mono`, `--hub-measure`), depth (`--hub-radius-large`, `--hub-highlight`, `--hub-shadow-overlay`, `--hub-scrim`,
@@ -198,7 +212,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
 | Ctrl+Alt+H | Bring Orpheus to the front / minimise it (works anywhere) |
 | Ctrl+F or Ctrl+K | Search apps |
 | Ctrl+N | Add an app |
-| Ctrl+1 / 2 / 3 / 4 / 5 / 6 | Dashboard / Apps / Settings / Claude / Notes / Local AI |
+| Ctrl+1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 | Dashboard / Apps / Settings / Claude / Notes / Local AI / Today / Widgets |
 
 ## Security notes
 

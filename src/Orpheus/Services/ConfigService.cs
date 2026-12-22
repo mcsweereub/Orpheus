@@ -79,19 +79,25 @@ public static class ConfigService
         var cfg = JsonSerializer.Deserialize<HubConfig>(json, Options);
         if (cfg == null) return null;
         cfg.Theme ??= ThemePresets.All[0].Clone();
-        // The old Graphite preset (#161616 ground) became the Instrument Graphite. Only an unedited copy is
-        // upgraded; the font, radius and background the user picked stay as they were.
-        if (cfg.Theme.Name == "Graphite" && cfg.Theme.SameColorsAs(ThemePresets.OldGraphite))
-            cfg.Theme.CopyColorsFrom(ThemePresets.All[0]);
         cfg.Apps ??= new();
         cfg.Widgets ??= new();
         cfg.CustomThemes ??= new();
+        if (cfg.Version < 2) UpgradeTheme(cfg);
+        cfg.Version = HubConfig.CurrentVersion;
         cfg.Modules ??= new();
         cfg.Claude ??= new();
         cfg.Notifications ??= new();
         cfg.Notifications.QuietModules ??= new();
         cfg.Backup ??= new();
         cfg.Backup.Keep = Math.Clamp(cfg.Backup.Keep, 1, 100);
+        cfg.Dash ??= new();
+        cfg.Dash.Order ??= new();
+        cfg.Dash.Hidden ??= new();
+        cfg.Dash.Weather ??= new();
+        cfg.Dash.Stores ??= new();
+        if (!DashData.Markets.Any(m => m.Symbol == cfg.Dash.Market)) cfg.Dash.Market = DashData.Markets[0].Symbol;
+        if (!DashData.IsPeriod(cfg.Dash.MarketPeriod ?? "")) cfg.Dash.MarketPeriod = "1M";
+        if (!DashData.IsPeriod(cfg.Dash.FxPeriod ?? "")) cfg.Dash.FxPeriod = "3M";
         cfg.Notes ??= new();
         cfg.Notes.Folder ??= "";
         cfg.Notes.ObsidianVault ??= "";
@@ -109,6 +115,30 @@ public static class ConfigService
         cfg.DashboardMaxScale = double.IsFinite(cfg.DashboardMaxScale) ? Math.Clamp(cfg.DashboardMaxScale, 0.8, 2.2) : 1.25;
         foreach (var w in cfg.Widgets) w.Settings ??= new();
         return cfg;
+    }
+
+    /// <summary>
+    /// Once per settings file: move to the two-accent look. A theme picked from the list gets that theme's new colours
+    /// (editing a colour renames a theme "Custom", so these are untouched copies). Your own look is kept in the saved
+    /// themes, one click away, and the new default goes on. The background image and effect stay either way.
+    /// </summary>
+    static void UpgradeTheme(HubConfig cfg)
+    {
+        var t = cfg.Theme;
+        if (ThemePresets.Find(t.Name) is { } preset) t.CopyColorsFrom(preset);
+        else
+        {
+            var old = t.Clone();
+            if (old.Name is "Custom" or "") old.Name = "Previous look";
+            old.HeadingFont = old.NumberFont = null; // it had one font
+            if (cfg.CustomThemes.All(c => !string.Equals(c.Name, old.Name, StringComparison.OrdinalIgnoreCase))) cfg.CustomThemes.Add(old);
+            t.CopyColorsFrom(ThemePresets.All[0]);
+        }
+        foreach (var c in cfg.CustomThemes.Where(c => c.HeadingFont == ThemePresets.DefaultHeadingFont && c.FontFamily != ThemePresets.DefaultFont))
+            c.HeadingFont = c.NumberFont = null;
+        t.FontFamily = ThemePresets.DefaultFont;
+        t.HeadingFont = ThemePresets.DefaultHeadingFont;
+        t.NumberFont = ThemePresets.DefaultNumberFont;
     }
 
     public static void Save()

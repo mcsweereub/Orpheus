@@ -60,7 +60,10 @@ public static class ThemeService
         var hover = ParseColor(t.Hover, Mix(surface, text, 0.05));
         var track = ParseColor(t.Track, Mix(surface, line, 0.5));
         var lineStrong = ParseColor(t.LineStrong, Helpers.DesignTokens.LineStrong(line, text, bg, surface));
-        var onAccent = ParseColor(t.OnAccent, Luminance(accent) > 0.6 ? Color.FromRgb(0x10, 0x12, 0x16) : Colors.White);
+        var accent2 = ParseColor(t.Accent2, Helpers.ChartColors.SecondAccent(accent, light));
+        var onAccent = ParseColor(t.OnAccent, OnAccent(accent, accent2));
+        var (c1, c2, c3) = Helpers.ChartColors.Derive(accent, accent2, surface, light);
+        c1 = ParseColor(t.Chart1, c1); c2 = ParseColor(t.Chart2, c2); c3 = ParseColor(t.Chart3, c3);
         var text2 = ParseColor(t.Text2, Mix(text, sub, 0.5));
         var faint = ParseColor(t.Faint, sub);
         var warning = ParseColor(t.Warning, ParseColor(light ? "#9A5B00" : "#F5B83D", Colors.Orange));
@@ -84,6 +87,10 @@ public static class ThemeService
         r["SubTextBrush"] = B(sub);
         r["FaintBrush"] = B(faint);
         r["AccentBrush"] = B(accent);
+        r["Accent2Brush"] = B(accent2);
+        r["AccentGradient"] = Gradient(accent, accent2, 0xFF);
+        r["AccentGradientSoft"] = Gradient(accent, accent2, 0x26);
+        r["Chart1Brush"] = B(c1); r["Chart2Brush"] = B(c2); r["Chart3Brush"] = B(c3);
         r["AccentSoftBrush"] = B(WithAlpha(accent, 0x30));
         r["AccentGlowBrush"] = B(WithAlpha(accent, 0x2E));
         // Hover and pressed are see-through so they work on any surface; HoverSolid is the scheme's own hover step.
@@ -98,7 +105,10 @@ public static class ThemeService
         r["Radius"] = new CornerRadius(t.CornerRadius);
         r["RadiusSmall"] = new CornerRadius(Math.Round(t.CornerRadius * 0.6));
 
-        r["HubFont"] = Font(t.FontFamily);
+        r["HubFont"] = Helpers.HubFonts.Family(t.FontFamily, ThemePresets.WindowsFont);
+        r["HeadingFont"] = Helpers.HubFonts.Family(Helpers.HubFonts.Heading(t), ThemePresets.WindowsFont);
+        r["MonoFont"] = Helpers.HubFonts.Family(Helpers.HubFonts.Numbers(t), ThemePresets.MonoFont);
+        r["HubFontNames"] = new[] { t.FontFamily, Helpers.HubFonts.Heading(t), Helpers.HubFonts.Numbers(t) };
 
         var img = LoadImage(t.BackgroundImage);
         if (img != null) r["BgImage"] = img; else r.Remove("BgImage");
@@ -110,12 +120,19 @@ public static class ThemeService
         ThemeChanged?.Invoke();
     }
 
-    /// <summary>The user's font, always followed by the default so a missing font falls back to Segoe UI Variable / Segoe UI.</summary>
-    static FontFamily Font(string? name)
+    /// <summary>Near-black or white, whichever reads better across the whole blend of the two accents.</summary>
+    static Color OnAccent(Color a, Color b)
     {
-        var list = string.IsNullOrWhiteSpace(name) ? ThemePresets.DefaultFont : name.Trim() + ", " + ThemePresets.DefaultFont;
-        try { return new FontFamily(list); }
-        catch { return new FontFamily(ThemePresets.DefaultFont); }
+        double Worst(Color t) => Math.Min(Helpers.DesignTokens.Contrast(t, a), Helpers.DesignTokens.Contrast(t, b));
+        var dark = Color.FromRgb(0x0B, 0x07, 0x05);
+        return Worst(dark) >= Worst(Colors.White) ? dark : Colors.White;
+    }
+
+    static LinearGradientBrush Gradient(Color a, Color b, byte alpha)
+    {
+        var g = new LinearGradientBrush(WithAlpha(a, alpha), WithAlpha(b, alpha), new Point(0, 0), new Point(1, 1));
+        g.Freeze();
+        return g;
     }
 
     public static Color Mix(Color a, Color b, double t) => Color.FromRgb(

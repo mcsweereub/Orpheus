@@ -17,6 +17,7 @@ public partial class MainWindow : Window
 {
     const int HotkeyId = 0x4D48; // "MH"
 
+    /// <summary>The board of widgets (the "Widgets" page).</summary>
     public DashboardView Dashboard { get; } = new();
     public AppsView AppsPage { get; } = new();
     public SettingsView SettingsPage { get; } = new();
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     ClaudeView? _claude;
     NotesView? _notes;
     LocalAiView? _localAi;
+    DashView? _dash;
 
     public MainWindow()
     {
@@ -63,6 +65,7 @@ public partial class MainWindow : Window
             NotificationCenter.Start();
             MemoryWatch.Start();
             BackupService.Start();
+            DashData.StartSampling();
         };
         NotificationCenter.Changed += () => Dispatcher.BeginInvoke(RefreshBell);
         NotificationCenter.OpenRequested += () => Dispatcher.BeginInvoke(() => { Summon(); OpenFeed(); });
@@ -94,11 +97,13 @@ public partial class MainWindow : Window
         l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
         t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
 
-    /// <summary>Shows "Dashboard", "Apps", "Settings" or "module:&lt;id&gt;".</summary>
+    /// <summary>Shows "Dashboard", "Today", "Widgets", "Apps", "Settings" or "module:&lt;id&gt;".</summary>
     public void Navigate(string page)
     {
         var target = page switch
         {
+            "Today" => NavToday,
+            "Widgets" => NavWidgets,
             "Apps" => NavApps,
             "Settings" => NavSettings,
             "Claude" => NavClaude,
@@ -123,6 +128,11 @@ public partial class MainWindow : Window
         if (tag.StartsWith("module:"))
         {
             ShowModule(tag["module:".Length..]);
+            return;
+        }
+        if (tag is "Dashboard" or "Today")
+        {
+            ShowDash(tag == "Today");
             return;
         }
         if (tag == "Claude")
@@ -164,13 +174,36 @@ public partial class MainWindow : Window
             _moduleViews[id] = view;
             ModuleLayer.Children.Add(view);
         }
-        foreach (var v in _moduleViews.Values) v.Visibility = v == view ? Visibility.Visible : Visibility.Collapsed;
-        if (_claude != null) _claude.Visibility = Visibility.Collapsed;
-        if (_notes != null) _notes.Visibility = Visibility.Collapsed;
-        if (_localAi != null) _localAi.Visibility = Visibility.Collapsed;
+        ShowInLayer(view);
+        view.Activate();
+    }
+
+    /// <summary>Shows one of the pages that stay loaded (module pages, Claude, Notes, Local AI, the dashboard) and hides the rest.</summary>
+    void ShowInLayer(UIElement page)
+    {
+        page.Visibility = Visibility.Visible;
+        foreach (UIElement other in ModuleLayer.Children) if (other != page) other.Visibility = Visibility.Collapsed;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
-        view.Activate();
+    }
+
+    /// <summary>The dashboard and Today are one page in two arrangements, so their data and the core carry over.</summary>
+    void ShowDash(bool today)
+    {
+        if (_dash == null)
+        {
+            _dash = new DashView();
+            ModuleLayer.Children.Add(_dash);
+        }
+        ShowInLayer(_dash);
+        _dash.Show(today);
+    }
+
+    /// <summary>Opens the Claude page with a question from the dashboard.</summary>
+    public void AskClaude(string text)
+    {
+        Navigate("Claude");
+        _claude?.Ask(text);
     }
 
     /// <summary>The Claude chat lives in the module layer too, so its session and scrollback survive page changes.</summary>
@@ -181,12 +214,7 @@ public partial class MainWindow : Window
             _claude = new ClaudeView();
             ModuleLayer.Children.Add(_claude);
         }
-        foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
-        if (_notes != null) _notes.Visibility = Visibility.Collapsed;
-        if (_localAi != null) _localAi.Visibility = Visibility.Collapsed;
-        _claude.Visibility = Visibility.Visible;
-        Host.Visibility = Visibility.Collapsed;
-        ModuleLayer.Visibility = Visibility.Visible;
+        ShowInLayer(_claude);
         _claude.Activate();
     }
 
@@ -198,24 +226,14 @@ public partial class MainWindow : Window
             _notes = new NotesView();
             ModuleLayer.Children.Add(_notes);
         }
-        foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
-        if (_claude != null) _claude.Visibility = Visibility.Collapsed;
-        if (_localAi != null) _localAi.Visibility = Visibility.Collapsed;
-        _notes.Visibility = Visibility.Visible;
-        Host.Visibility = Visibility.Collapsed;
-        ModuleLayer.Visibility = Visibility.Visible;
+        ShowInLayer(_notes);
         _notes.Activate();
     }
 
     /// <summary>The Local AI page lives in the module layer too, so a reply keeps streaming while you look elsewhere.</summary>
     void ShowLocalAi()
     {
-        LocalAiPage.Visibility = Visibility.Visible;
-        foreach (var v in _moduleViews.Values) v.Visibility = Visibility.Collapsed;
-        if (_claude != null) _claude.Visibility = Visibility.Collapsed;
-        if (_notes != null) _notes.Visibility = Visibility.Collapsed;
-        Host.Visibility = Visibility.Collapsed;
-        ModuleLayer.Visibility = Visibility.Visible;
+        ShowInLayer(LocalAiPage);
         LocalAiPage.Activate();
     }
 
@@ -370,7 +388,7 @@ public partial class MainWindow : Window
     /// <summary>The sidebar's "Search or run…" box. Opens app search for now; the command palette comes later.</summary>
     void SearchBox_Click(object sender, RoutedEventArgs e) => OpenSearch();
 
-    void OpenSearch()
+    public void OpenSearch()
     {
         Navigate("Apps");
         Dispatcher.BeginInvoke(AppsPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
@@ -461,6 +479,8 @@ public partial class MainWindow : Window
             case Key.D4: Navigate("Claude"); e.Handled = true; break;
             case Key.D5: Navigate("Notes"); e.Handled = true; break;
             case Key.D6: Navigate("LocalAI"); e.Handled = true; break;
+            case Key.D7: Navigate("Today"); e.Handled = true; break;
+            case Key.D8: Navigate("Widgets"); e.Handled = true; break;
             case Key.N: Navigate("Apps"); AppsPage.AddApp(); e.Handled = true; break;
         }
     }
@@ -629,6 +649,7 @@ public partial class MainWindow : Window
     {
         ThemeService.Apply(ConfigService.Current.Theme);
         Dashboard.Build();
+        _dash?.Reload();
         AppsPage.Refresh();
         SettingsPage.LoadValues();
         RefreshRecent();
@@ -650,6 +671,7 @@ public partial class MainWindow : Window
         c.WindowMaximized = WindowState == WindowState.Maximized;
         ConfigService.Save();
         Dashboard.DisposeWidgets();
+        DashData.Save();
         ModuleManager.StopAll();
         TrayIcon.Remove();
         var hwnd = new WindowInteropHelper(this).Handle;

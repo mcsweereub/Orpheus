@@ -2,20 +2,26 @@ namespace Orpheus.Models;
 
 /// <summary>
 /// The user's theme: a colour scheme plus font, corner radius and background options.
-/// Colours are hex strings so config.json stays readable. The roles added for the Instrument look
-/// (Hover, Track, LineStrong, OnAccent, Text2, Faint, Warning, Success, Danger) are optional: themes
-/// saved before they existed leave them empty and ThemeService works them out from the others.
+/// Colours are hex strings so config.json stays readable. Every role after Accent is optional: themes saved before
+/// it existed (or made by hand) leave it empty and ThemeService works it out from the others.
 /// </summary>
 public class ThemeSettings
 {
-    public string Name { get; set; } = "Graphite";
-    public string Background { get; set; } = "#000000";
-    public string Surface { get; set; } = "#0A0A0A";
-    public string SurfaceAlt { get; set; } = "#141414";
-    public string Line { get; set; } = "#2A2A2A";
-    public string Text { get; set; } = "#F2F4F7";
-    public string SubText { get; set; } = "#A3ABB8";
-    public string Accent { get; set; } = "#FFFFFF";
+    public string Name { get; set; } = "Ember";
+    public string Background { get; set; } = "#0A0706";
+    public string Surface { get; set; } = "#130E0C";
+    public string SurfaceAlt { get; set; } = "#1C1512";
+    public string Line { get; set; } = "#2D231E";
+    public string Text { get; set; } = "#F6F1EE";
+    public string SubText { get; set; } = "#ACA5A1";
+    public string Accent { get; set; } = "#FF8A3D";
+
+    /// <summary>The second accent: buttons, selections and the dashboard's core blend from Accent to this. Empty = worked out from Accent.</summary>
+    public string? Accent2 { get; set; }
+    /// <summary>Graph colours, in order. Empty = worked out from the two accents so they can be told apart (ChartColors).</summary>
+    public string? Chart1 { get; set; }
+    public string? Chart2 { get; set; }
+    public string? Chart3 { get; set; }
 
     /// <summary>Hovered rows and nav items. Empty = text colour at 7%.</summary>
     public string? Hover { get; set; }
@@ -38,7 +44,12 @@ public class ThemeSettings
     public double CornerRadius { get; set; } = 12;
     /// <summary>Kept so older settings files load. Panels are always drawn opaque now, so nothing shows through them.</summary>
     public double SurfaceOpacity { get; set; } = 1.0;
+    /// <summary>Text and controls.</summary>
     public string FontFamily { get; set; } = ThemePresets.DefaultFont;
+    /// <summary>Titles and headers. Empty = the text font.</summary>
+    public string? HeadingFont { get; set; } = ThemePresets.DefaultHeadingFont;
+    /// <summary>Numbers, times and code. Empty = Cascadia Mono.</summary>
+    public string? NumberFont { get; set; } = ThemePresets.DefaultNumberFont;
     public string? BackgroundImage { get; set; }
     public double BackgroundImageOpacity { get; set; } = 0.35;
     /// <summary>Animated generated background: "none" or a key from BackgroundEffects.All (helix, aurora…).</summary>
@@ -58,6 +69,10 @@ public class ThemeSettings
         Text = o.Text;
         SubText = o.SubText;
         Accent = o.Accent;
+        Accent2 = o.Accent2;
+        Chart1 = o.Chart1;
+        Chart2 = o.Chart2;
+        Chart3 = o.Chart3;
         Hover = o.Hover;
         Track = o.Track;
         LineStrong = o.LineStrong;
@@ -79,68 +94,59 @@ public class ThemeSettings
 
 public static class ThemePresets
 {
-    /// <summary>
-    /// Windows 11's own UI font, then Segoe UI where it's missing. WPF only knows the variable font by its
-    /// optical-size families, so "Text" comes first (it's the one meant for UI sizes).
-    /// </summary>
-    public const string DefaultFont = "Segoe UI Variable Text, Segoe UI Variable, Segoe UI";
+    /// <summary>Text, titles and numbers for new installs. All three come with Orpheus (Assets/fonts).</summary>
+    public const string DefaultFont = "Geist", DefaultHeadingFont = "Oxanium", DefaultNumberFont = "JetBrains Mono";
 
-    /// <summary>Numbers, times and code: every digit the same width, so columns and clocks don't jitter.</summary>
+    /// <summary>
+    /// What every font choice falls back to: Windows 11's own UI font, then Segoe UI. WPF only knows the variable font by
+    /// its optical-size families, so "Text" comes first (it's the one meant for UI sizes).
+    /// </summary>
+    public const string WindowsFont = "Segoe UI Variable Text, Segoe UI Variable, Segoe UI";
+
+    /// <summary>The fallback for numbers and code: every digit the same width, so columns and clocks don't jitter.</summary>
     public const string MonoFont = "Cascadia Mono, Cascadia Code, Consolas";
 
-    // Shared by every dark scheme (docs/mockups/dashboard-instrument.dc.html).
-    const string DText = "#F2F4F7", DText2 = "#C9CFD8", DSub = "#A3ABB8", DFaint = "#8A93A1";
-    const string DWarn = "#FFB547", DUp = "#3DDC97", DDown = "#FF7A7A";
-
-    /// <summary>An Instrument scheme. Line-strong shades are the mockup's, lightened until they pass 3:1 (scripts/theme-contrast.py).</summary>
+    /// <summary>
+    /// A dark scheme: near-black ground, panel one step up, two accents. LineStrong, the status colours' contrast and the
+    /// accents are checked by scripts/theme-contrast.py; graph colours come from the accents unless a scheme sets them.
+    /// </summary>
     static ThemeSettings Dark(string name, string bg, string panel, string hover, string track, string line, string lineStrong,
-                              string accent, string onAccent) => new()
+                              string accent, string accent2, bool warm = false, string? charts = null) => new()
     {
         Name = name, Background = bg, Surface = panel, SurfaceAlt = hover, Hover = hover, Track = track, Line = line,
-        LineStrong = lineStrong, Accent = accent, OnAccent = onAccent,
-        Text = DText, Text2 = DText2, SubText = DSub, Faint = DFaint, Warning = DWarn, Success = DUp, Danger = DDown,
-        CornerRadius = 12,
+        LineStrong = lineStrong, Accent = accent, Accent2 = accent2, OnAccent = "#0B0705",
+        Chart1 = charts?.Split(' ')[0], Chart2 = charts?.Split(' ')[1], Chart3 = charts?.Split(' ')[2],
+        Text = warm ? "#F6F1EE" : "#F2F4F7", Text2 = warm ? "#D2CBC6" : "#C9CFD8",
+        SubText = warm ? "#ACA5A1" : "#A3ABB8", Faint = warm ? "#968F8B" : "#8A93A1",
+        Warning = "#FFB547", Success = "#3DDC97", Danger = "#FF7A7A", CornerRadius = 14,
     };
 
-    /// <summary>Presets from before the Instrument look: only the original roles; the rest are worked out.</summary>
-    static ThemeSettings Classic(string name, string bg, string surface, string alt, string line,
-                                 string text, string sub, string accent) => new()
+    static ThemeSettings Light(string name, string bg, string panel, string hover, string track, string line, string lineStrong,
+                               string accent, string accent2) => new()
     {
-        Name = name, Background = bg, Surface = surface, SurfaceAlt = alt, Line = line, Text = text, SubText = sub, Accent = accent,
-        Hover = null, Track = null, LineStrong = null, OnAccent = null, Text2 = null, Faint = null,
-        Warning = null, Success = null, Danger = null, CornerRadius = 14,
+        Name = name, Background = bg, Surface = panel, SurfaceAlt = hover, Hover = hover, Track = track, Line = line,
+        LineStrong = lineStrong, Accent = accent, Accent2 = accent2, OnAccent = "#FFFFFF",
+        Text = "#0B0D10", Text2 = "#2B3038", SubText = "#4A515C", Faint = "#5B6370",
+        Warning = "#A35500", Success = "#0C7F4E", Danger = "#C8283C", CornerRadius = 14,
     };
 
-    /// <summary>Graphite first: it's the default for new installs.</summary>
+    /// <summary>Ember first: it's the default for new installs.</summary>
     public static readonly IReadOnlyList<ThemeSettings> All = new[]
     {
-        Dark("Graphite", "#000000", "#0A0A0A", "#141414", "#1C1C1C", "#2A2A2A", "#5E5E5E", "#FFFFFF", "#000000"),
-        Dark("Ice",      "#07080A", "#0D0F13", "#14171C", "#1A1E24", "#262B33", "#5F646C", "#4CC2FF", "#04121A"),
-        Dark("Ember",    "#0A0807", "#120E0C", "#1A1512", "#221B17", "#30261F", "#69605B", "#FF8A3D", "#1A0A00"),
-        Dark("Acid",     "#060806", "#0B0E0B", "#121612", "#181D18", "#232A23", "#5E6660", "#C6FF3D", "#0B1200"),
-        Dark("Violet",   "#08070C", "#0E0D15", "#15131F", "#1B1928", "#272437", "#626072", "#A78BFA", "#120A2A"),
-        Dark("Rose",     "#0A0708", "#120D0F", "#1A1316", "#22181C", "#31232A", "#6A5E65", "#FF5C7A", "#1F0309"),
-        new ThemeSettings
-        {
-            Name = "Paper", Background = "#F5F6F8", Surface = "#FFFFFF", SurfaceAlt = "#E9ECF1", Hover = "#E9ECF1",
-            Track = "#E2E6EC", Line = "#D5DAE1", LineStrong = "#858C96", Accent = "#0062E6", OnAccent = "#FFFFFF",
-            Text = "#0B0D10", Text2 = "#2B3038", SubText = "#4A515C", Faint = "#5B6370",
-            // The mockup's warn #B45F00 and up #0E8A55 are 4.2:1 and 4.1:1 on this background; darkened to pass 4.5:1.
-            Warning = "#A35500", Success = "#0C7F4E", Danger = "#C8283C", CornerRadius = 12,
-        },
-        // Classic schemes, kept for anyone who uses them. The old Graphite and the old (light) Rose were
-        // replaced by the Instrument schemes of the same name; ConfigService upgrades a saved copy of the old Graphite.
-        Classic("Midnight", "#0E1014", "#171A21", "#20242E", "#2A2F3B", "#E9EBF1", "#8A91A5", "#7C8CFF"),
-        Classic("Daylight", "#F3F4F7", "#FFFFFF", "#ECEEF2", "#DDE0E7", "#1B1F29", "#646B7D", "#3D63F2"),
-        Classic("Forest",   "#0D1411", "#141E19", "#1B2822", "#26362E", "#E3EFE8", "#86A193", "#4FD18B"),
-        Classic("Sunset",   "#1A1014", "#24161C", "#2F1D25", "#3C2630", "#F6E9EC", "#B2909A", "#FF8A5C"),
-        Classic("Ocean",    "#0A1220", "#101B2E", "#16243B", "#1F3150", "#E4EDFA", "#8399B8", "#38BDF8"),
-        Classic("Grape",    "#120E1A", "#1A1525", "#231C31", "#2E2540", "#EEE8F8", "#9B8FB3", "#B57CFF"),
+        Dark("Ember",    "#0A0706", "#130E0C", "#1C1512", "#241B17", "#2D231E", "#6B5E57", "#FF8A3D", "#FF5C93", warm: true, "#F07020 #E8457E #2E9BE6"),
+        Dark("Graphite", "#050505", "#0E0F11", "#16181B", "#1C1F23", "#23262B", "#5F646C", "#4CC2FF", "#FF6FA3", charts: "#2E9BE6 #E8457E #72AA17"),
+        Dark("Ice",      "#05070A", "#0C1016", "#131922", "#18202A", "#1F2833", "#5A6675", "#67E8F9", "#9D8CFF"),
+        Dark("Acid",     "#050705", "#0C0F0C", "#131813", "#182018", "#212A21", "#5B685B", "#C6FF3D", "#D27BFF"),
+        Dark("Violet",   "#08070C", "#0E0D15", "#15131F", "#1B1928", "#272437", "#64607A", "#A78BFA", "#4CD6E8"),
+        Dark("Rose",     "#0A0708", "#120D0F", "#1A1316", "#22181C", "#31232A", "#6E6067", "#FF5C7A", "#FFA25C", warm: true),
+        Dark("Midnight", "#0A0C12", "#121620", "#1A1F2C", "#20273A", "#293046", "#5F6884", "#7C8CFF", "#5CE0C8"),
+        Dark("Ocean",    "#060C16", "#0D1726", "#142134", "#1A2A42", "#21334F", "#566D8C", "#38BDF8", "#4FE3B0"),
+        Dark("Forest",   "#070D0A", "#0E1713", "#15211B", "#1B2A23", "#24362D", "#58705F", "#4FD18B", "#F2C14E"),
+        Dark("Sunset",   "#100A0D", "#1A1115", "#24181E", "#2D1E26", "#3A2731", "#77606B", "#FF8A5C", "#C98BFF", warm: true),
+        Dark("Grape",    "#0B0812", "#140F1E", "#1D162A", "#251D36", "#312646", "#6B5E85", "#B57CFF", "#FF7AB8"),
+        Light("Paper",    "#F5F6F8", "#FFFFFF", "#E9ECF1", "#E2E6EC", "#D5DAE1", "#858C96", "#0062E6", "#C2337E"),
+        Light("Daylight", "#F6F3EE", "#FFFFFF", "#EEE9E1", "#E7E1D7", "#DCD5CA", "#8E877B", "#2F55E0", "#B8470B"),
     };
-
-    /// <summary>The pre-Instrument Graphite. A saved theme with exactly these colours is upgraded to the new Graphite.</summary>
-    public static readonly ThemeSettings OldGraphite =
-        Classic("Graphite", "#161616", "#1F1F1F", "#292929", "#333333", "#EDEDED", "#9A9A9A", "#E5E5E5");
 
     public static ThemeSettings? Find(string name) => All.FirstOrDefault(p => p.Name == name);
 }

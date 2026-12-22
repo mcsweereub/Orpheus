@@ -9,6 +9,7 @@ public static class Defaults
         var name = Environment.UserName;
         var c = new HubConfig
         {
+            Version = HubConfig.CurrentVersion,
             DisplayName = name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : "there",
         };
 

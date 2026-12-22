@@ -20,12 +20,16 @@ public partial class SettingsView : UserControl
     static readonly (string Key, string Label)[] ColorFields =
     {
         ("Accent", "Accent"),
+        ("Accent2", "Second accent"),
         ("Background", "Background"),
         ("Surface", "Cards & sidebar"),
         ("SurfaceAlt", "Buttons & inputs"),
         ("Line", "Borders"),
         ("Text", "Text"),
         ("SubText", "Secondary text"),
+        ("Chart1", "Graph colour 1"),
+        ("Chart2", "Graph colour 2"),
+        ("Chart3", "Graph colour 3"),
     };
 
     static readonly string[] AccentColors =
@@ -34,15 +38,23 @@ public partial class SettingsView : UserControl
         "#FACC15", "#FF8A5C", "#F43F5E", "#E0517A", "#B57CFF", "#E5E5E5",
     };
 
-    /// <summary>Label shown, and the value saved. The first is the default (Windows 11's UI font).</summary>
-    static readonly (string Label, string Value)[] FontChoices =
+    /// <summary>The colours that may be left to Orpheus (empty = worked out), and the brush each ends up as.</summary>
+    static readonly Dictionary<string, string> AutoColors = new()
     {
-        ("Segoe UI Variable", ThemePresets.DefaultFont), ("Segoe UI", "Segoe UI"), ("Bahnschrift", "Bahnschrift"),
-        ("Calibri", "Calibri"), ("Cascadia Code", "Cascadia Code"), ("Consolas", "Consolas"), ("Georgia", "Georgia"),
-        ("Trebuchet MS", "Trebuchet MS"), ("Verdana", "Verdana"),
+        ["Accent2"] = "Accent2Brush", ["Chart1"] = "Chart1Brush", ["Chart2"] = "Chart2Brush", ["Chart3"] = "Chart3Brush",
+    };
+
+    /// <summary>Windows fonts offered next to Orpheus's own.</summary>
+    static readonly string[] WindowsFonts = { "Segoe UI Variable Text", "Segoe UI", "Bahnschrift", "Cascadia Mono", "Consolas" };
+
+    /// <summary>Titles, text and numbers: the setting each changes, and what it's for.</summary>
+    static readonly (string Key, string Label)[] FontRoleList =
+    {
+        ("HeadingFont", "Titles and headers"), ("FontFamily", "Text"), ("NumberFont", "Numbers and code"),
     };
 
     readonly Dictionary<string, (TextBox Box, Border Swatch)> _colorRows = new();
+    readonly Dictionary<string, TextBlock> _autoTags = new();
     bool _loading = true; // sliders fire ValueChanged while XAML loads; ignore until LoadValues finishes
 
     static ThemeSettings T => ConfigService.Current.Theme;
@@ -103,9 +115,16 @@ public partial class SettingsView : UserControl
                 var current = ThemeService.ParseColor(GetColor(k), Colors.Gray);
                 if (ColorPicker.Pick(Window.GetWindow(this), current) is { } c) box.Text = ThemeService.ToHex(c);
             };
+            var auto = Ui.Text("Auto", 13, "SubTextBrush");
+            auto.Margin = new Thickness(12, 0, 0, 0);
+            auto.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(auto);
+            _autoTags[key] = auto;
             box.TextChanged += (_, _) =>
             {
-                if (_loading || !ThemeService.TryParseColor(box.Text, out var c)) return;
+                if (_loading) return;
+                if (AutoColors.ContainsKey(k) && string.IsNullOrWhiteSpace(box.Text)) { SetColor(k, null); return; }
+                if (!ThemeService.TryParseColor(box.Text, out var c)) return;
                 swatch.Background = new SolidColorBrush(c);
                 SetColor(k, ThemeService.ToHex(c));
             };
@@ -133,18 +152,38 @@ public partial class SettingsView : UserControl
 
     void BuildFonts()
     {
-        foreach (var (label, value) in FontChoices)
+        foreach (var (key, label) in FontRoleList)
         {
-            var name = value;
-            var rb = new RadioButton { Content = label, Tag = value, GroupName = "Font", FontFamily = new FontFamily(value) };
-            rb.Styled("ChipButton");
-            rb.Checked += (_, _) =>
+            var head = Ui.Text(label, 13, "SubTextBrush");
+            head.Margin = new Thickness(0, 8, 0, 8);
+            FontRoles.Children.Add(head);
+            var chips = new WrapPanel();
+            // Numbers need fixed-width digits, so that row only offers mono fonts.
+            var names = HubFonts.All.Where(f => key != "NumberFont" || f.Mono).Select(f => f.Name)
+                .Concat(key == "NumberFont" ? new[] { "Cascadia Mono", "Consolas" } : WindowsFonts);
+            foreach (var name in names)
             {
-                if (_loading) return;
-                T.FontFamily = name;
-                ApplyTheme();
+                var rb = new RadioButton
+                {
+                    Content = name == "Segoe UI Variable Text" ? "Segoe UI Variable" : name, Tag = name, GroupName = key,
+                    FontFamily = HubFonts.Family(name, ThemePresets.WindowsFont),
+                };
+                rb.Styled("ChipButton");
+                rb.Checked += (_, _) => { if (!_loading) SetFont(key, name); };
+                chips.Children.Add(rb);
+            }
+            var other = new Button { Content = "Installed font…", Margin = new Thickness(0, 0, 8, 8), Padding = new Thickness(12, 4, 12, 4), FontSize = 13 };
+            other.Click += (_, _) =>
+            {
+                var typed = HubDialog.Prompt(Window.GetWindow(this), "Use an installed font", $"The name of a font on this PC, for {label.ToLowerInvariant()}.", "", "e.g. Bahnschrift")?.Trim();
+                if (string.IsNullOrEmpty(typed)) return;
+                var known = HubFonts.Find(typed)?.Name ?? Fonts.SystemFontFamilies.FirstOrDefault(f => string.Equals(f.Source, typed, StringComparison.OrdinalIgnoreCase))?.Source;
+                if (known == null) { HubDialog.Alert(Window.GetWindow(this), "Font not found", $"There's no font called \"{typed}\" on this PC. Check its name in Windows Settings → Personalisation → Fonts."); return; }
+                SetFont(key, known);
             };
-            FontPanel.Children.Add(rb);
+            chips.Children.Add(other);
+            _fontChips[key] = chips;
+            FontRoles.Children.Add(chips);
         }
         foreach (var (key, label) in new[] { ("none", "None") }.Concat(Controls.Backgrounds.BackgroundEffects.All.Select(e => (e.Key, e.Label))))
         {
@@ -162,6 +201,69 @@ public partial class SettingsView : UserControl
         }
     }
 
+    readonly Dictionary<string, WrapPanel> _fontChips = new();
+
+    void SetFont(string key, string name)
+    {
+        typeof(ThemeSettings).GetProperty(key)!.SetValue(T, name);
+        ApplyTheme();
+        ShowFonts();
+    }
+
+    void FontsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        bool open = FontRoles.Visibility != Visibility.Visible;
+        FontRoles.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        FontsToggle.Content = open ? "Hide the separate fonts" : "Choose each font yourself";
+    }
+
+    /// <summary>Font sets as small specimens (each drawn in its own fonts), and which chips are on.</summary>
+    void ShowFonts()
+    {
+        PairingPanel.Children.Clear();
+        foreach (var p in HubFonts.Pairings)
+        {
+            bool on = HubFonts.Heading(T) == p.Heading && T.FontFamily == p.Text && HubFonts.Numbers(T) == p.Numbers;
+            TextBlock Sample(string text, string font, double size, string brush, FontWeight weight)
+            {
+                var t = Ui.Text(text, size, brush);
+                t.FontFamily = HubFonts.Family(font, ThemePresets.WindowsFont);
+                t.FontWeight = weight;
+                return t;
+            }
+            var s = new StackPanel { Width = 176 };
+            s.Children.Add(Sample(p.Name, p.Heading, 18, "TextBrush", FontWeights.SemiBold));
+            s.Children.Add(Sample(p.Note, p.Text, 12, "SubTextBrush", FontWeights.Normal));
+            s.Children.Add(Sample("12:45  £1,280.50", p.Numbers, 13, "Text2Brush", FontWeights.Normal));
+            ((FrameworkElement)s.Children[1]).Margin = new Thickness(0, 4, 0, 6);
+            var card = new Border { Child = s, Padding = new Thickness(12), CornerRadius = new CornerRadius(10) };
+            card.SetResourceReference(Border.BackgroundProperty, "BgBrush");
+            var b = new Button
+            {
+                Content = card, Padding = new Thickness(0), Margin = new Thickness(0, 0, 12, 12), BorderThickness = new Thickness(on ? 2 : 1),
+                ToolTip = $"Titles: {p.Heading}\nText: {p.Text}\nNumbers: {p.Numbers}",
+            };
+            System.Windows.Automation.AutomationProperties.SetName(b, $"{p.Name} fonts{(on ? ", selected" : "")}");
+            b.Styled("CardButton");
+            if (on) b.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+            b.Click += (_, _) =>
+            {
+                T.HeadingFont = p.Heading; T.FontFamily = p.Text; T.NumberFont = p.Numbers;
+                ApplyTheme();
+                ShowFonts();
+            };
+            PairingPanel.Children.Add(b);
+        }
+        bool was = _loading;
+        _loading = true;
+        foreach (var (key, chips) in _fontChips)
+        {
+            var now = key switch { "HeadingFont" => HubFonts.Heading(T), "NumberFont" => HubFonts.Numbers(T), _ => T.FontFamily };
+            foreach (var rb in chips.Children.OfType<RadioButton>()) rb.IsChecked = string.Equals(rb.Tag as string, now, StringComparison.OrdinalIgnoreCase);
+        }
+        _loading = was;
+    }
+
     void EffectSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_loading || EffectValue == null) return;
@@ -172,7 +274,7 @@ public partial class SettingsView : UserControl
 
     void BuildStartPage()
     {
-        foreach (var p in new[] { "Dashboard", "Apps" })
+        foreach (var p in new[] { "Dashboard", "Today", "Widgets", "Apps" })
         {
             var page = p;
             var rb = new RadioButton { Content = p, GroupName = "StartPage", Tag = p };
@@ -237,6 +339,12 @@ public partial class SettingsView : UserControl
     FrameworkElement PresetCard(ThemeSettings p, bool custom)
     {
         Brush Br(string hex) => new SolidColorBrush(ThemeService.ParseColor(hex, Colors.Gray));
+        static Brush AccentBlend(ThemeSettings p)
+        {
+            var a = ThemeService.ParseColor(p.Accent, Colors.Gray);
+            return new LinearGradientBrush(a, ThemeService.ParseColor(p.Accent2, ChartColors.SecondAccent(a,
+                ThemeService.Luminance(ThemeService.ParseColor(p.Background, Colors.Black)) > 0.5)), 0);
+        }
         bool selected = string.Equals(T.Name, p.Name, StringComparison.OrdinalIgnoreCase);
 
         var inner = new Grid();
@@ -245,11 +353,11 @@ public partial class SettingsView : UserControl
             Width = 54, Height = 34, CornerRadius = new CornerRadius(6), Background = Br(p.Surface),
             BorderBrush = Br(p.Line), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-            Child = new Border { Width = 20, Height = 6, CornerRadius = new CornerRadius(3), Background = Br(p.Accent), Margin = new Thickness(7, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top },
+            Child = new Border { Width = 26, Height = 6, CornerRadius = new CornerRadius(3), Background = AccentBlend(p), Margin = new Thickness(7, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top },
         });
         inner.Children.Add(new TextBlock
         {
-            Text = p.Name, Foreground = Br(p.Text), FontWeight = FontWeights.SemiBold, FontSize = 13.5,
+            Text = p.Name, Foreground = Br(p.Text), FontFamily = HubFonts.Family(custom ? HubFonts.Heading(p) : HubFonts.Heading(T), ThemePresets.WindowsFont), FontWeight = FontWeights.SemiBold, FontSize = 13.5,
             VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis,
         });
 
@@ -281,12 +389,7 @@ public partial class SettingsView : UserControl
             else
             {
                 T.CopyColorsFrom(p);
-                // An Instrument scheme is a whole look: its font and corner radius come with it (both can be changed after).
-                if (p.LineStrong != null)
-                {
-                    T.FontFamily = ThemePresets.DefaultFont;
-                    T.CornerRadius = p.CornerRadius;
-                }
+                T.CornerRadius = p.CornerRadius; // fonts stay as you chose them
             }
             ApplyTheme();
             LoadValues();
@@ -315,12 +418,7 @@ public partial class SettingsView : UserControl
         {
             var c = ConfigService.Current;
             BuildPresets();
-            foreach (var (key, (box, swatch)) in _colorRows)
-            {
-                var hex = GetColor(key);
-                box.Text = hex;
-                swatch.Background = new SolidColorBrush(ThemeService.ParseColor(hex, Colors.Gray));
-            }
+            ShowColors();
 
             RadiusSlider.Value = T.CornerRadius;
             RadiusValue.Text = $"{T.CornerRadius:0}";
@@ -333,8 +431,7 @@ public partial class SettingsView : UserControl
             EffectStrengthRow.IsEnabled = T.BackgroundEffect is { } fx && fx != "none";
             BgName.Text = string.IsNullOrEmpty(T.BackgroundImage) ? "None" : Path.GetFileName(T.BackgroundImage);
 
-            foreach (RadioButton rb in FontPanel.Children)
-                rb.IsChecked = string.Equals(rb.Tag as string, T.FontFamily, StringComparison.OrdinalIgnoreCase);
+            ShowFonts();
             foreach (RadioButton rb in StartPagePanel.Children)
                 rb.IsChecked = (rb.Tag as string) == c.StartPage;
             foreach (RadioButton rb in ColumnsPanel.Children)
@@ -351,7 +448,7 @@ public partial class SettingsView : UserControl
 
             DataPath.Text = "Settings are stored in " + ConfigService.FilePath;
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            AboutText.Text = $"Orpheus {v?.ToString(3)} · Ctrl+F search apps · Ctrl+N add app · Ctrl+1/2/3 switch pages";
+            AboutText.Text = $"Orpheus {v?.ToString(3)} · Ctrl+F search apps · Ctrl+N add app · Ctrl+1 to 8 switch pages";
         }
         finally { _loading = false; }
     }
@@ -373,21 +470,40 @@ public partial class SettingsView : UserControl
             : $"Shortcuts open {ShortcutService.ExePath}";
     }
 
+    /// <summary>The colour in use: the saved one, or what Orpheus worked out for one left on Auto.</summary>
     static string GetColor(string key) =>
-        typeof(ThemeSettings).GetProperty(key)?.GetValue(T) as string ?? "#808080";
+        typeof(ThemeSettings).GetProperty(key)?.GetValue(T) as string
+        ?? (AutoColors.TryGetValue(key, out var brush) && ThemeService.Brush(brush) is SolidColorBrush b ? ThemeService.ToHex(b.Color) : "#808080");
 
-    void SetColor(string key, string hex)
+    /// <summary>Fills in the colour rows; the one being typed in is left alone.</summary>
+    void ShowColors(string? except = null)
     {
-        if (string.Equals(GetColor(key), hex, StringComparison.OrdinalIgnoreCase)) return;
+        bool was = _loading;
+        _loading = true;
+        foreach (var (key, (box, swatch)) in _colorRows)
+        {
+            bool auto = AutoColors.ContainsKey(key) && typeof(ThemeSettings).GetProperty(key)?.GetValue(T) == null;
+            _autoTags[key].Visibility = auto ? Visibility.Visible : Visibility.Collapsed;
+            swatch.Background = new SolidColorBrush(ThemeService.ParseColor(GetColor(key), Colors.Gray));
+            if (key != except) box.Text = auto ? "" : GetColor(key);
+        }
+        _loading = was;
+    }
+
+    void SetColor(string key, string? hex)
+    {
+        if (hex == null ? typeof(ThemeSettings).GetProperty(key)?.GetValue(T) == null : string.Equals(GetColor(key), hex, StringComparison.OrdinalIgnoreCase)) return;
         typeof(ThemeSettings).GetProperty(key)?.SetValue(T, hex);
         // The finer roles of a scheme were tuned to its base colours; once those change, let Orpheus work them out again.
         if (key is "Background" or "Surface" or "SurfaceAlt" or "Line") { T.Hover = T.Track = T.LineStrong = null; }
         if (key is "Text" or "SubText") { T.Text2 = T.Faint = null; }
         if (key is "Background") { T.Warning = T.Success = T.Danger = null; }
-        if (key is "Accent") T.OnAccent = null;
+        // New accents: the text on them and the graph colours follow.
+        if (key is "Accent" or "Accent2") { T.OnAccent = null; T.Chart1 = T.Chart2 = T.Chart3 = null; }
         if (!T.Name.EndsWith("(custom)")) T.Name = "Custom";
         ApplyTheme();
         BuildPresets();
+        ShowColors(except: key);
     }
 
     static void ApplyTheme()
@@ -552,7 +668,7 @@ public partial class SettingsView : UserControl
 
     void ResetDashboard_Click(object sender, RoutedEventArgs e)
     {
-        if (!HubDialog.Confirm(Window.GetWindow(this), "Reset dashboard?",
+        if (!HubDialog.Confirm(Window.GetWindow(this), "Reset widgets?",
                 "Your widgets (including notes and to-dos) will be replaced with the default set.", "Reset"))
             return;
         ConfigService.Current.Widgets = Defaults.DefaultWidgets();

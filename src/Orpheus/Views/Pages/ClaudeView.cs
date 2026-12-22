@@ -485,6 +485,15 @@ public sealed class ClaudeView : UserControl
     // ---------- dictation ----------
 
     /// <summary>Puts the cursor in the message box and opens Windows voice typing (Win+H) there.</summary>
+    /// <summary>Opens Windows voice typing in whatever text box has the focus.</summary>
+    internal static void OpenVoiceTyping()
+    {
+        Native.keybd_event(Native.VK_LWIN, 0, 0, UIntPtr.Zero);
+        Native.keybd_event(Native.VK_H, 0, 0, UIntPtr.Zero);
+        Native.keybd_event(Native.VK_H, 0, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
+        Native.keybd_event(Native.VK_LWIN, 0, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
+
     async void StartDictation(string? prefix = null)
     {
         if (prefix != null && !_input.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
@@ -494,10 +503,7 @@ public sealed class ClaudeView : UserControl
         _input.CaretIndex = _input.Text.Length;
         // Let the click finish and focus settle, or voice typing opens without a text box to type into.
         await Task.Delay(80);
-        Native.keybd_event(Native.VK_LWIN, 0, 0, UIntPtr.Zero);
-        Native.keybd_event(Native.VK_H, 0, 0, UIntPtr.Zero);
-        Native.keybd_event(Native.VK_H, 0, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
-        Native.keybd_event(Native.VK_LWIN, 0, Native.KEYEVENTF_KEYUP, UIntPtr.Zero);
+        OpenVoiceTyping();
     }
 
     void WriteNote(string text) => Post(new { t = "o", d = $"\r\n\x1b[2m{text}\x1b[0m\r\n" });
@@ -638,7 +644,15 @@ public sealed class ClaudeView : UserControl
             ["brightBlack"] = p[8], ["brightRed"] = p[9], ["brightGreen"] = p[10], ["brightYellow"] = p[11],
             ["brightBlue"] = p[12], ["brightMagenta"] = p[13], ["brightCyan"] = p[14], ["brightWhite"] = p[15],
         };
-        Post(new { t = "theme", theme, thumb = Hexa(sub, 0x66) });
+        _ = PostTheme(new { t = "theme", theme, thumb = Hexa(sub, 0x66), font = EmbeddedWeb.CssFontList(HubFonts.Numbers(ConfigService.Current.Theme), mono: true) });
+    }
+
+    /// <summary>Makes Orpheus's fonts available to the page first, so the terminal can measure the one it's about to use.</summary>
+    async Task PostTheme(object message)
+    {
+        try { if (_web?.CoreWebView2 is { } core) await core.ExecuteScriptAsync(EmbeddedWeb.ThemeScript()); }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException) { return; }
+        Post(message);
     }
 
     // ---------- composer ----------
@@ -672,6 +686,17 @@ public sealed class ClaudeView : UserControl
             _files.Clear();
             RefreshAttachments();
         }
+    }
+
+    /// <summary>
+    /// A question from the dashboard: sent if Claude is already running, otherwise left in the message box while it starts
+    /// (Claude Code may open with a question of its own, and yours mustn't be typed into that).
+    /// </summary>
+    public void Ask(string text)
+    {
+        if (_session != null && _pageReady && Send(text)) return;
+        _input.Text = _input.Text.Trim().Length == 0 ? text : _input.Text.TrimEnd() + "\n" + text;
+        _input.CaretIndex = _input.Text.Length;
     }
 
     /// <summary>Types a message into Claude Code as one bracketed paste, then presses Enter.</summary>

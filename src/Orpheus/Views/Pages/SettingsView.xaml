@@ -27,7 +27,7 @@
                     <TextBlock Text="Quick accent" FontSize="13" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,10"/>
                     <WrapPanel x:Name="AccentPalette" Margin="0,0,0,18"/>
                     <StackPanel x:Name="ColorRows"/>
-                    <TextBlock Text="Click a swatch to open the colour picker, or type a hex code like #7C8CFF."
+                    <TextBlock Text="Click a swatch to open the colour picker, or type a hex code like #7C8CFF. Colours marked Auto are worked out from the two accents; clear a box to go back to Auto."
                                FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
@@ -42,8 +42,14 @@
                         <Slider x:Name="RadiusSlider" Minimum="0" Maximum="26" ValueChanged="RadiusSlider_ValueChanged" MaxWidth="420" HorizontalAlignment="Stretch"/>
                     </DockPanel>
                     <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Font" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                        <WrapPanel x:Name="FontPanel"/>
+                        <TextBlock Text="Fonts" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                        <StackPanel>
+                            <WrapPanel x:Name="PairingPanel"/>
+                            <TextBlock Text="Each set pairs a title font with one that's easy to read and one for numbers and code. They come with Orpheus, so nothing is installed."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,8"/>
+                            <Button x:Name="FontsToggle" Content="Choose each font yourself" HorizontalAlignment="Left" Click="FontsToggle_Click"/>
+                            <StackPanel x:Name="FontRoles" Visibility="Collapsed" Margin="0,8,0,0"/>
+                        </StackPanel>
                     </DockPanel>
                     <DockPanel Margin="0,6,0,14">
                         <TextBlock Text="Background image" Width="190" VerticalAlignment="Center"/>
@@ -84,7 +90,7 @@
                         <WrapPanel x:Name="StartPagePanel"/>
                     </DockPanel>
                     <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Dashboard columns" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                        <TextBlock Text="Widget columns" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
                         <StackPanel>
                             <WrapPanel x:Name="ColumnsPanel"/>
                             <TextBlock Text="Your layout stays the same at any window size; widgets scale to fit." FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
@@ -101,7 +107,7 @@
                         <TextBlock Text="Space either side" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
                         <StackPanel>
                             <WrapPanel x:Name="SideSpacePanel"/>
-                            <TextBlock Text="Empty space to the left and right of the dashboard. Widgets get narrower to make room." FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
+                            <TextBlock Text="Empty space to the left and right of the Widgets page. Widgets get narrower to make room." FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </DockPanel>
                     <CheckBox x:Name="MinimizeBox" Content="Minimise Orpheus after launching an app" Click="MinimizeBox_Click"/>
@@ -274,7 +280,7 @@
                         <Button Content="Open data folder" Margin="0,0,8,8" Click="OpenData_Click"/>
                         <Button Content="Back up settings…" Margin="0,0,8,8" Click="Export_Click"/>
                         <Button Content="Restore from backup…" Margin="0,0,8,8" Click="Import_Click"/>
-                        <Button Content="Reset dashboard" Margin="0,0,8,8" Click="ResetDashboard_Click"/>
+                        <Button Content="Reset widgets" Margin="0,0,8,8" Click="ResetDashboard_Click"/>
                     </WrapPanel>
                     <TextBlock x:Name="DataPath" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
 

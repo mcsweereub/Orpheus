@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Fonts (SIL Open Font License, licences included): WPF and the web pages both read them from the exe. -->
+    <Resource Include="Assets\fonts\*.ttf;Assets\fonts\*.txt" />
+    <!-- The dashboard and Today page. -->
+    <EmbeddedResource Include="Assets\dash\*.html;Assets\dash\*.js;Assets\dash\*.css" LogicalName="dash/%(Filename)%(Extension)" />
     <!-- The chat page and xterm.js, served to the embedded browser from inside the exe. -->
     <EmbeddedResource Include="Assets\claude\*.html;Assets\claude\*.js;Assets\claude\*.css" LogicalName="claude/%(Filename)%(Extension)" />
     <!-- The Notes page, built from notes-editor (src/notes-editor: npm run build). -->

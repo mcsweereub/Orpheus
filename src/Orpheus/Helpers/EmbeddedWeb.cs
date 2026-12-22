@@ -36,6 +36,7 @@ public static class EmbeddedWeb
     static readonly Dictionary<string, string> Types = new(StringComparer.OrdinalIgnoreCase)
     {
         [".html"] = "text/html", [".js"] = "text/javascript", [".css"] = "text/css",
+        [".ttf"] = "font/ttf",
     };
 
     /// <summary>
@@ -46,6 +47,7 @@ public static class EmbeddedWeb
     {
         if (!uri.StartsWith(origin, StringComparison.Ordinal)) return env.CreateWebResourceResponse(null, 403, "Forbidden", "");
         var name = Uri.TryCreate(uri, UriKind.Absolute, out var u) ? u.AbsolutePath.TrimStart('/') : "";
+        if (name.StartsWith(HubFonts.WebFolder, StringComparison.Ordinal)) return ServeFont(env, name[HubFonts.WebFolder.Length..]);
         var stream = name.Length > 0 && !name.Contains('/') && !name.Contains("..")
             ? Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceFolder + "/" + name)
             : null;
@@ -54,12 +56,30 @@ public static class EmbeddedWeb
         return env.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {type}; charset=utf-8\r\nCache-Control: no-store");
     }
 
+    /// <summary>One of Orpheus's own fonts. Module pages ask for these on their own origin (see <see cref="AddFonts"/>).</summary>
+    static CoreWebView2WebResourceResponse ServeFont(CoreWebView2Environment env, string file) =>
+        HubFonts.Open(file) is { } s
+            ? env.CreateWebResourceResponse(s, 200, "OK", "Content-Type: font/ttf\r\nCache-Control: max-age=86400")
+            : env.CreateWebResourceResponse(null, 404, "Not Found", "");
+
+    /// <summary>Answers a page's /__hub-fonts/ requests from inside the exe; every other request goes to the page's server as usual.</summary>
+    public static void AddFonts(CoreWebView2 core)
+    {
+        core.AddWebResourceRequestedFilter("*/" + HubFonts.WebFolder + "*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (!Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u) || !u.AbsolutePath.StartsWith("/" + HubFonts.WebFolder, StringComparison.Ordinal)) return;
+            e.Response = ServeFont(core.Environment, u.AbsolutePath[(1 + HubFonts.WebFolder.Length)..]);
+        };
+    }
+
     // -- Orpheus theme -----------------------------------------------------------------------------------
     // Pages get Orpheus's colours as CSS custom properties on <html> (--hub-bg, --hub-surface,
     // --hub-surface-alt, --hub-line, --hub-text, --hub-subtext, --hub-accent, --hub-accent-soft,
     // --hub-on-accent, --hub-radius, --hub-radius-small, --hub-font), data-hub-theme="dark|light", and a
     // "hubtheme" event on window when they change. Since design version 1 they also get the design-language
-    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design (now "2", which added track, text-2, faint, hover-solid and accent-glow). Only colours and sizes are passed, never data. A page
+    // tokens from DesignTokens (spacing, type, motion, depth, status colours) and data-hub-design (now "3": 2 added track, text-2, faint, hover-solid and
+    // accent-glow; 3 added accent-2, accent-gradient, chart-1 to chart-3 and font-heading, and the font files). Only colours and sizes are passed, never data. A page
     // that doesn't use them is unaffected.
 
     /// <summary>
@@ -82,14 +102,14 @@ public static class EmbeddedWeb
     }
 
     /// <summary>"Georgia, Segoe UI Variable Text, Segoe UI" as a CSS font-family list, each name quoted.</summary>
-    public static string CssFontList(string families)
+    public static string CssFontList(string families, bool mono = false)
     {
         var names = families.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(n => n.Replace("\"", "").Replace("\\", "")).Where(n => n.Length > 0)
-            .Concat(new[] { "Segoe UI Variable Text", "Segoe UI" })
+            .Concat(mono ? new[] { "Cascadia Mono", "Cascadia Code", "Consolas" } : new[] { "Segoe UI Variable Text", "Segoe UI" })
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(n => $"\"{n}\"");
-        return string.Join(", ", names) + ", system-ui, sans-serif";
+        return string.Join(", ", names) + (mono ? ", ui-monospace, monospace" : ", system-ui, sans-serif");
     }
 
     /// <summary>A script that applies the current theme to the page.</summary>
@@ -102,7 +122,7 @@ public static class EmbeddedWeb
         var bg = r["BgColor"] is Color c ? c : Colors.Black;
         double radius = r["Radius"] is CornerRadius cr ? cr.TopLeft : 8;
         double small = r["RadiusSmall"] is CornerRadius cs ? cs.TopLeft : 5;
-        string font = r["HubFont"] is FontFamily f ? f.Source : Models.ThemePresets.DefaultFont;
+        var names = r["HubFontNames"] as string[] ?? [Models.ThemePresets.DefaultFont, Models.ThemePresets.DefaultHeadingFont, Models.ThemePresets.DefaultNumberFont];
         var vars = new Dictionary<string, string>
         {
             ["--hub-bg"] = $"#{bg.R:X2}{bg.G:X2}{bg.B:X2}",
@@ -116,7 +136,9 @@ public static class EmbeddedWeb
             ["--hub-on-accent"] = Hex(r["OnAccentBrush"]),
             ["--hub-radius"] = $"{radius:0}px",
             ["--hub-radius-small"] = $"{small:0}px",
-            ["--hub-font"] = CssFontList(font),
+            ["--hub-font"] = CssFontList(names[0]),
+            ["--hub-font-heading"] = CssFontList(names[1]),
+            ["--hub-font-mono"] = CssFontList(names[2], mono: true),
         };
         string mode = ThemeService.Luminance(bg) > 0.5 ? "light" : "dark";
 
@@ -140,11 +162,22 @@ public static class EmbeddedWeb
         vars["--hub-faint"] = Hex(r["FaintBrush"]);
         vars["--hub-accent-glow"] = Rgba(r["AccentGlowBrush"]);
 
+        // Design version 3: a second accent and graph colours that can be told apart.
+        vars["--hub-accent-2"] = Hex(r["Accent2Brush"]);
+        vars["--hub-accent-gradient"] = "linear-gradient(135deg, var(--hub-accent), var(--hub-accent-2))";
+        vars["--hub-chart-1"] = Hex(r["Chart1Brush"]);
+        vars["--hub-chart-2"] = Hex(r["Chart2Brush"]);
+        vars["--hub-chart-3"] = Hex(r["Chart3Brush"]);
+        var fonts = names.Select(HubFonts.Find).OfType<HubFont>().Distinct()
+            .SelectMany(f => f.Files().Select(x => new { name = f.Name, file = x.File, weight = x.Weight >= 600 ? "600 900" : "100 500" }));
+
         int design = DesignTokens.Version;
-        string json = JsonSerializer.Serialize(new { mode, design, vars });
+        string json = JsonSerializer.Serialize(new { mode, design, vars, fonts });
         // At document creation <html> may not exist yet, so wait for it.
         return "(()=>{const t=" + json + ";const go=()=>{const r=document.documentElement;if(!r)return false;" +
                "for(const[k,v] of Object.entries(t.vars)){if(v)r.style.setProperty(k,v);}" +
+               "if(/^https?:$/.test(location.protocol)){const h=window.__hubFonts||(window.__hubFonts=new Set());for(const f of t.fonts){if(h.has(f.file))continue;h.add(f.file);" +
+               "try{const x=new FontFace(f.name,'url(/__hub-fonts/'+f.file+')',{weight:f.weight,display:'swap'});document.fonts.add(x);}catch(e){}}}" +
                "r.setAttribute('data-hub-theme',t.mode);r.setAttribute('data-hub-design',String(t.design));window.__hubTheme=t;" +
                "try{window.dispatchEvent(new CustomEvent('hubtheme',{detail:t}));}catch(e){}return true;};" +
                "if(!go()){const o=new MutationObserver(()=>{if(go())o.disconnect();});o.observe(document,{childList:true});" +

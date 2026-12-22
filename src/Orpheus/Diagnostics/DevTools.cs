@@ -191,16 +191,51 @@ public static class DevTools
                                PathUtil.Resolve(@"\\attacker\share\app.exe") == null;
             Log($"Remote icon/resolve refused: {(iconRefused ? "pass" : "FAIL")}");
 
-            // Themes: an unedited old Graphite is upgraded (keeping the user's font); other saved themes load unchanged,
-            // with the newer roles left empty for ThemeService to work out.
-            var oldG = ConfigService.Parse("""{"Theme":{"Name":"Graphite","Background":"#161616","Surface":"#1F1F1F","SurfaceAlt":"#292929","Line":"#333333","Text":"#EDEDED","SubText":"#9A9A9A","Accent":"#E5E5E5","FontFamily":"Georgia","CornerRadius":14}}""");
-            Log($"Old Graphite upgraded: {(oldG?.Theme.Background == "#000000" && oldG.Theme.LineStrong == "#5E5E5E" && oldG.Theme.FontFamily == "Georgia" && oldG.Theme.CornerRadius == 14 ? "pass" : "FAIL")}");
-            var edited = ConfigService.Parse("""{"Theme":{"Name":"Graphite","Background":"#161617","Surface":"#1F1F1F","SurfaceAlt":"#292929","Line":"#333333","Text":"#EDEDED","SubText":"#9A9A9A","Accent":"#E5E5E5"}}""");
-            Log($"Edited Graphite kept: {(edited?.Theme.Background == "#161617" && edited.Theme.LineStrong == null ? "pass" : "FAIL")}");
-            var mid = ConfigService.Parse("""{"Theme":{"Name":"Midnight","Background":"#0E1014","Surface":"#171A21","SurfaceAlt":"#20242E","Line":"#2A2F3B","Text":"#E9EBF1","SubText":"#8A91A5","Accent":"#7C8CFF","FontFamily":"Segoe UI"}}""");
-            Log($"Saved Midnight loads unchanged: {(mid?.Theme.Accent == "#7C8CFF" && mid.Theme.Hover == null && mid.Theme.FontFamily == "Segoe UI" ? "pass" : "FAIL")}");
-            Log($"New install is Graphite: {(new HubConfig().Theme.Name == "Graphite" && new HubConfig().Theme.BackgroundEffect == "none" ? "pass" : "FAIL")}");
-            Log($"Every Instrument scheme has no effect and the default font: {(ThemePresets.All.Take(7).All(p => p.BackgroundEffect == "none" && p.FontFamily == ThemePresets.DefaultFont) ? "pass" : "FAIL")}");
+            // Themes. A settings file from before the two-accent look (Version 1) is upgraded once: a theme from the list gets
+            // its new colours, your own look is kept in the saved themes, and the background you chose stays.
+            void Check(bool ok, string what) => Log($"{(ok ? "pass" : "FAIL")}: {what}");
+            var ember = ThemePresets.All[0];
+            var oldG = ConfigService.Parse("""{"Version":1,"Theme":{"Name":"Graphite","Background":"#161616","Surface":"#1F1F1F","Text":"#EDEDED","Accent":"#E5E5E5","FontFamily":"Segoe UI","BackgroundEffect":"helix2"}}""")!;
+            Check(oldG.Theme.SameColorsAs(ThemePresets.Find("Graphite")!) && oldG.Theme.HeadingFont == ThemePresets.DefaultHeadingFont && oldG.Theme.BackgroundEffect == "helix2" && oldG.CustomThemes.Count == 0, "old Graphite gets the new Graphite and fonts, and keeps its background");
+            var own = ConfigService.Parse("""{"Version":1,"Theme":{"Name":"Custom","Background":"#0A0708","Accent":"#F43F5E","FontFamily":"Georgia"},"CustomThemes":[{"Name":"Mine","Accent":"#00FF00","FontFamily":"Georgia"}]}""")!;
+            Check(own.Theme.SameColorsAs(ember) && own.Version == HubConfig.CurrentVersion, "a custom look moves to Ember");
+            Check(own.CustomThemes.Any(t => t is { Name: "Previous look", Accent: "#F43F5E", FontFamily: "Georgia", HeadingFont: null, Accent2: null }), "and is kept as \"Previous look\"");
+            Check(own.CustomThemes.Any(t => t is { Name: "Mine", Accent: "#00FF00", HeadingFont: null }), "saved themes keep their colours and one font");
+            var again = ConfigService.Parse(System.Text.Json.JsonSerializer.Serialize(new HubConfig { Version = 2, Theme = new ThemeSettings { Name = "Custom", Accent = "#123456" } }))!;
+            Check(again.Theme.Accent == "#123456" && again.CustomThemes.Count == 0, "the upgrade only happens once");
+            Check(Defaults.Create() is { Version: HubConfig.CurrentVersion, Theme: { Name: "Ember", BackgroundEffect: "none" } }, "a new install is Ember with no effect");
+            Color Col(string? h) => ThemeService.ParseColor(h, Colors.Magenta);
+            foreach (var p in ThemePresets.All)
+            {
+                ThemeService.Apply(p);
+                Color R(string k) => ((SolidColorBrush)Application.Current.Resources[k]).Color;
+                var (a, b, c, bg) = (R("Chart1Brush"), R("Chart2Brush"), R("Chart3Brush"), Col(p.Surface));
+                Check(new[] { (a, b), (b, c), (a, c) }.All(x => Helpers.ChartColors.Apart(x.Item1, x.Item2) >= 1) && new[] { a, b, c }.All(x => Helpers.DesignTokens.Contrast(x, bg) >= 3), $"{p.Name}: three graph colours that can be told apart ({ThemeService.ToHex(a)} {ThemeService.ToHex(b)} {ThemeService.ToHex(c)})");
+                Check(Math.Min(Helpers.DesignTokens.Contrast(R("OnAccentBrush"), R("AccentBrush")), Helpers.DesignTokens.Contrast(R("OnAccentBrush"), R("Accent2Brush"))) >= 4.5, $"{p.Name}: text on the accent blend is readable");
+                File.WriteAllText(Path.Combine(dir, $"theme-{p.Name}.js"), Helpers.EmbeddedWeb.ThemeScript());
+            }
+            // Themes people make: any two accents must still give usable graph colours.
+            var rnd = new Random(4);
+            int poor = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                Color Any() => Color.FromRgb((byte)rnd.Next(256), (byte)rnd.Next(256), (byte)rnd.Next(256));
+                bool light = i % 4 == 0;
+                var bg = light ? Colors.White : Color.FromRgb(0x13, 0x0E, 0x0C);
+                var (a, b, c) = Helpers.ChartColors.Derive(Any(), Any(), bg, light);
+                if (new[] { (a, b), (b, c), (a, c) }.Any(x => Helpers.ChartColors.Apart(x.Item1, x.Item2) < 1)) poor++;
+            }
+            Check(poor == 0, $"graph colours for 400 random accent pairs ({poor} too close)");
+            // Fonts: every one must load from the exe under the name the settings use, at both weights.
+            foreach (var f in Helpers.HubFonts.All)
+            {
+                bool Own(FontWeight w) => new Typeface(Helpers.HubFonts.Family(f.Name, "Segoe UI"), FontStyles.Normal, w, FontStretches.Normal).TryGetGlyphTypeface(out var g)
+                    && g.FontUri.ToString().Contains(f.File, StringComparison.OrdinalIgnoreCase) && (f.Bold == 0 || f.File == "IBMPlexMono" /* its semibold file names itself a separate family, so WPF thickens the regular */ || g.FontUri.ToString().Contains(w == FontWeights.SemiBold ? $"-{f.Bold}" : $"-{f.Regular}"));
+                Check(Own(FontWeights.Normal) && Own(FontWeights.SemiBold) && f.Files().All(x => Helpers.HubFonts.Open(x.File) != null), "font " + f.Name);
+            }
+            Check(Helpers.HubFonts.Open("../Orpheus.ico") == null, "only fonts are served as fonts");
+            Check(Helpers.HubFonts.Pairings.All(p => new[] { p.Heading, p.Text, p.Numbers }.All(n => Helpers.HubFonts.Find(n) != null || n.StartsWith("Segoe") || n.StartsWith("Cascadia"))), "font sets only use fonts that exist");
+            ThemeService.Apply(ConfigService.Current.Theme);
             Log("Widgets registered: " + string.Join(", ", Widgets.WidgetRegistry.All.Select(w => w.Type)));
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
@@ -247,11 +282,20 @@ public static class DevTools
         }
         File.WriteAllText(Path.Combine(dir, "fonts.txt"), fonts.ToString());
         await Task.Delay(2500);
-        foreach (var page in new[] { "Dashboard", "Apps", "Settings" })
+        foreach (var page in new[] { "Widgets", "Apps", "Settings" })
         {
             w.Navigate(page);
             await Task.Delay(900);
             Render(w, Path.Combine(dir, page + ".png"));
+        }
+
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") == "1") { await DashTest(w, dir); Application.Current.Shutdown(); return; }
+        // The Dashboard and Today are web pages, so they need a screen capture, and time to fetch and draw.
+        foreach (var page in new[] { "Dashboard", "Today" })
+        {
+            w.Navigate(page);
+            await Task.Delay(9000);
+            CaptureScreen(w, Path.Combine(dir, page + ".png"));
         }
 
         await CaptureLocalAi(w, dir);
@@ -332,7 +376,7 @@ public static class DevTools
         // Wheel scrolling: small touchpad-style events should move a little, a mouse notch about 48px, and both glide.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SCROLL") == "1")
         {
-            w.Navigate("Dashboard");
+            w.Navigate("Widgets");
             await Task.Delay(500);
             var sv = w.Dashboard.Scroller;
             var target = FindAll<Controls.WidgetHost>(w).First();
@@ -360,7 +404,7 @@ public static class DevTools
         // strip beside it as a draggable caption. Also a real screen grab, since the frame isn't in the visual tree.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_CHROME") == "1")
         {
-            w.Navigate("Dashboard");
+            w.Navigate("Widgets");
             await Task.Delay(500);
             var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
             int Hit(Point screen) => (int)SendMessage(hwnd, 0x0084, IntPtr.Zero, (IntPtr)(((int)screen.Y << 16) | ((int)screen.X & 0xFFFF)));
@@ -443,12 +487,12 @@ public static class DevTools
         if (w.WindowState == WindowState.Normal)
         {
             double ow = w.Width, oh = w.Height;
-            w.Navigate("Dashboard");
+            w.Navigate("Widgets");
             foreach (var (name, cw, ch) in new[] { ("big", 1720.0, 1040.0), ("small", 1020.0, 760.0), ("ultrawide", 3440.0, 1390.0), ("ultrawide-half", 1720.0, 1390.0), ("short", 1020.0, 560.0) })
             {
                 w.Width = cw; w.Height = ch;
                 await Task.Delay(1200);
-                Render(w, Path.Combine(dir, $"Dashboard-{name}.png"));
+                Render(w, Path.Combine(dir, $"Widgets-{name}.png"));
             }
             w.Width = ow; w.Height = oh;
             await Task.Delay(600);
@@ -457,9 +501,9 @@ public static class DevTools
         var original = ConfigService.Current.Theme.Clone();
         ConfigService.Current.Theme.CopyColorsFrom(ThemePresets.Find("Paper")!);
         ThemeService.Apply(ConfigService.Current.Theme);
-        w.Navigate("Dashboard");
+        w.Navigate("Widgets");
         await Task.Delay(900);
-        Render(w, Path.Combine(dir, "Dashboard-light.png"));
+        Render(w, Path.Combine(dir, "Widgets-light.png"));
         ConfigService.Current.Theme = original;
         ThemeService.Apply(original);
 
@@ -484,7 +528,7 @@ public static class DevTools
         // A real internet speed test on the dashboard (uses ~100+ MB of data, so opt-in).
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SPEED") == "1")
         {
-            w.Navigate("Dashboard");
+            w.Navigate("Widgets");
             await Task.Delay(900);
             var speed = FindAll<Widgets.SpeedTestWidget>(w).ToList();
             // One test at a time, or they would compete for bandwidth.
@@ -577,6 +621,87 @@ public static class DevTools
     /// and a sample chat at the normal and the short window size, with an uncensored model active, the model
     /// menu's rows, and its Settings section. Night Shift is pretended to be installed (never run) so its buttons show.
     /// </summary>
+    /// <summary>ORPHEUS_TEST_DASH=1: clicks through the Dashboard and Today in the real window and checks what was saved.</summary>
+    static async Task DashTest(MainWindow w, string dir)
+    {
+        var log = new List<string>();
+        void Check(bool ok, string what) => log.Add($"{(ok ? "pass" : "FAIL")}  {what}");
+        try
+        {
+            w.Navigate("Dashboard");
+            await Task.Delay(9000);
+            var v = FindAll<Views.Pages.DashView>(w).First();
+            var set = ConfigService.Current.Dash;
+            Check(v.TestReady, "the page loaded and said hello");
+            await v.TestScript("window.__errs=[];addEventListener('error',e=>__errs.push(e.message));{const c=console.error;console.error=(...a)=>{__errs.push(a.join(' '));c(...a)}};draw()");
+            log.Add("panels: " + await v.TestScript("[...document.querySelectorAll('#dashboard .card')].filter(c=>!c.hidden).map(c=>c.dataset.id+(c.querySelector('[data-c] svg')?'*':'')).join(' ')") + "  (* has a graph)");
+            log.Add("fonts: " + await v.TestScript("[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family+' '+f.weight).join(', ')"));
+            CaptureScreen(w, Path.Combine(dir, "Dashboard.png"));
+
+            const string click = "((q,t)=>{const b=[...document.querySelectorAll(q)].find(b=>!t||b.textContent.trim()===t);b&&b.click();return !!b})";
+            Check(await v.TestScript(click + "('.w-market button','1Y')") == "true" || await v.TestScript(click + "('.card button','1Y')") == "true", "found a period button");
+            await Task.Delay(2500);
+            Check(set.MarketPeriod == "1Y" || set.FxPeriod == "1Y", "the period picked is saved");
+            await v.TestScript("$('newtodo').value='Test <b>item</b>';$('newtodo').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
+            await Task.Delay(700);
+            Check((await v.TestScript("document.querySelector('.w-todo').textContent")).Contains("Test"), "a to-do can be added");
+            Check(await v.TestScript("document.querySelectorAll('.w-todo .td b').length") == "0", "to-do text is not treated as HTML");
+            await v.TestScript("document.querySelector('.w-todo .td input').click()");
+            await Task.Delay(700);
+            Check(await v.TestScript("document.querySelector('.w-todo .td input').checked") == "true", "a to-do can be ticked");
+            await v.TestScript(click + "('#tools button','Arrange')");
+            await Task.Delay(400);
+            CaptureScreen(w, Path.Combine(dir, "Dashboard-arrange.png"));
+            await v.TestScript("document.querySelector('[data-hide=net]').click()");
+            await v.TestScript("document.querySelector('.w-pc [data-move=\"-1\"]').click()");
+            await Task.Delay(700);
+            Check(set.Hidden.Contains("net") && set.Order.Count > 0, $"arranging is saved (hidden {string.Join(",", set.Hidden)})");
+            await v.TestScript(click + "('#tray button','Put everything back')");
+            await v.TestScript(click + "('#tools button','Done')");
+            await Task.Delay(700);
+            Check(set.Hidden.Count == 0, "everything can be put back");
+
+            w.Navigate("Today");
+            await Task.Delay(3000);
+            CaptureScreen(w, Path.Combine(dir, "Today.png"));
+            Check(await v.TestScript("!$('today').hidden && $('dashboard').hidden") == "true", "Today shows in the same page");
+            await v.TestScript("voice('talking');swarm.word('hello')");
+            await Task.Delay(400);
+            CaptureScreen(w, Path.Combine(dir, "Today-talking.png"));
+            await v.TestScript("voice('idle')");
+            var was = ConfigService.Current.Theme.Clone();
+            foreach (var preset in ThemePresets.All)
+            {
+                ConfigService.Current.Theme.CopyColorsFrom(preset);
+                ThemeService.Apply(ConfigService.Current.Theme);
+                await Task.Delay(900);
+                var got = await v.TestScript("getComputedStyle(document.documentElement).getPropertyValue('--hub-accent').trim().toUpperCase()");
+                Check(got.Trim('"') == preset.Accent.ToUpperInvariant(), $"{preset.Name} reaches the page ({got})");
+                CaptureScreen(w, Path.Combine(dir, $"Theme-{preset.Name}.png"));
+            }
+            ConfigService.Current.Theme = was;
+            ThemeService.Apply(was);
+            foreach (var pair in Helpers.HubFonts.Pairings)
+            {
+                (was.HeadingFont, was.FontFamily, was.NumberFont) = (pair.Heading, pair.Text, pair.Numbers);
+                ThemeService.Apply(was);
+                w.Navigate("Dashboard");
+                await Task.Delay(1300);
+                CaptureScreen(w, Path.Combine(dir, $"Fonts-{pair.Name}.png"));
+                log.Add($"{pair.Name}: cut-off labels " + await v.TestScript("[...document.querySelectorAll('.card:not([hidden]) svg')].flatMap(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].filter(t=>{const b=t.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(t=>s.closest('.card').dataset.id+':'+t.textContent)}).join(', ')"));
+            }
+            w.Navigate("Settings");
+            await Task.Delay(1200);
+            Render(w, Path.Combine(dir, "Settings.png"));
+            if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault() is { } sv)
+                foreach (var sc in FindAll<System.Windows.Controls.ScrollViewer>(sv).Take(1))
+                    for (int i = 1; i < 5; i++) { sc.ScrollToVerticalOffset(i * 560); await Task.Delay(300); Render(w, Path.Combine(dir, $"Settings-{i}.png")); }
+            log.Add("page errors: " + await v.TestScript("__errs.join(' | ')"));
+        }
+        catch (Exception ex) { log.Add("FAILED: " + ex); }
+        File.WriteAllLines(Path.Combine(dir, "dash.txt"), log);
+    }
+
     static async Task CaptureLocalAi(MainWindow w, string dir)
     {
         LocalAi.NightShiftCli.TestExe = "nightshift.exe (capture)";

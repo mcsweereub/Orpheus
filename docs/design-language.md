@@ -1,7 +1,7 @@
 # Orpheus design language
 
-**Calm precision, dark-first.** This is the shared look for Orpheus modules: near-black layered surfaces, one
-bright accent, exact spacing, short crisp motion, and glass only on floating layers. The "futuristic" feel comes
+**Calm precision, dark-first.** This is the shared look for Orpheus modules: near-black layered surfaces, two
+bright accents that work as a pair, exact spacing, short crisp motion, and glass only on floating layers. The "futuristic" feel comes
 from restraint and precision, not from low contrast, glow or blur behind text.
 
 It comes from the `design-language` research skill in `claude-config` (`skills/design-language/SKILL.md`; every
@@ -60,75 +60,79 @@ Roles, not colours: a module asks for "the text colour", Orpheus decides what th
 | Faint | `--hub-faint` | **new in v2** | scheme, else subtext toward bg (still ≥4.5:1) | Labels, units, timestamps |
 | Accent glow | `--hub-accent-glow` | **new in v2** | accent at low alpha | A soft halo around a live dot; never a fill |
 
-Design version 2 (`data-hub-design="2"` on `<html>`) added the last five rows and made danger/success/warning follow the
+**New in v3** (`data-hub-design="3"`): `--hub-accent-2` (second accent), `--hub-accent-gradient` (both, as a fill), `--hub-chart-1`,
+`--hub-chart-2`, `--hub-chart-3` (graph colours) and `--hub-font-heading`. A bundled font is handed to pages as a web font, so
+modules get it without installing anything.
+
+Design version 2 added the last five rows and made danger/success/warning follow the
 scheme. Every name from version 1 still exists with the same meaning; nothing was renamed.
 
 Rules:
-- **One accent, used sparingly** (F-ACCENT): one accent-filled primary button per view; no accent-tinted sidebars or
+- **Accent used sparingly** (F-ACCENT): one accent-filled primary button per view; no accent-tinted sidebars or
   headings.
 - **Status colours mean something, never decorate**, and never appear alone: pair them with an icon or words
   ("⚠ Couldn't save") (F-NOTCOLOUR).
 - **Text ≥4.5:1; borders that identify controls and focus rings ≥3:1** (F-CONTRAST). Use `--hub-line-strong` for
   input borders; `--hub-line` is too faint for that.
-- **Accent as text** (links): fine on every scheme (Paper's blue is 5.0:1, the lowest). Daylight's accent is
-  4.5:1, right on the line, so on Daylight links should still carry an underline.
+- **Accent as text** (links): fine on every scheme (Paper's blue is the lowest at 5.0:1).
 
-### Schemes (the Instrument look)
+### Schemes
 
-Seven schemes share one structure: near-black (or, for Paper, near-white) background, an opaque panel one step
-up, a hover step, a track step, a hairline, a strong line and one accent. Graphite is the default for new installs.
-The six dark schemes share text `#F2F4F7`, text-2 `#C9CFD8`, subtext `#A3ABB8`, faint `#8A93A1`, warning
-`#FFB547`, success `#3DDC97`, danger `#FF7A7A`. Corner radius 12.
+Thirteen schemes share one structure: a near-black (or, for the two light ones, near-white) background, an opaque panel one
+step up, a hover step, a track step, a hairline, a strong line and **two accents**. Ember is the default. Corner radius 14.
 
-| Scheme | bg | panel | hover | track | line | line-strong | accent | on accent |
+| Scheme | bg | panel | hover | track | line | line-strong | accent | second accent |
 |---|---|---|---|---|---|---|---|---|
-| Graphite | `#000000` | `#0A0A0A` | `#141414` | `#1C1C1C` | `#2A2A2A` | `#5E5E5E` | `#FFFFFF` | `#000000` |
-| Ice | `#07080A` | `#0D0F13` | `#14171C` | `#1A1E24` | `#262B33` | `#5F646C` | `#4CC2FF` | `#04121A` |
-| Ember | `#0A0807` | `#120E0C` | `#1A1512` | `#221B17` | `#30261F` | `#69605B` | `#FF8A3D` | `#1A0A00` |
-| Acid | `#060806` | `#0B0E0B` | `#121612` | `#181D18` | `#232A23` | `#5E6660` | `#C6FF3D` | `#0B1200` |
-| Violet | `#08070C` | `#0E0D15` | `#15131F` | `#1B1928` | `#272437` | `#626072` | `#A78BFA` | `#120A2A` |
-| Rose | `#0A0708` | `#120D0F` | `#1A1316` | `#22181C` | `#31232A` | `#6A5E65` | `#FF5C7A` | `#1F0309` |
-| Paper | `#F5F6F8` | `#FFFFFF` | `#E9ECF1` | `#E2E6EC` | `#D5DAE1` | `#858C96` | `#0062E6` | `#FFFFFF` |
+| Ember | `#0A0706` | `#130E0C` | `#1C1512` | `#241B17` | `#2D231E` | `#6B5E57` | `#FF8A3D` | `#FF5C93` |
+| Graphite | `#050505` | `#0E0F11` | `#16181B` | `#1C1F23` | `#23262B` | `#5F646C` | `#4CC2FF` | `#FF6FA3` |
+| Ice | `#05070A` | `#0C1016` | `#131922` | `#18202A` | `#1F2833` | `#5A6675` | `#67E8F9` | `#9D8CFF` |
+| Acid | `#050705` | `#0C0F0C` | `#131813` | `#182018` | `#212A21` | `#5B685B` | `#C6FF3D` | `#D27BFF` |
+| Violet | `#08070C` | `#0E0D15` | `#15131F` | `#1B1928` | `#272437` | `#64607A` | `#A78BFA` | `#4CD6E8` |
+| Rose | `#0A0708` | `#120D0F` | `#1A1316` | `#22181C` | `#31232A` | `#6E6067` | `#FF5C7A` | `#FFA25C` |
+| Midnight | `#0A0C12` | `#121620` | `#1A1F2C` | `#20273A` | `#293046` | `#5F6884` | `#7C8CFF` | `#5CE0C8` |
+| Ocean | `#060C16` | `#0D1726` | `#142134` | `#1A2A42` | `#21334F` | `#566D8C` | `#38BDF8` | `#4FE3B0` |
+| Forest | `#070D0A` | `#0E1713` | `#15211B` | `#1B2A23` | `#24362D` | `#58705F` | `#4FD18B` | `#F2C14E` |
+| Sunset | `#100A0D` | `#1A1115` | `#24181E` | `#2D1E26` | `#3A2731` | `#77606B` | `#FF8A5C` | `#C98BFF` |
+| Grape | `#0B0812` | `#140F1E` | `#1D162A` | `#251D36` | `#312646` | `#6B5E85` | `#B57CFF` | `#FF7AB8` |
+| Paper | `#F5F6F8` | `#FFFFFF` | `#E9ECF1` | `#E2E6EC` | `#D5DAE1` | `#858C96` | `#0062E6` | `#C2337E` |
+| Daylight | `#F6F3EE` | `#FFFFFF` | `#EEE9E1` | `#E7E1D7` | `#DCD5CA` | `#8E877B` | `#2F55E0` | `#B8470B` |
 
-Paper's text roles: text `#0B0D10`, text-2 `#2B3038`, subtext `#4A515C`, faint `#5B6370`, warning `#A35500`,
-success `#0C7F4E`, danger `#C8283C`.
+Text roles (text, text-2, subtext, faint): dark schemes `#F2F4F7 #C9CFD8 #A3ABB8 #8A93A1`; warm dark ones (Ember, Rose, Sunset)
+`#F6F1EE #D2CBC6 #ACA5A1 #968F8B`; light ones `#0B0D10 #2B3038 #4A515C #5B6370`. Text on an accent is `#0B0705` in dark schemes
+and white in light ones. Warning, success and danger: dark `#FFB547 #3DDC97 #FF7A7A`, light `#A35500 #0C7F4E #C8283C`.
 
-**Shades changed from the mockup to pass contrast:**
-- *Line-strong* in every scheme. The mockup's values (`#383838`, `#2E343D`, `#3B2F27`, `#2D362D`, `#322E45`,
-  `#3D2C34`, `#AEB6C2`) were 1.5–1.9:1, too faint to identify a control; each was moved toward the text colour
-  until it reaches 3:1 against both bg and panel.
-- *Paper warning* `#B45F00` → `#A35500` (4.2 → 4.5+:1) and *Paper success* `#0E8A55` → `#0C7F4E` (4.1 → 4.5+:1).
+How they measure (`uv run --no-project python scripts/theme-contrast.py`, which reads the presets from the code; worst of
+background and panel, and for text on an accent the worst point of the blend):
 
-How they measure (worst of background and panel, from `uv run --no-project python scripts/theme-contrast.py`):
+| Scheme | text | text-2 | subtext | sub on hover | faint | line-strong | accent | second accent | on accent | status (worst) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Ember | 17.1 | 12.0 | 7.9 | 7.4 | 6.0 | 3.1 | 8.2 | 6.6 | 6.9 | 7.6 |
+| Graphite | 17.4 | 12.2 | 8.3 | 7.7 | 6.2 | 3.2 | 9.6 | 7.4 | 7.4 | 7.6 |
+| Ice | 17.3 | 12.2 | 8.2 | 7.6 | 6.1 | 3.3 | 13.2 | 6.9 | 7.3 | 7.6 |
+| Acid | 17.5 | 12.3 | 8.3 | 7.8 | 6.2 | 3.3 | 16.3 | 7.4 | 7.7 | 7.6 |
+| Violet | 17.5 | 12.3 | 8.3 | 7.9 | 6.2 | 3.2 | 7.1 | 11.1 | 7.4 | 7.7 |
+| Rose | 17.2 | 12.0 | 7.9 | 7.5 | 6.1 | 3.2 | 6.5 | 9.7 | 6.7 | 7.6 |
+| Midnight | 16.4 | 11.5 | 7.8 | 7.1 | 5.8 | 3.3 | 6.1 | 11.2 | 6.7 | 7.2 |
+| Ocean | 16.3 | 11.5 | 7.8 | 7.0 | 5.8 | 3.4 | 8.4 | 11.1 | 9.4 | 7.1 |
+| Forest | 16.6 | 11.6 | 7.9 | 7.2 | 5.9 | 3.4 | 9.4 | 10.9 | 10.3 | 7.2 |
+| Sunset | 16.5 | 11.5 | 7.6 | 7.1 | 5.8 | 3.2 | 8.0 | 7.6 | 8.1 | 7.3 |
+| Grape | 17.1 | 12.0 | 8.1 | 7.6 | 6.1 | 3.2 | 6.5 | 7.8 | 7.0 | 7.4 |
+| Paper | 18.0 | 12.3 | 7.4 | 6.8 | 5.6 | 3.1 | 5.0 | 4.8 | 5.2 | 4.7 |
+| Daylight | 17.6 | 12.0 | 7.2 | 6.6 | 5.5 | 3.2 | 5.4 | 4.8 | 5.3 | 4.6 |
 
-| Scheme | text | text-2 | subtext | faint | line-strong | accent | on accent | status (worst) |
-|---|---|---|---|---|---|---|---|---|
-| Graphite | 18.0 | 12.6 | 8.6 | 6.4 | 3.1 | 19.8 | 21.0 | 7.8 |
-| Ice | 17.4 | 12.2 | 8.3 | 6.2 | 3.2 | 9.6 | 9.5 | 7.6 |
-| Ember | 17.4 | 12.3 | 8.3 | 6.2 | 3.1 | 8.2 | 8.2 | 7.6 |
-| Acid | 17.6 | 12.4 | 8.4 | 6.3 | 3.3 | 16.4 | 16.1 | 7.7 |
-| Violet | 17.5 | 12.3 | 8.3 | 6.2 | 3.2 | 7.1 | 7.0 | 7.7 |
-| Rose | 17.5 | 12.3 | 8.3 | 6.2 | 3.1 | 6.5 | 6.6 | 7.6 |
-| Paper | 18.0 | 12.3 | 7.4 | 5.6 | 3.1 | 5.0 | 5.4 | 4.7 |
+**Saved and edited themes** keep working: a theme without a second accent or graph colours gets them worked out from its first
+accent. On the first run of this version a listed theme is refreshed to its new colours; a look you made yourself is saved as
+"Previous look" before Ember is applied.
 
-### Classic presets
+### Two accents and graph colours
 
-Kept for anyone who uses them: Midnight, Daylight, Forest, Sunset, Ocean, Grape. They only set the original roles;
-Orpheus works out the rest. The old Graphite (`#161616` grey) and the old light Rose were dropped because the new
-schemes reuse those names. A saved copy of the old Graphite that was never edited is upgraded to the new one,
-keeping the user's font, radius and background effect; an edited copy is left alone.
-
-| Preset | text | subtext | accent | line-strong (derived) | status (worst) |
-|---|---|---|---|---|---|
-| Midnight | 16.0 | 6.1 | 6.4 | `#636772` 3.4 / 3.1 | 5.1 |
-| Daylight | 15.0 | 4.8 | 4.5 | `#868992` 3.2 / 3.5 | 4.9 |
-| Forest | 15.8 | 6.7 | 9.6 | `#5F6E66` 3.5 / 3.2 | 5.0 |
-| Sunset | 15.8 | 6.5 | 8.0 | `#7D6A72` 3.7 / 3.5 | 5.1 |
-| Ocean | 15.9 | 6.4 | 8.8 | `#5A6983` 3.4 / 3.1 | 5.1 |
-| Grape | 15.9 | 6.3 | 6.6 | `#716980` 3.7 / 3.4 | 5.3 |
-
-(Contrast against the preset's background; line-strong is against background / surface.) Every scheme and preset
-passes AA; the script exits with an error if one stops passing.
+- The **gradient** (`--hub-accent-gradient`) is for the one main button, the selected chip or nav item, and progress. Never behind
+  body text, never on a whole panel.
+- `--hub-accent` alone is still the focus ring, selection and links.
+- **Graphs use `--hub-chart-1` to `-3`**, not the accents: same hues, but adjusted so that marks reach 3:1 on the panel and the
+  three can be told apart, including with colour blindness. `Orpheus.exe --selftest` checks every preset and 400 random pairs.
+- One series: chart 1. Label lines at their end where there's room, and never rely on colour alone.
+- Temperature and rain keep the same blue and orange in every theme, because there the colour carries the meaning.
 
 ---
 
@@ -155,10 +159,16 @@ Also **new**: `--hub-control-height` = 32px (standard button/input height on des
 
 ## Type
 
-Font: `--hub-font` (the user's choice; Segoe UI Variable by default since design v2, falling back to Segoe UI) and
-**new** `--hub-font-mono` (Cascadia Mono, then Consolas) for code, IDs, timestamps and every number a user reads
-as a value: clocks, prices, percentages. Cascadia Mono ships with Windows Terminal; machines without it get
-Consolas.
+Three fonts, each with one job, all chosen by the user (Settings → Appearance → Fonts):
+
+- `--hub-font-heading` (default **Oxanium**): titles, card names and greetings, at 600 and 15px or more. Never for paragraphs.
+- `--hub-font` (default **Geist**): everything you read. Pairings only use text fonts with open shapes and clear small sizes.
+- `--hub-font-mono` (default **JetBrains Mono**): code, IDs, timestamps and every number read as a value: clocks, prices,
+  percentages. Digits share one width, so columns line up.
+
+They fall back to Segoe UI Variable and Cascadia Mono. A **pairing** sets all three together: characterful titles over plain
+text, with numbers that match the text in weight and height. New layouts must survive the widest (Wide, Terminal) and the
+narrowest (Cockpit): `ORPHEUS_TEST_DASH=1` with `--capture` checks graph labels in every pairing.
 
 **Section labels** ("MODULES", "KEY NUMBERS"): 12px, uppercase, `--hub-faint`, with `letter-spacing:
 var(--hub-label-tracking)` (+0.08em). Use them to name a group, never as a card's own title (long uppercase titles

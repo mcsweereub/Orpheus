@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self';">
+<title>Orpheus</title>
+<link rel="stylesheet" href="dash.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="date"></h1><span id="clock" class="v sub"></span>
+  <div class="tools" id="tools"></div>
+</header>
+<div id="tray" class="tray" hidden></div>
+<main id="dashboard" class="grid"></main>
+<main id="today" class="grid" hidden></main>
+<script src="core.js"></script>
+<script src="charts.js"></script>
+<script src="dash.js"></script>
+</body>
+</html>

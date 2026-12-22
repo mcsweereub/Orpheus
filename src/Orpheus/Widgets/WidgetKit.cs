@@ -20,14 +20,14 @@ public static class WidgetKit
     public static Brush Amber => ThemeService.Brush("WarningBrush");
     public static Brush Grey => ThemeService.Brush("OffBrush");
 
-    /// <summary>Numbers, times and code (Cascadia Mono): every digit the same width.</summary>
-    public static readonly FontFamily Mono = new(Models.ThemePresets.MonoFont);
+    /// <summary>Numbers, times and code (the theme's number font): every digit the same width.</summary>
+    public const string Mono = "MonoFont";
 
     /// <summary>A number in the mono font.</summary>
     public static TextBlock Num(string text, double size, string brush = "TextBrush", FontWeight? weight = null)
     {
         var t = Ui.Text(text, size, brush, weight);
-        t.FontFamily = Mono;
+        t.SetResourceReference(TextBlock.FontFamilyProperty, Mono);
         return t;
     }
 

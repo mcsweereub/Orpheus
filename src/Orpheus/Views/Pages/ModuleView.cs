@@ -189,6 +189,7 @@ public sealed class ModuleView : UserControl
             _body.Children.Insert(0, web);
             await web.EnsureCoreWebView2Async(await EmbeddedWeb.Environment());
             Lockdown(web.CoreWebView2);
+            EmbeddedWeb.AddFonts(web.CoreWebView2);
             _web = web;
             await ApplyTheme(web.CoreWebView2, reloaded: true);
             ThemeService.ThemeChanged += OnThemeChanged;

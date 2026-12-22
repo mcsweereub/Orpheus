@@ -8,8 +8,8 @@
          scale module pages get as hub CSS variables (Helpers/DesignTokens.cs). -->
 
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-    <!-- Numbers, times and code: fixed-width digits (tabular figures) so values don't jitter as they change. -->
-    <FontFamily x:Key="MonoFont">Cascadia Mono, Cascadia Code, Consolas</FontFamily>
+    <!-- HubFont (text), HeadingFont (titles) and MonoFont (numbers, times and code: fixed-width digits so values don't
+         jitter) come from the theme too: see ThemeService and Helpers/HubFonts.cs. -->
 
     <!-- ===================== Tokens ===================== -->
     <!-- Type ramp (px): caption 12 · ui-dense 13 · ui 14 · reading 16 · subtitle 20 · title 24 · headline 32 · display 40.
@@ -73,6 +73,7 @@
 
     <!-- ===================== Text ===================== -->
     <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}"/>
         <Setter Property="FontSize" Value="{StaticResource TypeTitle}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="LineHeight" Value="32"/>
@@ -84,6 +85,7 @@
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
     </Style>
     <Style x:Key="SectionHeader" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource HeadingFont}"/>
         <Setter Property="FontSize" Value="{StaticResource TypeReading}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Margin" Value="0,32,0,12"/>
@@ -104,7 +106,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="Mono" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource MonoFont}"/>
     </Style>
 
     <!-- A panel: one step up from the background, a 1px line, the theme's radius, no shadow. -->
@@ -161,7 +163,7 @@
 
     <!-- The one primary action in a view. -->
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentGradient}"/>
         <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -283,7 +285,7 @@
                     <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="12,8" Margin="0,0,0,4" MinHeight="36">
                         <Grid>
                             <Border x:Name="Bar" Width="2" HorizontalAlignment="Left" Margin="-12,-8,0,-8" CornerRadius="8,0,0,8"
-                                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                                    Background="{DynamicResource AccentGradient}" Visibility="Collapsed"/>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
@@ -293,7 +295,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverSolidBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentGradientSoft}"/>
                             <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
@@ -324,7 +326,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentGradient}"/>
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
                         </Trigger>

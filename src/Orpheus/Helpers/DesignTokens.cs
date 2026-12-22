@@ -12,7 +12,7 @@ namespace Orpheus.Helpers;
 public static class DesignTokens
 {
     /// <summary>Bumped when tokens are added or their meaning changes. Pages see it as data-hub-design.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>Spacing, type and motion: identical in every theme.</summary>
     public static readonly IReadOnlyDictionary<string, string> Fixed = new Dictionary<string, string>
@@ -29,15 +29,14 @@ public static class DesignTokens
         ["--hub-space-3xl"] = "64px",
 
         // Type: CSS `font` shorthands (weight size/line-height family), used as `font: var(--hub-type-ui)`.
-        ["--hub-font-mono"] = "\"Cascadia Mono\", \"Cascadia Code\", Consolas, ui-monospace, monospace",
         ["--hub-type-caption"] = "400 12px/16px var(--hub-font)",
         ["--hub-type-ui-dense"] = "400 13px/18px var(--hub-font)",
         ["--hub-type-ui"] = "400 14px/20px var(--hub-font)",
         ["--hub-type-reading"] = "400 16px/24px var(--hub-font)",
-        ["--hub-type-subtitle"] = "600 20px/28px var(--hub-font)",
-        ["--hub-type-title"] = "600 24px/32px var(--hub-font)",
-        ["--hub-type-headline"] = "600 32px/40px var(--hub-font)",
-        ["--hub-type-display"] = "600 40px/48px var(--hub-font)",
+        ["--hub-type-subtitle"] = "600 20px/28px var(--hub-font-heading)",
+        ["--hub-type-title"] = "600 24px/32px var(--hub-font-heading)",
+        ["--hub-type-headline"] = "600 32px/40px var(--hub-font-heading)",
+        ["--hub-type-display"] = "600 40px/48px var(--hub-font-heading)",
         ["--hub-measure"] = "70ch",
         // Uppercase section labels (12px) are tracked out by this much.
         ["--hub-label-tracking"] = "0.08em",

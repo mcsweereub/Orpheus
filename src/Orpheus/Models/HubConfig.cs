@@ -4,6 +4,8 @@ namespace Orpheus.Models;
 
 public class HubConfig
 {
+    /// <summary>The layout of this file. 2 = the two-accent themes and separate fonts (see ConfigService.Parse).</summary>
+    public const int CurrentVersion = 2;
     public int Version { get; set; } = 1;
     public string DisplayName { get; set; } = "";
     public ThemeSettings Theme { get; set; } = ThemePresets.All[0].Clone();
@@ -16,6 +18,7 @@ public class HubConfig
     public BackupSettings Backup { get; set; } = new();
     public NotesSettings Notes { get; set; } = new();
     public LocalAiSettings LocalAi { get; set; } = new();
+    public DashSettings Dash { get; set; } = new();
     /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with Orpheus are kept running.</summary>
     public int ModuleIdleStopMinutes { get; set; }
     /// <summary>Order the sidebar's modules by how often they're opened (recent use counts more) instead of the list order.</summary>
@@ -134,6 +137,23 @@ public class BackupSettings
     public DateTime? LastBackup { get; set; }
     public string? LastError { get; set; }
 }
+
+/// <summary>The dashboard and Today page: which panels, in what order, and what they show.</summary>
+public class DashSettings
+{
+    /// <summary>Panel ids in order; ones missing here go at the end, so new panels appear by themselves.</summary>
+    public List<string> Order { get; set; } = new();
+    public List<string> Hidden { get; set; } = new();
+    /// <summary>A Yahoo Finance symbol from DashData.Markets, and the periods last picked.</summary>
+    public string Market { get; set; } = "^GSPC";
+    public string MarketPeriod { get; set; } = "1M";
+    public string FxPeriod { get; set; } = "3M";
+    /// <summary>Location set on the dashboard (lat, lon, place); empty = the Weather widget's.</summary>
+    public Dictionary<string, string> Weather { get; set; } = new();
+    /// <summary>To-dos and speed tests made on the dashboard when there's no such widget to share them with.</summary>
+    public List<WidgetConfig> Stores { get; set; } = new();
+}
+
 /// <summary>The Local AI page: chat with models in Ollama on this PC.</summary>
 public class LocalAiSettings
 {

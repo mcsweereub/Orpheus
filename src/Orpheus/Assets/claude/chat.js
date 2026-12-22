@@ -54,6 +54,10 @@
         document.documentElement.style.setProperty('--bg', m.theme.background);
         document.documentElement.style.setProperty('--thumb', m.thumb);
         term.options.theme = m.theme;
+        // The theme's number font. xterm measures it once, so set it when the file has loaded.
+        if (m.font && m.font !== term.options.fontFamily)
+          Promise.all([document.fonts.load('14px ' + m.font), document.fonts.load('600 14px ' + m.font)]).catch(() => {})
+            .then(() => { term.options.fontFamily = m.font; resize(); });
         if (m.fontSize) term.options.fontSize = m.fontSize;
         resize();
         break;

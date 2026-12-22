@@ -17,6 +17,7 @@ public static class Ui
         var t = new TextBlock { Text = text, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis };
         t.SetResourceReference(TextBlock.ForegroundProperty, brush);
         if (weight is { } w) t.FontWeight = w;
+        if (size >= 16 && weight == FontWeights.SemiBold) t.SetResourceReference(TextBlock.FontFamilyProperty, "HeadingFont"); // a title
         return t;
     }
 

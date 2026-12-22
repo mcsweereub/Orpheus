@@ -80,7 +80,7 @@
                                 <Border x:Name="BellBadge" Background="{DynamicResource AccentBrush}" CornerRadius="8" MinWidth="16" Height="16"
                                         Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-8,-10,0" Visibility="Collapsed">
                                     <TextBlock x:Name="BellCount" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentBrush}"
-                                               FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                               FontFamily="{DynamicResource MonoFont}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                             </Grid>
                         </Button>
@@ -104,7 +104,7 @@
                                 </Canvas>
                             </Viewbox>
                         </Border>
-                        <TextBlock Text="Orpheus" FontSize="16" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="16" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     </DockPanel>
 
@@ -122,7 +122,7 @@
                         <Button x:Name="SearchBox" Click="SearchBox_Click" Margin="0,4,0,0" Padding="12,8" HorizontalContentAlignment="Stretch"
                                 BorderBrush="{DynamicResource LineBrush}" ToolTip="Search your apps (Ctrl+K)">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="Ctrl K" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                                <TextBlock DockPanel.Dock="Right" Text="Ctrl K" FontFamily="{DynamicResource MonoFont}" FontSize="12"
                                            Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"/>
                                 <TextBlock Text="Search or run…" FontSize="13" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                             </DockPanel>
@@ -132,10 +132,24 @@
                     <!-- Scrolls when the window is too short for every page and module (small screens). -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-8,0" Padding="0,0,8,0">
                     <StackPanel>
-                        <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Dashboard" Checked="Nav_Checked">
+                        <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Dashboard" Checked="Nav_Checked" ToolTip="Ctrl+1">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" FontSize="16" Margin="0,0,12,0"/>
                                 <TextBlock Text="Dashboard"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavToday" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Today" Checked="Nav_Checked"
+                                     ToolTip="What needs you, what's done and what's next (Ctrl+7)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE706;" FontSize="16" Margin="0,0,12,0"/>
+                                <TextBlock Text="Today"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="NavWidgets" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Widgets" Checked="Nav_Checked"
+                                     ToolTip="Your board of widgets (Ctrl+8)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xECAA;" FontSize="16" Margin="0,0,12,0"/>
+                                <TextBlock Text="Widgets"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="NavApps" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Apps" Checked="Nav_Checked">

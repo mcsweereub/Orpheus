@@ -110,6 +110,20 @@ public class SpeedTestWidget : WidgetBase
         if (last == null || DateTime.Now - last.When >= TimeSpan.FromHours(AutoHours)) _ = RunAsync();
     }
 
+    // ---------------------------------------------------------------- for the dashboard page, which draws its own
+
+    /// <summary>The results saved in a speed test widget's settings, oldest first: time, Mbps down, Mbps up, ping.</summary>
+    internal static List<double[]> ReadHistory(Models.WidgetConfig cfg) =>
+        new SpeedTestWidget { Config = cfg }.History.Select(r => new double[] { new DateTimeOffset(r.When).ToUnixTimeSeconds(), r.Down, r.Up, r.Ping }).ToList();
+
+    /// <summary>Runs one test and saves it in <paramref name="cfg"/>. Returns what went wrong, or null.</summary>
+    internal static async Task<string?> RunOnce(Models.WidgetConfig cfg)
+    {
+        var w = new SpeedTestWidget { Config = cfg };
+        await w.RunAsync();
+        return w._error;
+    }
+
     // ---------------------------------------------------------------- test
 
     async Task RunAsync()
