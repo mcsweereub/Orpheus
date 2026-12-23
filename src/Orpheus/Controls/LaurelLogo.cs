@@ -5,8 +5,8 @@ using Orpheus.Services;
 namespace Orpheus.Controls;
 
 /// <summary>
-/// Orpheus's mark: a laurel wreath fading from deep red up to gold, with a pale berry between its tips. Small sizes get
-/// fewer, bigger leaves. scripts/make-icon.ps1 draws the same shapes for the app icon.
+/// Orpheus's mark: a laurel wreath fading from deep red up to gold, with a pale berry between its tips. In the app it's always
+/// drawn in full; scripts/make-icon.ps1 draws the same shapes for the app icon, with fewer, bigger leaves up to 32 px.
 /// </summary>
 public sealed class LaurelLogo : FrameworkElement
 {
@@ -45,22 +45,20 @@ public sealed class LaurelLogo : FrameworkElement
     {
         double size = Math.Min(ActualWidth, ActualHeight);
         if (size < 4) return;
-        bool small = size <= 32;
         var ink = Application.Current?.Resources["IsLightTheme"] is true ? OnLight : OnDark;
         dc.PushTransform(new TranslateTransform((ActualWidth - size) / 2, (ActualHeight - size) / 2));
         dc.PushTransform(new ScaleTransform(size / 64, size / 64));
         foreach (int side in new[] { 1, -1 })
         {
             dc.PushTransform(new ScaleTransform(side, 1, 32, 0));
-            int n = small ? 4 : 8;
-            double r = small ? 20.5 : 21;
+            const int n = 8;
+            const double r = 21;
             Point At(double t) => new(32 + r * Math.Cos(t), 33 + r * Math.Sin(t));
-            if (!small)
-                for (int i = 0; i < 20; i++)
-                    dc.DrawLine(new Pen(new SolidColorBrush(Ramp(ink[1], i / 19.0)), 3.2), At((.52 + .8 * i / 20) * Math.PI), At((.52 + .8 * (i + 1.05) / 20) * Math.PI));
+            for (int i = 0; i < 20; i++)
+                dc.DrawLine(new Pen(new SolidColorBrush(Ramp(ink[1], i / 19.0)), 3.2), At((.52 + .8 * i / 20) * Math.PI), At((.52 + .8 * (i + 1.05) / 20) * Math.PI));
             for (int i = 0; i < n; i++)
             {
-                double q = i / (n - 1.0), t = (small ? .53 + .66 * q : .56 + .74 * q) * Math.PI, turn = t * 180 / Math.PI + 90, l = (small ? 21 : 12.5) * (1 - .2 * q);
+                double q = i / (n - 1.0), t = (.56 + .74 * q) * Math.PI, turn = t * 180 / Math.PI + 90, l = 12.5 * (1 - .2 * q);
                 void Draw(double angle, double length, double width, string[] ramp)
                 {
                     dc.PushTransform(new TranslateTransform(At(t).X, At(t).Y));
@@ -69,13 +67,12 @@ public sealed class LaurelLogo : FrameworkElement
                     dc.Pop();
                     dc.Pop();
                 }
-                if (!small) Draw(turn + 34, l * .86, 2.7, ink[1]);
-                Draw(turn - (small ? 20 : 34), l, small ? 5.6 : 2.9, ink[0]);
+                Draw(turn + 34, l * .86, 2.7, ink[1]);
+                Draw(turn - 34, l, 2.9, ink[0]);
             }
             dc.Pop();
         }
-        double b = small ? 5.6 : 3.8;
-        dc.DrawEllipse(new SolidColorBrush(ThemeService.ParseColor(ink[2][0], Colors.White)), null, new Point(32, small ? 8.5 : 10), b, b);
+        dc.DrawEllipse(new SolidColorBrush(ThemeService.ParseColor(ink[2][0], Colors.White)), null, new Point(32, 10), 3.8, 3.8);
         dc.Pop();
         dc.Pop();
     }

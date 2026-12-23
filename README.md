@@ -40,7 +40,7 @@ src/Orpheus/
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
   Controls/                    GridPackPanel (widget grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
-  Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme), HubFonts (bundled fonts and pairings), ChartColors (graph colours from the two accents)
+  Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme), HubFonts (bundled fonts and pairings), ChartColors (graph colours from the two accents, the focal colour)
   Views/Pages/                 DashView (Dashboard and Today), Widgets, Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
   Views/Dialogs/               Add widget, Add/edit app, Import from Start Menu
   Widgets/                     WidgetBase, WidgetRegistry and the built-in widgets
@@ -98,7 +98,9 @@ and a chart of every result over time; optional automatic tests and CSV export),
 
 **Themes**: 13 presets built on two accent colours (Ember is the default), every colour editable (with the Windows colour
 picker), and any look can be saved as your own theme. Graph colours are worked out from the accents so lines stay easy to
-tell apart, or you can set them. **Fonts**: 13 sets, each pairing a title font, a text font and a number font, or choose the
+tell apart, or you can set them. The **focal colour** marks the one thing on the dashboard to look at first: pick a suggestion,
+slide along the hues, or give any colour. It always stays more than 120° and less than 240° round the colour wheel from the
+accent (a colour outside that moves to the nearest hue inside it), and readable on the background. **Fonts**: 13 sets, each pairing a title font, a text font and a number font, or choose the
 three yourself from 25 bundled fonts (all under the SIL Open Font License, in `Assets/fonts`) and whatever is installed.
 Also corner roundness, card opacity, a background image, an animated generated background (Settings → Appearance): double helix, Helix 2.0 (the helix in perspective, growing as it comes toward the right with its near end two-thirds up the screen, wrapped in a cloud of loose dots in random colours), constellation, flow field, topographic lines, aurora, ripple grid, orbits, falling glyphs, Voronoi cells, starfield, or live weather (rain, snow, clouds, fog, storms, stars or sunny motes from the Weather widget's current conditions). Each reacts gently to the mouse. They're built to stay light: each frame's work is a few milliseconds at most, even on an ultrawide; glow and trail effects draw into a small bitmap the GPU scales up; and they slow to ~12 fps behind other windows, pause when minimised, and hold still when Windows animations are off. The title bar follows the theme.
 

@@ -46,21 +46,79 @@ public static class ChartColors
     /// <summary>A partner for a theme that only has one accent: its hue turned a fifth of the way round.</summary>
     public static Color SecondAccent(Color accent, bool light) => FromOklch(light ? 0.52 : 0.76, 0.16, Hue(accent, 240) + 70);
 
-    /// <summary>
-    /// The colour for the one thing to look at first: straight across the wheel from the middle of the two accents, so it's
-    /// at least 90 degrees from both, and light (or dark) enough to read as a headline.
-    /// </summary>
-    public static Color ThirdAccent(Color accent, Color accent2, Color bg, bool light)
+    // The focal colour: for the one thing to look at first. The rule is that its hue is more than 120 and less than 240
+    // degrees round the colour wheel from the main accent, so it never reads as another shade of the theme.
+    const double Least = 122, Most = 238; // a little inside, because screens round colours
+
+    /// <summary>Where the allowed hues start, and how many degrees they cover. A grey accent has no hue: the second one counts, or none.</summary>
+    public static (double From, double Width) FocalArc(Color accent, Color accent2) =>
+        !Grey(accent) ? ((Hsl(accent) + Least) % 360, Most - Least) : !Grey(accent2) ? ((Hsl(accent2) + Least) % 360, Most - Least) : (0, 359);
+
+    /// <summary>The nearest hue the rule allows.</summary>
+    static double Within(double hue, (double From, double Width) arc)
     {
-        double x = Hsl(accent), y = Hsl(accent2), mid = x + ((y - x + 540) % 360 - 180) / 2, h = (mid + 540) % 360;
+        double past = (hue - arc.From + 360) % 360;
+        return past <= arc.Width ? hue : past - arc.Width < 360 - past ? (arc.From + arc.Width) % 360 : arc.From;
+    }
+
+    public static bool FocalAllowed(Color c, Color accent, Color accent2) => !Grey(c) && (Hsl(c) - FocalArc(accent, accent2).From + 360) % 360 is var past && (past < FocalArc(accent, accent2).Width + 2 || past > 358);
+
+    /// <summary>
+    /// The focal colour to show: yours, moved to the nearest hue the rule allows and made light (or dark) enough to read as a
+    /// headline; or, with none chosen, the hue straight across the wheel from the middle of the two accents.
+    /// </summary>
+    public static Color Focal(Color? chosen, Color accent, Color accent2, Color bg, bool light)
+    {
+        var arc = FocalArc(accent, accent2);
+        if (chosen is not { } c || Grey(c))
+        {
+            double x = Hsl(Grey(accent) ? accent2 : accent), y = Hsl(Grey(accent2) ? accent : accent2);
+            return FocalAt(Within((x + ((y - x + 540) % 360 - 180) / 2 + 540) % 360, arc), bg, light);
+        }
+        double hue = Within(Hsl(c), arc), max = Math.Max(c.R, Math.Max(c.G, c.B)) / 255.0, min = Math.Min(c.R, Math.Min(c.G, c.B)) / 255.0;
+        double l = (max + min) / 2, s = (max - min) / (1 - Math.Abs(2 * l - 1));
+        if (FocalAllowed(c, accent, accent2) && DesignTokens.Contrast(c, bg) >= 6) return c;
+        (s, l) = (Math.Max(s, .4), Math.Clamp(l, .1, .9)); // a washed-out colour has hardly any hue left to stand out with
+        c = FromHsl(hue, s, l);
+        while (DesignTokens.Contrast(c, bg) < 6 && l is > .05 and < .95) c = FromHsl(hue, s, l += light ? -.02 : .02);
+        return c;
+    }
+
+    /// <summary>This hue, light (or dark) enough to read as a headline.</summary>
+    public static Color FocalAt(double hue, Color bg, bool light)
+    {
         Color c = default;
         foreach (var l in light ? new[] { .36, .32, .28, .24, .2 } : [.62, .66, .7, .75, .8, .85])
         {
-            c = FromHsl(h, light ? .9 : .85, l);
+            c = FromHsl(hue, light ? .9 : .85, l);
             if (DesignTokens.Contrast(c, bg) >= (light ? 6 : 8)) break;
         }
         return c;
     }
+
+    /// <summary>Up to six focal colours to suggest: spread evenly over the allowed hues that aren't close to the second accent either.</summary>
+    public static List<Color> FocalIdeas(Color accent, Color accent2, Color bg, bool light)
+    {
+        var (from, width) = FocalArc(accent, accent2);
+        var hues = Enumerable.Range(0, (int)width + 1).Select(i => (from + i) % 360).Where(h => Grey(accent2) || Turn(h, Hsl(accent2)) >= 30).ToList();
+        int n = Math.Clamp(hues.Count / 11, 2, 6);
+        return Enumerable.Range(0, n).Select(i => FocalAt(hues[i * (hues.Count - 1) / (n - 1)], bg, light)).ToList();
+    }
+
+    /// <summary>Degrees from the start of the allowed hues.</summary>
+    public static double FocalPlace(Color c, Color accent, Color accent2) => (Hsl(c) - FocalArc(accent, accent2).From + 360) % 360;
+
+    static double Turn(double a, double b) => Math.Abs((a - b + 540) % 360 - 180);
+
+    /// <summary>An everyday name for a hue.</summary>
+    public static string HueName(Color c) => Hsl(c) switch
+    {
+        < 10 or >= 350 => "Red", < 22 => "Coral", < 36 => "Orange", < 50 => "Amber", < 65 => "Yellow", < 88 => "Lime", < 112 => "Leaf", < 140 => "Green",
+        < 158 => "Emerald", < 174 => "Mint", < 190 => "Cyan", < 207 => "Sky", < 223 => "Azure", < 240 => "Blue", < 257 => "Indigo", < 274 => "Violet",
+        < 292 => "Purple", < 314 => "Magenta", < 335 => "Pink", _ => "Rose",
+    };
+
+    public static bool Grey(Color c) => Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)) < 16;
 
     static double Hsl(Color c)
     {

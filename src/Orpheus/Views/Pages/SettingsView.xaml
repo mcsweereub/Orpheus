@@ -29,6 +29,10 @@
                     <StackPanel x:Name="ColorRows"/>
                     <TextBlock Text="Click a swatch to open the colour picker, or type a hex code like #7C8CFF. Colours marked Auto are worked out from the two accents; clear a box to go back to Auto."
                                FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,6,0,0"/>
+                    <TextBlock Text="Focal colour" FontSize="14" FontWeight="SemiBold" Margin="0,22,0,4"/>
+                    <TextBlock Text="For the one thing on the dashboard to look at first. To stand out it stays more than 120° and less than 240° round the colour wheel from your accent, so the choices change with it."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"/>
+                    <StackPanel x:Name="FocalPanel"/>
                 </StackPanel>
             </Border>
 

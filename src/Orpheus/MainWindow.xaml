@@ -85,7 +85,7 @@
                             </Grid>
                         </Button>
                     <StackPanel Orientation="Horizontal">
-                        <ctl:LaurelLogo x:Name="Logo" Width="28" Height="28" VerticalAlignment="Center"/>
+                        <ctl:LaurelLogo x:Name="Logo" Width="40" Height="40" Margin="-4,-6,0,-6" VerticalAlignment="Center"/>
                         <TextBlock Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     </DockPanel>

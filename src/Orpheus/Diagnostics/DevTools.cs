@@ -228,6 +228,33 @@ public static class DevTools
                 if (new[] { (a, b), (b, c), (a, c) }.Any(x => Helpers.ChartColors.Apart(x.Item1, x.Item2) < 1)) poor++;
             }
             Check(poor == 0, $"graph colours for 400 random accent pairs ({poor} too close)");
+            // The focal colour: whatever is picked, it's shown inside the rule (120 to 240 degrees from the accent) and readable.
+            int off = 0, dim = 0, moved = 0, few = 0;
+            static double Hue(Color c) { var d = System.Drawing.Color.FromArgb(c.R, c.G, c.B); return d.GetHue(); }
+            static bool Rule(Color c, Color a) => (Hue(c) - Hue(a) + 360) % 360 is > 120 and < 240;
+            for (int i = 0; i < 4000; i++)
+            {
+                Color Any() => Color.FromRgb((byte)rnd.Next(256), (byte)rnd.Next(256), (byte)rnd.Next(256));
+                Color acc = Any(), acc2 = Any(), pick = Any();
+                if (Helpers.ChartColors.Grey(acc)) continue;
+                bool light = i % 4 == 0;
+                var bg = Col(ThemePresets.Find(light ? "Paper" : "Midnight")!.Background);
+                foreach (var c in Helpers.ChartColors.FocalIdeas(acc, acc2, bg, light).Append(Helpers.ChartColors.Focal(null, acc, acc2, bg, light)).Append(Helpers.ChartColors.Focal(pick, acc, acc2, bg, light)))
+                {
+                    if (!Rule(c, acc)) off++;
+                    if (Helpers.DesignTokens.Contrast(c, bg) < 5.9) dim++;
+                }
+                if (!Helpers.ChartColors.Grey(pick) && Rule(pick, acc) && Helpers.ChartColors.FocalAllowed(pick, acc, acc2) && Helpers.DesignTokens.Contrast(pick, bg) >= 6 && Helpers.ChartColors.Focal(pick, acc, acc2, bg, light) != pick) moved++;
+            }
+            foreach (var p in ThemePresets.All)
+            {
+                var ideas = Helpers.ChartColors.FocalIdeas(Col(p.Accent), Col(p.Accent2), Col(p.Background), p.Name is "Paper" or "Daylight");
+                if (ideas.Count < 4) few++;
+                Log($"{p.Name}: focal colours {string.Join(" ", ideas.Select(c => Helpers.ChartColors.HueName(c) + ThemeService.ToHex(c)))}");
+            }
+            Check(off == 0 && dim == 0 && moved == 0 && few == 0, $"focal colours: {off} outside the rule, {dim} hard to read, {moved} good picks changed, {few} themes with under four ideas");
+            Check(new ThemeSettings { Accent3 = "#123456" }.Clone() is var kept && new ThemeSettings() is var to && Copied(to, kept) == "#123456", "a saved theme keeps its focal colour");
+            static string? Copied(ThemeSettings to, ThemeSettings from) { to.CopyColorsFrom(from); return to.Accent3; }
             // Fonts: every one must load from the exe under the name the settings use, at both weights.
             foreach (var f in Helpers.HubFonts.All)
             {
@@ -294,7 +321,7 @@ public static class DevTools
         // "1" = panels and their menus, "looks" = every theme and font set, "sessions" = the Sessions tab and projects, "voice" = speaking, dictation and answers, "train" = voice training.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
         {
-            if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "train") { w.Navigate("Dashboard"); await Task.Delay(6000); await TrainTest.Run(w, FindAll<Views.Pages.DashView>(w).First(), dir); } else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
+            if (part == "focal") await FocalTest(w, dir); else if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "train") { w.Navigate("Dashboard"); await Task.Delay(6000); await TrainTest.Run(w, FindAll<Views.Pages.DashView>(w).First(), dir); } else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
             Application.Current.Shutdown();
             return;
         }
@@ -895,6 +922,57 @@ public static class DevTools
         }
         catch (Exception ex) { log.Add("FAILED: " + ex); }
         finally { File.WriteAllLines(Path.Combine(dir, "voice.txt"), log); }
+    }
+
+    /// <summary>ORPHEUS_TEST_DASH=focal: picks focal colours in Settings on a few themes, and looks for them on the dashboard.</summary>
+    static async Task FocalTest(MainWindow w, string dir)
+    {
+        var log = new List<string>();
+        void Check(bool ok, string what) => log.Add($"{(ok ? "pass" : "FAIL")}  {what}");
+        try
+        {
+            w.Navigate("Dashboard");
+            await Task.Delay(6000);
+            var v = FindAll<Views.Pages.DashView>(w).First();
+            var t = ConfigService.Current.Theme;
+            async Task<string> Page() { await Task.Delay(400); return (await v.TestScript("getComputedStyle(document.documentElement).getPropertyValue('--hub-accent-3').trim().toUpperCase()")).Trim('"'); }
+            foreach (var name in new[] { "Graphite", "Ember", "Forest", "Paper" })
+            {
+                t.CopyColorsFrom(ThemePresets.Find(name)!);
+                ThemeService.Apply(t);
+                w.Navigate("Settings");
+                await Task.Delay(500);
+                var s = FindAll<Views.Pages.SettingsView>(w).First();
+                s.LoadValues();
+                Color Acc() => ThemeService.ParseColor(t.Accent, Colors.Gray);
+                Color Acc2() => ThemeService.ParseColor(t.Accent2, Colors.Gray);
+                bool Ok(string hex) => Helpers.ChartColors.FocalAllowed(ThemeService.ParseColor(hex, Colors.Gray), Acc(), Acc2());
+                var auto = ThemeService.ToHex(((SolidColorBrush)ThemeService.Brush("Accent3Brush")).Color);
+                Check(t.Accent3 == null && Ok(auto), $"{name}: Auto is {auto}");
+                var second = s.TestFocalClick(2);
+                Check(second == t.Accent3 && Ok(second) && await Page() == second, $"{name}: a suggestion ({second}) reaches the page");
+                var slid = await s.TestFocalSlide(1);
+                Check(slid == t.Accent3 && Ok(slid), $"{name}: the slider's end is {slid}");
+                var (got, note) = s.TestFocal(t.Accent);
+                Check(got == t.Accent3 && Ok(got) && got != t.Accent && note.Contains("too close"), $"{name}: its own accent {t.Accent} isn't allowed: {note}");
+                s.TestFocalPanel.BringIntoView(new Rect(0, -120, 10, s.TestFocalPanel.ActualHeight + 160));
+                await Task.Delay(400);
+                CaptureScreen(w, Path.Combine(dir, $"Focal-{name}.png"));
+                Check(s.TestFocal("#808080").Note.Contains("Greys") && t.Accent3 == null, $"{name}: grey goes back to Auto");
+                Check(s.TestFocal("banana").Note.Contains("isn't a colour"), $"{name}: nonsense is refused");
+                s.TestFocalClick(3);
+                w.Navigate("Dashboard");
+                await Task.Delay(900);
+                CaptureScreen(w, Path.Combine(dir, $"Dash-{name}.png"));
+            }
+            // A new accent can make the chosen colour break the rule: it's shown moved.
+            t.Accent = t.Accent3!;
+            ThemeService.Apply(t);
+            var shown = ((SolidColorBrush)ThemeService.Brush("Accent3Brush")).Color;
+            Check(Helpers.ChartColors.FocalAllowed(shown, ThemeService.ParseColor(t.Accent, Colors.Gray), ThemeService.ParseColor(t.Accent2, Colors.Gray)), $"a new accent moves it to {ThemeService.ToHex(shown)}");
+        }
+        catch (Exception ex) { log.Add("FAILED: " + ex); }
+        finally { File.WriteAllLines(Path.Combine(dir, "focal.txt"), log); }
     }
 
     static async Task LooksTest(MainWindow w, string dir, Views.Pages.DashView v, List<string> log, Action<bool, string> Check)

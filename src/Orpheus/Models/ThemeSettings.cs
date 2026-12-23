@@ -18,6 +18,8 @@ public class ThemeSettings
 
     /// <summary>The second accent: buttons, selections and the dashboard's core blend from Accent to this. Empty = worked out from Accent.</summary>
     public string? Accent2 { get; set; }
+    /// <summary>The focal colour, for the one thing to look at first. Empty = straight across from the accents. Always shown between 120 and 240 degrees round the colour wheel from Accent (ChartColors.Focal).</summary>
+    public string? Accent3 { get; set; }
     /// <summary>Graph colours, in order. Empty = worked out from the two accents so they can be told apart (ChartColors).</summary>
     public string? Chart1 { get; set; }
     public string? Chart2 { get; set; }
@@ -70,6 +72,7 @@ public class ThemeSettings
         SubText = o.SubText;
         Accent = o.Accent;
         Accent2 = o.Accent2;
+        Accent3 = o.Accent3;
         Chart1 = o.Chart1;
         Chart2 = o.Chart2;
         Chart3 = o.Chart3;

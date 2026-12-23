@@ -41,7 +41,7 @@ public partial class SettingsView : UserControl
     /// <summary>The colours that may be left to Orpheus (empty = worked out), and the brush each ends up as.</summary>
     static readonly Dictionary<string, string> AutoColors = new()
     {
-        ["Accent2"] = "Accent2Brush", ["Chart1"] = "Chart1Brush", ["Chart2"] = "Chart2Brush", ["Chart3"] = "Chart3Brush",
+        ["Accent2"] = "Accent2Brush", ["Accent3"] = "Accent3Brush", ["Chart1"] = "Chart1Brush", ["Chart2"] = "Chart2Brush", ["Chart3"] = "Chart3Brush",
     };
 
     /// <summary>Windows fonts offered next to Orpheus's own.</summary>
@@ -64,6 +64,7 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         BuildColorRows();
         BuildAccentPalette();
+        BuildFocal();
         BuildFonts();
         BuildStartPage();
         BuildIdleAndBackupChoices();
@@ -490,6 +491,7 @@ public partial class SettingsView : UserControl
             swatch.Background = new SolidColorBrush(ThemeService.ParseColor(GetColor(key), Colors.Gray));
             if (key != except) box.Text = auto ? "" : GetColor(key);
         }
+        ShowFocal();
         _loading = was;
     }
 
