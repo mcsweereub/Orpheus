@@ -40,6 +40,11 @@ $exe = Join-Path $InstallDir 'Orpheus.exe'
 Copy-Item (Join-Path $staging 'Orpheus.exe') $exe -Force
 Remove-Item -Recurse -Force $staging
 
+# update-all.ps1 compares this with the project's commit to know whether Orpheus needs installing again.
+$data = Join-Path $env:LOCALAPPDATA 'Orpheus'
+New-Item -ItemType Directory -Force $data | Out-Null
+try { git -c safe.directory=* -C (Join-Path $PSScriptRoot '..') rev-parse HEAD | Set-Content (Join-Path $data 'installed-commit.txt') } catch { }
+
 # Clean up the old install location from earlier versions of this script.
 $old = Join-Path $env:LOCALAPPDATA 'Programs\MyHub'
 if ((Test-Path $old) -and ((Resolve-Path $old).Path -ne (Resolve-Path $InstallDir).Path)) { Remove-Item -Recurse -Force $old }

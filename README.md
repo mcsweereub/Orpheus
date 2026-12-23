@@ -15,6 +15,10 @@ the exe.
 
 Run `scripts/install.ps1` again at any time to update the installed copy after making changes.
 
+**Update everything at once** (say, on a second PC): double-click `scripts/update-all.cmd`. It gets the latest version of
+Orpheus and every project folder beside it and in `PersonalApps`, then reinstalls or restarts Orpheus if needed. Folders
+with work of their own are left alone and listed.
+
 Voice and dictation need [Rust](https://rustup.rs) and the Visual Studio C++ build tools when building (a few minutes the
 first time). Without them Orpheus still builds, and falls back to the voices and voice typing built into Windows.
 
@@ -22,7 +26,7 @@ first time). Without them Orpheus still builds, and falls back to the voices and
 
 ```
 Orpheus.sln
-scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
+scripts/                 install.ps1, update-all.ps1 (Orpheus and every module), uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
 hub-kit/                 the shared look for module pages: hub-kit.css, a small React file, a demo page and the module shell rules
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
