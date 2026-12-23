@@ -60,7 +60,7 @@ src/Orpheus/
 - **Import** picks from everything in your Start Menu, including Microsoft Store apps.
 - Categories, search (Ctrl+F, Enter launches the top match), custom icons, arguments, "run as administrator".
 - Right-click an app to pin it to Quick Launch, open its file location, edit or remove it.
-- The sidebar lists your recently launched apps.
+- The sidebar lists your recently launched apps. The arrow beside the bell folds it down to just the icons.
 
 **Dashboard** (Ctrl+1): graphs of what's going on, on frosted glass over a slow helix. It has one layout for laptop windows and
 another for ultrawides. **Needs you** is the card that stands out, and the swarm is the moving core that stands for Orpheus. Panels: weather, a
@@ -83,7 +83,8 @@ the time, and a Start button. The last data is kept in
 `%LOCALAPPDATA%\Orpheus\dash-cache.json`, unencrypted and on this PC only; it includes Finigan's totals and budgets.
 
 **Voice**: click the swarm on either page and talk (or type). Your words appear as you speak, the question is sent when you
-stop, and Claude's answer is written there and read aloud while the swarm moves with the sound. Click it again to
+stop, and Claude's answer is written there and read aloud while the swarm moves with the sound. Say “never mind”,
+“cancel” or “forget it” to call it off. Click in the box to type or correct the words: it stops listening and waits for Enter. Click the swarm again to
 stop. Once you've heard the answer it's put away and the swarm is ready for the next question; right-click for the last answer, to
 have what's new read out, to pick one of 15 voices, and to choose whether questions send themselves, are read out, or go to the
 Claude page instead. Speech is made and recognised on this PC. The models are downloaded once, when you ask for them

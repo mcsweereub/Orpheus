@@ -26,6 +26,8 @@ public class HubConfig
     public int ModuleIdleStopMinutes { get; set; }
     /// <summary>Order the sidebar's modules by how often they're opened (recent use counts more) instead of the list order.</summary>
     public bool ModulesByUse { get; set; }
+    /// <summary>The sidebar shows only its icons.</summary>
+    public bool SidebarIcons { get; set; }
 
     public bool MinimizeOnLaunch { get; set; }
     public bool HotkeyEnabled { get; set; } = true;

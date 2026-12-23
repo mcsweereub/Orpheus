@@ -59,7 +59,7 @@ function hearSelf() {
 function read() { hush(); const text = brief().map((b) => b.filter(Boolean).join(' ')).join(' ') || 'Nothing to report yet.'; voice('talking'); for (const s of sentences(greeting() + '. ' + text, true)[0]) say(s); }
 
 // ------------------------------------------------------------ listening
-const mic = { on: false, stream: null, ctx: null, base: '', text: '', edited: false, sending: 0, note: '', out: [] };
+const mic = { on: false, stream: null, ctx: null, base: '', text: '', edited: false, held: false, sending: 0, note: '', bad: false, out: [] };
 async function micOn() { // Orpheus is ready for sound
   if ((st.voice !== 'listening' && !tr.on) || mic.on) return;
   mic.on = true;
@@ -70,9 +70,9 @@ async function micOn() { // Orpheus is ready for sound
     await c.audioWorklet.addModule('mic.js'); if (mic.ctx !== c) return;
     const w = new AudioWorkletNode(c, 'mic'); c.createMediaStreamSource(s).connect(w);
     w.port.onmessage = (e) => { if (!mic.on) return; swarm.level(Math.min(1, e.data.level * 7)); trainLevel(e.data.level); send({ t: 'mic', pcm: base64(new Uint8Array(e.data.pcm)) }); };
-    mic.note = 'Listening. Your voice stays on this PC.';
+    mic.note = 'Listening…'; mic.bad = false;
   } catch (e) {
-    micOff('drop');
+    micOff('drop'); mic.bad = true;
     mic.note = e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : e.name === 'NotAllowedError' ? 'Windows isn’t letting Orpheus use the microphone. Turn on “Let desktop apps access your microphone” in Windows Settings, Privacy & security, Microphone.' : 'The microphone didn’t start. You can type instead.';
   }
   askInfo(); trainMic();
@@ -84,27 +84,43 @@ function micOff(how) {
 }
 function talk() {
   if (st.voice === 'talking' || st.voice === 'thinking') return quiet(true);
-  if (st.voice === 'listening') return $('ask')?.value.trim() ? ask() : quiet(true);
+  if (st.voice === 'listening') return $('ask')?.value.trim() && !mic.held ? ask() : quiet(true); // once you're typing, only Enter sends
   if (!loc.setup.claude) return;
-  hush(); putAway(); Object.assign(mic, { base: '', text: '', edited: false, sending: 0, note: '' }); st.draft = '';
+  hush(); putAway(); Object.assign(mic, { base: '', text: '', edited: false, held: false, sending: 0, note: '', bad: false }); st.draft = '';
   voice('listening'); $('ask')?.focus();
   if (V().hear) send({ t: 'listen' }); else send({ t: 'dictate' }); // Windows' own voice typing until the better one is downloaded
   askInfo();
 }
-const askBox = () => `<form class="ask"><textarea id="ask" placeholder="Say it or type it" aria-label="Ask Claude" maxlength="4000">${esc(st.draft || '')}</textarea><div id="askinfo" class="faint"></div><div class="acts"><button class="go" type="submit">Ask Claude</button><button type="button" data-ui="cancel">Cancel</button></div></form>`;
+const askBox = () => `<form class="ask"><textarea id="ask" rows="1" aria-label="Ask Claude. Enter sends, Escape cancels." maxlength="4000">${esc(st.draft || '')}</textarea><div id="askinfo" class="faint"></div></form>`;
+/** The box's own hint says how it's going; a line under it only when there's something to know or do. */
 function askInfo() {
-  const e = $('askinfo'); if (!e) return; const v = V();
-  const h = v.hear ? esc(mic.note || 'Getting the microphone ready…') : !v.included ? 'Using Windows voice typing.' : v.downloading === 'hear' ? `Downloading dictation: ${Math.round(v.progress * 100)}%` : `${v.error ? esc(v.error) + ' ' : ''}Better dictation runs on this PC, after a ${v.hearMb} MB download. <button type="button" class="plain act1" data-ui="get-hear">Download it</button>`;
+  const e = $('askinfo'), box = $('ask'); if (!e) return; const v = V();
+  box.placeholder = mic.held ? 'Type your question' : v.hear && !mic.bad ? mic.note || 'Getting the microphone ready…' : 'Type your question';
+  const h = mic.held ? 'Enter to send, Esc to cancel' : v.hear ? (mic.bad ? esc(mic.note) : !v.autoSend && box.value.trim() ? 'Enter to send, or say “never mind”' : '') : !v.included ? 'Using Windows voice typing. Enter to send.' : v.downloading === 'hear' ? `Downloading dictation: ${Math.round(v.progress * 100)}%` : `${v.error ? esc(v.error) + ' ' : ''}Better dictation runs on this PC, after a ${v.hearMb} MB download. <button type="button" class="plain act1" data-ui="get-hear">Download it</button>`;
   if (e.__h !== h) { e.__h = h; e.innerHTML = h; }
 }
+/** You're typing now: stop listening, keep what was heard, and wait for Enter however long you take. */
+function hold() {
+  if (mic.held || mic.sending || st.voice !== 'listening') return;
+  mic.held = true; micOff('finish'); askInfo();
+}
+document.addEventListener('pointerdown', (e) => { if (e.target.id === 'ask') hold(); });
+/** "Never mind", by itself or after a change of heart ("What's the… no, forget it."). Not "cancel my 3 o'clock". */
+const NEVER = /(?:^|[.,!?;:…–—-]\s*|\b(?:actually|no|oh|okay|ok|wait|um|uh)\s+)(?:never ?mind(?: (?:that|it|then))?|cancel(?: (?:that|it|this))?|forget (?:it|that|about (?:it|that))|scrap (?:that|it)|stop(?: listening)?|don['’]?t worry(?: about (?:it|that))?|leave it)(?:,? (?:please|thanks|thank you|claude|orpheus))?[.!…\s]*$/i;
+const calledOff = (t) => !mic.held && !!mic.text && NEVER.test(t.trim());
 function heard(m) {
-  if (m.error) { mic.note = m.error; askInfo(); }
+  if (m.error) { mic.note = m.error; mic.bad = true; askInfo(); }
   if (mic.sending) { if (m.done) { if (m.text && !mic.edited) st.draft = (mic.base + m.text).trim(); submit(st.draft); } return; }
   const box = $('ask'); if (!box || st.voice !== 'listening') return;
-  if (m.text !== mic.text) { mic.text = m.text; box.value = st.draft = mic.base + m.text; box.scrollTop = box.scrollHeight; }
-  if (V().autoSend && mic.text && !mic.edited && m.quiet > 2.2) ask();
+  if (m.text && m.text !== mic.text && !mic.edited) {
+    const at = mic.held ? [box.selectionStart, box.selectionEnd, box.selectionStart === box.value.length] : null; // your cursor stays where you put it
+    mic.text = m.text; box.value = st.draft = mic.base + m.text; box.scrollTop = box.scrollHeight; if (at && !at[2]) box.setSelectionRange(at[0], at[1]); askInfo();
+  }
+  if (mic.held) return;
+  if (m.quiet > .9 && calledOff(st.draft)) return quiet(true);
+  if (V().autoSend && mic.text && m.quiet > 2.2) ask();
 }
-document.addEventListener('input', (e) => { if (e.target.id !== 'ask') return; st.draft = e.target.value; if (mic.on) { mic.edited = true; mic.base = st.draft.trimEnd() + (st.draft.trim() ? ' ' : ''); mic.text = ''; send({ t: 'miccut' }); } });
+document.addEventListener('input', (e) => { if (e.target.id !== 'ask') return; st.draft = e.target.value; if (!V().hear) return; hold(); mic.edited = true; });
 
 // ------------------------------------------------------------ asking, and the answer
 function ask() {
@@ -115,7 +131,8 @@ function ask() {
 }
 function submit(text) {
   clearTimeout(mic.sending); mic.sending = 0; if (st.voice !== 'listening') return;
-  if (!text) { mic.note = 'I didn’t catch that. Click me to try again, or type it.'; return askInfo(); }
+  if (!text) { mic.note = 'I didn’t catch that. Type it, or click me twice to try again.'; mic.bad = true; mic.held = false; return askInfo(); }
+  if (calledOff(text)) return quiet(true);
   if (!V().here) { st.voice = 'idle'; cores(); return send({ t: 'ask', text }); }
   spk.more = !!V().speak && canRead(); st.qa = { q: text, a: '', said: 0, done: false, loud: spk.more }; st.voice = 'thinking'; cores();
   send({ t: 'ask', text, spoken: !!mic.text, context: brief(true).map((b) => b.filter(Boolean).join(' ')).join(' ') });
@@ -168,7 +185,6 @@ function quiet(you) {
   if (you) putAway(); else rested();
 }
 function voiceUi(k) {
-  if (k === 'cancel') return quiet(true);
   if (k === 'talk') return talk();
   if (k === 'get-hear') return send({ t: 'download', what: 'hear' });
 }

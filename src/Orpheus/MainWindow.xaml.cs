@@ -305,18 +305,16 @@ public partial class MainWindow : Window
         _dotUpdaters.Clear();
         foreach (var host in hosts)
         {
-            var row = new DockPanel { LastChildFill = true };
+            var row = new Grid();
             // A small dot on the right while the module runs (its words are on the dashboard and in the tooltip).
-            var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, HorizontalAlignment = HorizontalAlignment.Right };
             dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentBrush");
-            DockPanel.SetDock(dot, Dock.Right);
-            row.Children.Add(dot);
             var glyph = Ui.Glyph(ModuleManager.Glyph(host.Entry.Icon), 16);
-            glyph.Margin = new Thickness(0, 0, 12, 0);
+            glyph.HorizontalAlignment = HorizontalAlignment.Left;
             glyph.ClearValue(TextBlock.ForegroundProperty); // inherit the nav button's colour
-            DockPanel.SetDock(glyph, Dock.Left);
             row.Children.Add(glyph);
-            row.Children.Add(new TextBlock { Text = host.Entry.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(new TextBlock { Text = host.Entry.Name, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(28, 0, 14, 0) });
+            row.Children.Add(dot);
             var rb = new RadioButton { Content = row, GroupName = "Nav", Tag = "module:" + host.Entry.Id, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             void ShowState()
             {
@@ -347,6 +345,7 @@ public partial class MainWindow : Window
             if (ModuleManager.AddInteractive(this) is { } entry) Navigate("module:" + entry.Id);
         };
         ModulesPanel.Children.Add(add);
+        ShowSidebar();
 
         if (current != null)
         {
@@ -377,7 +376,6 @@ public partial class MainWindow : Window
             .OrderByDescending(a => a.LastLaunched)
             .Take(6)
             .ToList();
-        RecentHeader.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var app in recent)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -393,6 +391,76 @@ public partial class MainWindow : Window
             b.Click += (_, _) => Launcher.Launch(a);
             RecentPanel.Children.Add(b);
         }
+        ShowSidebar();
+    }
+
+    public const string AdminWords = "⚠ Running as administrator: every app you launch from Orpheus will be too.";
+
+    void SidebarToggle_Click(object sender, RoutedEventArgs e) => SetSidebar(!ConfigService.Current.SidebarIcons);
+
+    /// <summary>The sidebar as icons only, or with names.</summary>
+    public void SetSidebar(bool icons)
+    {
+        ConfigService.Current.SidebarIcons = icons;
+        ConfigService.SaveSoon();
+        ShowSidebar();
+    }
+
+    /// <summary>Lays the sidebar out for its width. Run again whenever its modules or recent apps are rebuilt.</summary>
+    void ShowSidebar()
+    {
+        bool icons = ConfigService.Current.SidebarIcons;
+        var words = icons ? Visibility.Collapsed : Visibility.Visible;
+        SidebarColumn.Width = new GridLength(icons ? 65 : 232); // 40 for a button, 12 each side, and the line
+        SidebarContent.Margin = icons ? new Thickness(12, 24, 12, 16) : new Thickness(16, 24, 16, 16);
+
+        // The logo, bell and arrow stand in a column when there's no room for a row.
+        SidebarHead.Margin = icons ? new Thickness(0, 0, 0, 16) : new Thickness(12, 0, 0, 24);
+        BrandName.Visibility = words;
+        Logo.Margin = icons ? new Thickness(0, -6, 0, 6) : new Thickness(-4, -6, 0, -6);
+        DockPanel.SetDock(Brand, icons ? Dock.Top : Dock.Left);
+        DockPanel.SetDock(BellButton, icons ? Dock.Top : Dock.Right);
+        DockPanel.SetDock(SidebarToggle, icons ? Dock.Top : Dock.Right);
+        SidebarGlyph.Text = icons ? "\uE76C" : "\uE76B";
+        SidebarToggle.ToolTip = icons ? "Show names" : "Show just the icons";
+        System.Windows.Automation.AutomationProperties.SetName(SidebarToggle, (string)SidebarToggle.ToolTip);
+
+        foreach (var nav in new[] { NavDashboard, NavToday, NavApps, NavNotes, NavClaude, NavLocalAi, NavSettings })
+            if (nav.Content is Panel row && row.Children[0] is TextBlock glyph && row.Children[1] is TextBlock name)
+            {
+                name.Visibility = words;
+                glyph.Margin = new Thickness(0, 0, icons ? 0 : 12, 0);
+                System.Windows.Automation.AutomationProperties.SetName(nav, name.Text);
+            }
+        foreach (var nav in ModulesPanel.Children.OfType<RadioButton>())
+            if (nav.Content is Grid row && row.Children[1] is TextBlock name && row.Children[2] is FrameworkElement dot)
+            {
+                name.Visibility = words;
+                dot.VerticalAlignment = icons ? VerticalAlignment.Top : VerticalAlignment.Center;
+                dot.Margin = icons ? new Thickness(0, -3, -7, 0) : new Thickness(0);
+                System.Windows.Automation.AutomationProperties.SetName(nav, name.Text);
+            }
+        foreach (var b in ModulesPanel.Children.OfType<Button>().Concat(RecentPanel.Children.OfType<Button>()))
+            if (b.Content is StackPanel row)
+            {
+                bool add = b.Parent == ModulesPanel;
+                row.Children[1].Visibility = words;
+                if (add) ((FrameworkElement)row.Children[0]).Margin = new Thickness(icons ? 0 : 2, 0, icons ? 0 : 16, 0);
+                b.Padding = icons ? new Thickness(0, 7, 0, 7) : new Thickness(12, 7, 8, 7);
+                b.HorizontalContentAlignment = icons ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+                if (row.Children[1] is TextBlock t) System.Windows.Automation.AutomationProperties.SetName(b, t.Text);
+            }
+        ModulesHeader.Visibility = words;
+        RecentHeader.Visibility = RecentPanel.Children.Count > 0 ? words : Visibility.Collapsed;
+        ModulesPanel.Margin = RecentPanel.Margin = new Thickness(0, icons ? 16 : 0, 0, 0);
+
+        SearchWords.Visibility = words;
+        SearchGlyph.Visibility = icons ? Visibility.Visible : Visibility.Collapsed;
+        SearchBox.Padding = icons ? new Thickness(0, 8, 0, 8) : new Thickness(12, 8, 12, 8);
+        System.Windows.Automation.AutomationProperties.SetName(SearchBox, "Search or run");
+        AdminWarning.Text = icons ? "⚠" : AdminWords;
+        AdminWarning.HorizontalAlignment = icons ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+        AdminWarning.Margin = new Thickness(icons ? 0 : 12, 0, 0, 12);
     }
 
     /// <summary>Show, restore and focus the window (second launch, hotkey).</summary>

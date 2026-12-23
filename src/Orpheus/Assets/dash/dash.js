@@ -318,6 +318,11 @@ function cores() {
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let last = 0, drew = 0, back = 0;
+const ptr = { x: -1, y: -1, on: null };
+document.addEventListener('pointermove', (e) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = e.target; }, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => { ptr.on = null; });
+/** Whether you're pointing at the Swarm itself, not just at its panel. */
+const pointing = (cv, b) => ptr.on === cv && Math.hypot(ptr.x - b.left - b.width * cv.dataset.cx, ptr.y - b.top - b.height * cv.dataset.cy) < 1.35 * Math.min(b.height * cv.dataset.rh, b.width * cv.dataset.rw);
 function frame(now) {
   requestAnimationFrame(frame);
   if (!st.showing || document.hidden || now - last < 38) return;
@@ -333,7 +338,7 @@ function frame(now) {
   if (view.kind !== kind) { view.kind = kind; view.y = 0; Object.assign(cv.dataset, { core: { cx: .5, rw: .22, floor: 0 }, one: { cx: .235, rw: .17, floor: 1 }, open: { cx: .5, rw: .42, floor: 0 } }[kind]); }
   const k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
   view.y = (view.y || 0) + (to[0] - (view.y || 0)) * k; view.r = (view.r || 0) + (to[1] - (view.r || 0)) * k; cv.dataset.cy = view.y; cv.dataset.rh = view.r;
-  hearSelf(); swarm.draw(cv, dt, st.voice, look); drew++;
+  hearSelf(); swarm.draw(cv, dt, st.voice, look, pointing(cv, b)); drew++;
 }
 
 // ------------------------------------------------------------ drawing panels

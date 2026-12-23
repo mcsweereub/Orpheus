@@ -322,6 +322,11 @@ public static class DevTools
             await Task.Delay(900);
             Render(w, Path.Combine(dir, page + ".png"));
         }
+        w.SetSidebar(true);
+        await Task.Delay(500);
+        Render(w, Path.Combine(dir, "Sidebar-icons.png"));
+        w.SetSidebar(false);
+        await Task.Delay(300);
 
         // "1" = panels and their menus, "looks" = every theme and font set, "sessions" = the Sessions tab and projects, "voice" = speaking, dictation and answers, "train" = voice training.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
@@ -860,6 +865,31 @@ public static class DevTools
             await Task.Delay(500);
             await v.TestPicture(Path.Combine(dir, "Voice-options.png"));
             await v.TestScript("document.querySelector('dialog').close()");
+
+            // Called off by voice, held once you click in the box, and quicker under the pointer.
+            await v.TestScript("window.__feed=(text,quiet)=>heard({text,quiet,done:false});window.__sent=[];window.__send=submit");
+            async Task Ask() { await v.TestScript("quiet(true)"); await v.TestClick(".w-hero canvas"); await Task.Delay(400); }
+            await Ask();
+            Check(await v.TestScript("!document.querySelector('.ask button')&&getComputedStyle($('ask')).backgroundColor==='rgba(0, 0, 0, 0)'") == "true", "asking is one see-through box with no buttons");
+            await v.TestScript("__feed('What is the weather, never mind.',1.2)");
+            Check(await v.TestScript("st.voice==='idle'&&!st.qa") == "true", "saying never mind cancels");
+            await Ask();
+            await v.TestScript("__feed('Cancel my three o clock reminder',1.2)");
+            Check(await v.TestScript("st.voice") == "\"listening\"", "but not a question that only starts with cancel");
+            await v.TestClick("#ask");
+            await Task.Delay(200);
+            await v.TestScript("__feed('Cancel my three o clock reminder',9)");
+            await Task.Delay(500);
+            Check(await v.TestScript("st.voice==='listening'&&mic.held&&!mic.on&&$('ask').value.startsWith('Cancel my')") == "true", "once you click in the box it stops listening, keeps the words and waits");
+            await v.TestPicture(Path.Combine(dir, "Voice-typing.png"));
+            await v.TestScript("$('ask').value='';$('ask').dispatchEvent(new Event('input',{bubbles:true}));quiet(true)");
+            Check(await v.TestScript("(()=>{const b=['Never mind','Cancel.','Um, forget it','What time is it? Actually never mind.','Stop listening','Cancel that, please'],g=['Cancel my alarm','Stop the music in the kitchen','Remind me to cancel that','What does never mind the gap mean','Forget it was raining'];mic.held=false;mic.text='x';const r=b.filter(x=>!calledOff(x)).concat(g.filter(calledOff));mic.text='';return r.join('|')})()") == "\"\"", "the ways of calling it off, and what only sounds like one");
+            await v.TestScript("{const c=document.querySelector('.w-hero canvas'),b=c.getBoundingClientRect();c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:b.left+b.width*c.dataset.cx,clientY:b.top+b.height*c.dataset.cy}))}");
+            await Task.Delay(2500);
+            var fast = await v.TestScript("swarm.pace().toFixed(2)");
+            await v.TestScript("ptr.on=null");
+            await Task.Delay(2500);
+            Check(fast == "\"1.33\"" && await v.TestScript("swarm.pace().toFixed(2)") == "\"1.00\"", "a third faster under the pointer, and back again: " + fast);
 
             await v.TestScript("__lv=0");
             await v.TestClick(".w-hero canvas");

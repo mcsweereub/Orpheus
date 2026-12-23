@@ -32,7 +32,7 @@ const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
 function makeSwarm() {
   const CB = 6, AB = 8, buckets = Array.from({ length: (CB + 1) * AB }, () => []);
   const PX = new Float32Array(NSW * 3), hist = new Float32Array(90);
-  const S = { t: 40 * Math.random(), e: 0, lvl: 0, body: 0, ext: 0, beats: [], th: [], hop: 0, acc: 0, rnd: seeded(5) };
+  const S = { t: 40 * Math.random(), e: 0, lvl: 0, body: 0, ext: 0, pace: 1, beats: [], th: [], hop: 0, acc: 0, rnd: seeded(5) };
   const spawn = () => ({ at: (S.rnd() * NEU.length) | 0, tr: [], life: 10 + ((S.rnd() * 14) | 0), hue: S.rnd() });
   const think = (want) => {
     while (S.th.length < want) S.th.push(spawn());
@@ -45,7 +45,7 @@ function makeSwarm() {
     for (const [b, a] of S.beats) { const d = (S.t - b - .09) / .075; if (d > -4 && d < 4) v = Math.max(v, a * Math.exp(-d * d * .5)); }
     return v;
   };
-  function draw(cv, dt, voice, look) {
+  function draw(cv, dt, voice, look, near) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5), w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return;
     if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
@@ -53,7 +53,9 @@ function makeSwarm() {
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const cx = w * +cv.dataset.cx, cy = h * +cv.dataset.cy, R = Math.min(h * +cv.dataset.rh, w * +cv.dataset.rw);
     const { c1, c2, light } = look, hot = light ? mixv(c1, [0, 0, 0], .25) : [255, 243, 230];
-    S.t += dt; S.e += ((voice === 'listening' ? 1 : voice === 'thinking' ? .55 : 0) - S.e) * Math.min(1, dt * 3);
+    // A third faster while you point at it. The thoughts keep their own slow pace, and talking keeps time with the sound.
+    S.pace += ((near && voice !== 'talking' ? 4 / 3 : 1) - S.pace) * Math.min(1, dt * 4);
+    S.t += dt * S.pace; S.e += ((voice === 'listening' ? 1 : voice === 'thinking' ? .55 : 0) - S.e) * Math.min(1, dt * 3);
     const want = voice === 'talking' ? loud() : voice === 'listening' ? S.ext * .45 : 0; // it stirs with your voice too
     S.acc += dt;
     while (S.acc > 1 / 90) { S.acc -= 1 / 90; S.lvl += (want - S.lvl) * (want > S.lvl ? .22 : .08); S.body += (want - S.body) * .031; hist.copyWithin(1, 0); hist[0] = S.lvl; }
@@ -127,7 +129,7 @@ function makeSwarm() {
     }
   }
   return {
-    draw,
+    draw, pace: () => S.pace,
     level(v) { S.ext = Math.max(0, Math.min(1, +v || 0)); },
     word(text) { // one beat a syllable, the first strongest
       const n = Math.max(1, (String(text).toLowerCase().replace(/e\b/, '').match(/[aeiouy]+/g) || []).length);
