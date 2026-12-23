@@ -6,6 +6,8 @@
     Finds the git folders in C:\Code and C:\Code\PersonalApps (wherever this copy of Orpheus is), fetches them
     all at once and moves each one forward. It only ever fast-forwards: a folder with its own commits, on
     another branch, or with edits the update would overwrite is left exactly as it was and listed at the end.
+    Modules whose page is built with npm get it rebuilt when its files are newer than the built copy, so code you
+    pulled by hand earlier counts too.
     Then it reinstalls Orpheus if it has changed, or restarts it if only modules have.
     Night Shift installs its own update once its folder has moved on.
 
@@ -55,6 +57,36 @@ foreach ($f in $fetches) {
     Write-Host "  $($f.Name): updated ($behind new)" -ForegroundColor Green
 }
 
+# GitHub holds a page's source, not the built copy that Orpheus shows.
+function Test-StalePage([string]$ui) {
+    $built = Get-Item (Join-Path $ui 'dist\index.html') -ErrorAction SilentlyContinue
+    if (-not $built) { return $true }
+    $files = @(Get-ChildItem $ui -File) + @('src', 'public' | ForEach-Object { Join-Path $ui $_ } | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -File })
+    return [bool]($files | Where-Object { $_.LastWriteTime -gt $built.LastWriteTime })
+}
+$rebuilt = @()
+if (-not $PullOnly) {
+    foreach ($r in $repos) {
+        $ui = Join-Path $r.FullName 'ui'
+        if (-not (Test-Path (Join-Path $ui 'package.json')) -or -not (Test-StalePage $ui)) { continue }
+        if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { $left += "$($r.Name): its page needs rebuilding, which needs Node.js (winget install OpenJS.NodeJS.LTS)"; continue }
+        Write-Host "  $($r.Name): rebuilding its page..." -ForegroundColor Cyan
+        Push-Location $ui
+        try {
+            $lock = Get-Item 'package-lock.json' -ErrorAction SilentlyContinue
+            $have = Get-Item 'node_modules\.package-lock.json' -ErrorAction SilentlyContinue
+            $out = @(); $ok = $true
+            if (-not $have -or ($lock -and $lock.LastWriteTime -gt $have.LastWriteTime)) {
+                $out = & npm.cmd $(if ($lock) { 'ci' } else { 'install' }) --no-audit --no-fund 2>&1; $ok = $LASTEXITCODE -eq 0
+            }
+            if ($ok) { $out = & npm.cmd run build 2>&1; $ok = $LASTEXITCODE -eq 0 }
+            if ($ok) { $rebuilt += $r.Name }
+            else { $left += "$($r.Name): its page didn't build, so it shows the old one. $(($out | Select-Object -Last 3) -join ' ')" }
+        }
+        finally { Pop-Location }
+    }
+}
+
 if (-not $PullOnly) {
     # install.ps1 notes the commit it installed, so an update pulled by hand earlier is installed too.
     $orpheus = Split-Path -Parent $PSScriptRoot
@@ -64,7 +96,7 @@ if (-not $PullOnly) {
     if ($installed -ne (Invoke-Git $orpheus rev-parse HEAD)) {
         & (Join-Path $PSScriptRoot 'install.ps1')
     }
-    elseif ($modules -and ($running = @(Get-Process Orpheus -ErrorAction SilentlyContinue))) {
+    elseif (($modules -or $rebuilt) -and ($running = @(Get-Process Orpheus -ErrorAction SilentlyContinue))) {
         Write-Host 'Restarting Orpheus so the modules pick up their new versions...' -ForegroundColor Cyan
         $exe = $running[0].Path
         $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
@@ -74,5 +106,5 @@ if (-not $PullOnly) {
 }
 
 Write-Host ''
-Write-Host "$($updated.Count) updated, $($repos.Count - $updated.Count) unchanged." -ForegroundColor Green
+Write-Host "$($updated.Count) updated, $($repos.Count - $updated.Count) unchanged.$(if ($rebuilt) { " Pages rebuilt: $($rebuilt -join ', ')." })" -ForegroundColor Green
 if ($left) { Write-Host 'Left alone:' -ForegroundColor Yellow; $left | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow } }
