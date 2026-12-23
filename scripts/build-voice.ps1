@@ -17,9 +17,13 @@ try { cargo build --release --locked; if ($LASTEXITCODE -ne 0) { throw 'The voic
 finally { Pop-Location }
 
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
+# SmallestSize isn't in the Windows PowerShell that comes with Windows.
+$level = if ([enum]::GetNames([IO.Compression.CompressionLevel]) -contains 'SmallestSize') { 'SmallestSize' } else { 'Optimal' }
+$part = "$out.part" # so a failed try never looks like a finished one
 $from = [IO.File]::OpenRead((Join-Path $root 'target\release\orpheus-voice.exe'))
 try {
-    $to = [IO.File]::Create($out)
-    try { $gz = [IO.Compression.GZipStream]::new($to, [IO.Compression.CompressionLevel]::SmallestSize); $from.CopyTo($gz); $gz.Dispose() } finally { $to.Dispose() }
+    $to = [IO.File]::Create($part)
+    try { $gz = [IO.Compression.GZipStream]::new($to, [IO.Compression.CompressionLevel]$level); $from.CopyTo($gz); $gz.Dispose() } finally { $to.Dispose() }
 } finally { $from.Dispose() }
+Move-Item $part $out -Force
 Write-Host ("Voice engine: {0:N1} MB packed" -f ((Get-Item $out).Length / 1MB))
