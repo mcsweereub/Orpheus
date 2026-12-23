@@ -21,6 +21,20 @@ public static class EmbeddedWeb
     public static Task<CoreWebView2Environment> Environment() =>
         _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(ConfigService.LocalDataDir, "WebView2"));
 
+    static bool _forgotten;
+
+    /// <summary>
+    /// Once per run, drops the browser's saved copies of module pages (not their storage). A module often gets the same
+    /// port again, so without this an updated module could go on showing its old page.
+    /// </summary>
+    public static async Task ForgetSavedPages(CoreWebView2 core)
+    {
+        if (_forgotten) return;
+        _forgotten = true;
+        try { await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache); }
+        catch (Exception) { /* only a cache: the page still opens */ }
+    }
+
     /// <summary>Paints the browser in a theme colour (a Color or brush resource) so it doesn't flash white while loading.</summary>
     public static void SetBackground(WebView2 web, string resourceKey)
     {
