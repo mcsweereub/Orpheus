@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>hub-kit demo</title>
+  <link rel="stylesheet" href="hub-kit.css">
+  <script src="demo.js" defer></script>
+</head>
+<!-- Every hub-kit component, laid out as a module page should be: no brand header, one inner nav, one primary button.
+     Open it in a browser to see Graphite; the switch shows Paper. -->
+<body>
+<main class="hk-page">
+
+  <div class="hk-tabs" role="tablist" aria-label="Demo views">
+    <button class="hk-tab" role="tab" aria-selected="true">Components</button>
+    <button class="hk-tab" role="tab" aria-selected="false" tabindex="-1">Queue <span class="hk-count">12</span></button>
+    <button class="hk-tab" role="tab" aria-selected="false" tabindex="-1">Reports</button>
+    <button class="hk-tab" role="tab" aria-selected="false" tabindex="-1">Settings</button>
+  </div>
+
+  <div class="hk-row hk-row-between">
+    <div>
+      <h1 class="hk-title">Accounts</h1>
+      <p class="hk-text">A view's title says what the view is, not the module's name.</p>
+    </div>
+    <div class="hk-row">
+      <label class="hk-check"><input type="checkbox" class="hk-switch" id="paper"> Paper</label>
+      <button class="hk-btn">Export</button>
+      <button class="hk-btn hk-primary">Import statement</button>
+    </div>
+  </div>
+
+  <section class="hk-stack" aria-labelledby="l-numbers">
+    <h2 class="hk-label" id="l-numbers">Key numbers</h2>
+    <div class="hk-grid">
+      <div class="hk-card">
+        <h3 class="hk-label">Net worth</h3>
+        <p class="hk-figure">£48,210</p>
+        <p class="hk-mono hk-success">▲ 1.64% · 1M</p>
+      </div>
+      <div class="hk-card">
+        <h3 class="hk-label">Spent this month</h3>
+        <p class="hk-figure">£1,386</p>
+        <p class="hk-mono hk-danger">▼ 4.20% · over budget</p>
+      </div>
+      <div class="hk-card">
+        <h3 class="hk-label">Bills due</h3>
+        <p class="hk-figure">3</p>
+        <p class="hk-mono hk-warning">! next in 2 days</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="hk-stack" aria-labelledby="l-table">
+    <div class="hk-row hk-row-between">
+      <h2 class="hk-label" id="l-table">Table and badges</h2>
+      <span class="hk-caption">Updated 11:43</span>
+    </div>
+    <div class="hk-card hk-flush">
+      <div class="hk-table-wrap" tabindex="0" role="region" aria-label="Accounts">
+        <table class="hk-table">
+          <thead>
+            <tr><th scope="col">Account</th><th scope="col">State</th><th scope="col" class="hk-num">Balance</th><th scope="col" class="hk-num">Change</th><th scope="col"><span class="hk-caption">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Current account</th><td><span class="hk-badge hk-success">Up to date</span></td><td class="hk-num">£2,318.40</td><td class="hk-num hk-success">▲ 0.42%</td><td><button class="hk-btn hk-quiet hk-small">Open</button></td></tr>
+            <tr aria-selected="true"><th scope="row">Savings</th><td><span class="hk-badge hk-live">Importing</span></td><td class="hk-num">£31,900.00</td><td class="hk-num hk-success">▲ 1.75%</td><td><button class="hk-btn hk-quiet hk-small">Open</button></td></tr>
+            <tr><th scope="row">Credit card</th><td><span class="hk-badge hk-warning">Needs review</span></td><td class="hk-num">−£612.09</td><td class="hk-num hk-danger">▼ 12.30%</td><td><button class="hk-btn hk-quiet hk-small">Open</button></td></tr>
+            <tr><th scope="row">Pension</th><td><span class="hk-badge hk-danger">Import failed</span></td><td class="hk-num">£14,603.69</td><td class="hk-num">0.00%</td><td><button class="hk-btn hk-quiet hk-small">Open</button></td></tr>
+            <tr><th scope="row"><a href="#l-table">Old ISA</a></th><td><span class="hk-badge">Closed</span></td><td class="hk-num">£0.00</td><td class="hk-num">0.00%</td><td><button class="hk-btn hk-quiet hk-small">Open</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="hk-grid">
+    <section class="hk-stack" aria-labelledby="l-inputs">
+      <h2 class="hk-label" id="l-inputs">Inputs</h2>
+      <form class="hk-card">
+        <div class="hk-field">
+          <label for="f-name">Account name</label>
+          <input class="hk-input" id="f-name" placeholder="e.g. Joint account" aria-describedby="f-name-hint">
+          <p class="hk-caption" id="f-name-hint">Shown in lists and reports.</p>
+        </div>
+        <div class="hk-field">
+          <label for="f-sort">Sort code</label>
+          <input class="hk-input" id="f-sort" value="12-34-5" aria-invalid="true" aria-describedby="f-sort-error">
+          <p class="hk-error" id="f-sort-error">That's 5 digits; a sort code has 6.</p>
+        </div>
+        <div class="hk-field">
+          <label for="f-kind">Kind</label>
+          <select class="hk-input" id="f-kind"><option>Current</option><option>Savings</option></select>
+        </div>
+        <div class="hk-field">
+          <label for="f-limit">Monthly limit (£)</label>
+          <input class="hk-input" id="f-limit" type="number" value="1500">
+        </div>
+        <div class="hk-field">
+          <label for="f-note">Note</label>
+          <textarea class="hk-input" id="f-note">Opened for bills.</textarea>
+        </div>
+        <div class="hk-field">
+          <label for="f-id">Reference (fixed)</label>
+          <input class="hk-input" id="f-id" value="ACC-0017" disabled>
+        </div>
+      </form>
+    </section>
+
+    <div class="hk-stack">
+      <h2 class="hk-label">Choices</h2>
+      <div class="hk-card">
+        <label class="hk-check"><input type="checkbox" checked> Include in net worth</label>
+        <label class="hk-check"><input type="checkbox"> Hide from reports</label>
+        <label class="hk-check"><input type="radio" name="r" checked> Import every day</label>
+        <label class="hk-check"><input type="radio" name="r"> Only when I ask</label>
+        <label class="hk-check"><input type="checkbox" class="hk-switch" checked> Alerts</label>
+        <label class="hk-check"><input type="checkbox" class="hk-switch"> Round up spending</label>
+        <label class="hk-check"><input type="checkbox" disabled> Share (not set up)</label>
+      </div>
+
+      <h2 class="hk-label">Buttons</h2>
+      <div class="hk-card">
+        <div class="hk-row">
+          <button class="hk-btn">Secondary</button>
+          <button class="hk-btn hk-quiet">Quiet</button>
+          <button class="hk-btn hk-danger">Delete account</button>
+          <button class="hk-btn" disabled>Disabled</button>
+          <button class="hk-btn hk-small">Small</button>
+          <button class="hk-btn hk-icon" aria-label="Refresh" title="Refresh">↻</button>
+        </div>
+        <p class="hk-caption">The one primary button is at the top of the page.</p>
+      </div>
+
+      <h2 class="hk-label">Text</h2>
+      <div class="hk-card">
+        <h3 class="hk-subtitle">Card title</h3>
+        <div class="hk-reading">Long text is 16px and stops at about 70 characters a line, with <a href="#l-table">links</a> underlined and <span class="hk-mono">ACC-0017</span> in mono.</div>
+      </div>
+    </div>
+
+    <div class="hk-stack">
+      <h2 class="hk-label">Menu</h2>
+      <!-- The fixed height leaves room for the open menu. -->
+      <div class="hk-card" style="min-height: 252px">
+        <div class="hk-menu-anchor">
+          <button class="hk-btn" id="menu-button" aria-haspopup="menu" aria-expanded="true">More <span aria-hidden="true">▾</span></button>
+          <div class="hk-menu" id="menu" role="menu" aria-label="More" data-open>
+            <button class="hk-menu-item" role="menuitem">Rename <kbd>F2</kbd></button>
+            <button class="hk-menu-item" role="menuitem">Copy balance <kbd>Ctrl C</kbd></button>
+            <button class="hk-menu-item" role="menuitem" disabled>Merge with…</button>
+            <hr>
+            <button class="hk-menu-item hk-danger" role="menuitem">Delete account <kbd>Del</kbd></button>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="hk-label">Empty state</h2>
+      <div class="hk-card hk-flush">
+        <div class="hk-empty">
+          <h3 class="hk-subtitle">No bills yet</h3>
+          <p>Bills appear here once a payment repeats. You can also add one yourself.</p>
+          <button class="hk-btn">Add a bill</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="hk-stack" aria-labelledby="l-side">
+    <h2 class="hk-label" id="l-side">Side nav (instead of the tabs, never as well)</h2>
+    <div class="hk-card hk-flush">
+      <div class="hk-split" style="min-height: 0">
+        <nav class="hk-tabs hk-tabs-side" aria-label="Side nav example">
+          <a class="hk-tab" href="#l-side" aria-current="page">Overview</a>
+          <a class="hk-tab" href="#l-side">Transactions <span class="hk-count">240</span></a>
+          <a class="hk-tab" href="#l-side">Settings</a>
+        </nav>
+        <div class="hk-page"><p class="hk-text">For a module with more views than fit in one line of tabs.</p></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

@@ -23,6 +23,7 @@ first time). Without them Orpheus still builds, and falls back to the voices and
 ```
 Orpheus.sln
 scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
+hub-kit/                 the shared look for module pages: hub-kit.css, a small React file, a demo page and the module shell rules
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
 src/Orpheus/
@@ -205,7 +206,8 @@ tokens (`data-hub-design="3"`): `--hub-accent-2`, `--hub-accent-3`, `--hub-accen
 `--hub-focus-ring`, spacing (`--hub-space-3xs` … `--hub-space-3xl`), type (`--hub-type-caption` … `--hub-type-display`,
 `--hub-font-mono`, `--hub-measure`), depth (`--hub-radius-large`, `--hub-highlight`, `--hub-shadow-overlay`, `--hub-scrim`,
 `--hub-glass`) and motion (`--hub-duration-*`, `--hub-ease-*`). See [docs/design-language.md](docs/design-language.md)
-for values, before/after examples and a checklist for modules.
+for values, before/after examples and a checklist for modules, and [hub-kit](hub-kit/README.md) for a stylesheet to copy
+into a module that already has all of it.
 
 **Automatic backups** (Settings → Your data): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
 Each is a zip of Orpheus's settings folder and your notes folder, plus, optionally, each module's `.<name>_data` folder (files over 100 MB are
@@ -346,7 +348,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   every module that syncs, so only pair your own PCs. It can't write here: each PC only ever fetches.
 - **Secrets don't sync.** Files whose name looks like a key, password or token (`.env`, `*.pem`, `*.key`, `*token*.json`…) are left out when sending and refused
   when receiving, and each PC keeps its own. This goes by file name: something secret stored *inside* a module's database goes with the database.
-- **Developer switches** (`--selftest`, `--linktest`, `--capture`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
+- **Developer switches** (`--selftest`, `--linktest`, `--capture`, `--hubkit`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
 - Settings (including notes and to-dos) are stored as plain JSON in your profile, protected by normal
   Windows account permissions. Don't keep passwords in the Notes widget.
 
@@ -377,4 +379,5 @@ dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG
                                                       # short window, plus its forms; never contacts Ollama or runs Night Shift)
 dotnet run -- --linktest $env:TEMP\orpheus-test\link  # two link ends on loopback with made-up data -> linktest.txt
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
+dotnet run -- --hubkit ../../hub-kit <out dir>       # hub-kit: values match the hub's, contrast in every scheme, pictures
 ```
