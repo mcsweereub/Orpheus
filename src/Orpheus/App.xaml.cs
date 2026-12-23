@@ -28,7 +28,7 @@ public partial class App : Application
         if (args.Contains("--mcp-bridge"))
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            int code = await Claude.McpBridge.RunAsync(args.SkipWhile(a => a != "--session").Skip(1).FirstOrDefault());
+            int code = await Claude.McpBridge.RunAsync(args.SkipWhile(a => a != "--session").Skip(1).FirstOrDefault(), args.Contains("--quick"));
             Shutdown(code);
             return;
         }

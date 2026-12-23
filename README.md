@@ -34,6 +34,7 @@ src/Orpheus/
   Services/Notes/              notes: Markdown files, module inbox, Obsidian copy
   Modules/                     hub modules: manifest validation, backend process host, manager
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge, QuickAsk (questions from the dashboard)
+  Agent/                       what Claude can change (dashboard, to-dos, lights, notes), the undo journal and module snapshots
   Voice/                       the voice engine's process, model downloads, dictation, text made ready for speaking
   Sessions/                    past conversations (Claude Code's and Local AI's), projects, and what chats in a project can read of each other
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
@@ -113,6 +114,14 @@ running). The module picker next to it says what you're working on: each module 
 `HUB_CLAUDE_MODEL` set, which Finigan (advice, PDF reading, categorising) and The Informant use in place of their
 own Claude model setting; changing it restarts a running module.
 
+**What Claude can change, and undoing it**: from the Claude page or a question on the dashboard, Claude can write, edit, move and
+delete notes; tick, add and edit to-dos; add, move, hide and set up dashboard panels, and read what they show; control the smart lights;
+and call your modules' APIs. Everything it changes is listed with an **Undo** button: under the answer on the dashboard, and in *What Claude
+changed* (right-click the Swarm, or the ↶ button on the Claude page). "Undo that" works too, and anything undone can be put back. Undoing keeps
+whatever you've changed yourself since. Before anything is written to a module, Orpheus copies that module's data folder, so undoing puts the
+whole module back to that moment (it says so and asks first); Night Shift, modules with over 200 MB of data and anything a module did outside this PC can't be undone.
+Changes are kept for 30 days on this PC. These tools work on the dashboard's panels, not the older Widgets page, and local models don't have them.
+
 **Sessions and projects**: a tab beside the Claude and Local AI chats lists your earlier sessions by date, with a search box;
 the arrow folds it away. The Claude list includes sessions from VS Code and terminals (Night Shift's are hidden unless you
 turn them on under ⋯). Click one to carry on with it. If it was used in the last three minutes somewhere else, Orpheus
@@ -121,7 +130,8 @@ page, with an optional description that every chat in it is given. Claude can li
 project (`project_sessions`, `project_search`, `project_session_read`), and nothing outside it. For a local model, press + above the message box
 to pick sessions to show it; long ones are shortened to fit. Claude can't read a project's Local AI chats unless you allow it
 for that project, because what it reads is sent to Anthropic. Projects are saved in `projects.json` in the settings folder. Claude Code
-deletes its own sessions after 30 days by default (`cleanupPeriodDays` in its settings).
+deletes its own sessions after 30 days by default (`cleanupPeriodDays` in its settings); Orpheus keeps the ones in a project for **a year** after
+you last used them, and Local AI chats in a project until you delete them. Right-click any session and choose **Delete** to remove it (Claude's go to the Recycle Bin).
 
 **Saved prompts**: one-click buttons under the chat. Right-click one to edit, move or delete it; **Save a prompt**
 makes a new one (optionally tied to a module, so the chat switches to that module's model first).
@@ -222,8 +232,8 @@ def add_note(topic, markdown, title=None, tags=()):
     os.replace(tmp, tmp[:-4] + ".json")
 ```
 
-**Notes for Claude**: the `orpheus` MCP server has `notes_list`, `notes_read`, `notes_search`, `notes_append` and
-`notes_create`, so you can ask Claude to look something up in your notes or file a summary into a topic.
+**Notes for Claude**: the `orpheus` MCP server has `notes_list`, `notes_read`, `notes_search`, `notes_append`,
+`notes_create`, `notes_edit` and `notes_delete`, so you can ask Claude to look something up in your notes or file a summary into a topic.
 `open_in_hub` with `notes:<path>` opens a note.
 
 **Lights by hand**: the Lights widget's menu can add a bulb from its device ID and local key (no Tuya account),
@@ -267,8 +277,9 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
 - **The microphone is only open while you're dictating.** Sound goes to the voice engine on this PC and is never saved. The
   words are sent to Claude when you ask a question. The voice models are pinned to one version and checked against a
   SHA-256 before use.
-- **A question asked from the dashboard can only read.** Claude can read and search files in the chat's working folder (not
-  `.env` files) but can't edit, run commands, go online or use Orpheus's tools, so a misheard question can't do anything.
+- **A question asked from the dashboard is held on a short lead**, because words can be misheard. Claude can read files in the chat's
+  working folder (not `.env` files) and use Orpheus's tools, but can't edit files, run commands, go online or add a module. Notes, to-dos, panels
+  and lights change at once, with Undo. Orpheus shows you exactly what would be sent and asks before anything is written to a module, and before an app is opened.
 - **Local AI stays on this PC.** Chats go only to the Ollama address in Settings and are saved in your local profile.
   Model replies are shown as text only (Markdown is turned into document text, never markup that can run), and
   links open in your browser only if they're http(s). Night Shift is called with an argument list, never through a

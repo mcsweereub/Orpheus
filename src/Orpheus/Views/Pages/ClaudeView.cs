@@ -76,6 +76,7 @@ public sealed class ClaudeView : UserControl
         buttons.Children.Add(_interrupt);
         buttons.Children.Add(Ui.IconButton("\uE710", "New conversation", () => NewChat()));
         buttons.Children.Add(Ui.IconButton("\uE72C", "Restart Claude Code (carries on with this conversation)", () => Restart(_chatId, _folder)));
+        buttons.Children.Add(Ui.IconButton("\uE7A7", "What Claude changed, and undo", () => Agent.ChangesDialog.Show(Window.GetWindow(this))));
         buttons.Children.Add(Ui.IconButton("\uE838", "Open working folder", () =>
             Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { _folder } })));
         header.Children.Add(buttons);
@@ -233,7 +234,7 @@ public sealed class ClaudeView : UserControl
         root.Children.Add(_card);
         _sessions = new SessionPanel(claude: true)
         {
-            Open = OpenChat, New = p => NewChat(p), Refer = Refer, OtherOpen = () => MainWindow.Current?.LocalSession,
+            Open = OpenChat, New = p => NewChat(p), Refer = Refer, OtherOpen = () => MainWindow.Current?.LocalSession, Closing = CloseChat,
         };
         DockPanel.SetDock(_sessions, Dock.Left);
         var page = new DockPanel();
@@ -410,6 +411,17 @@ public sealed class ClaudeView : UserControl
         _input.Focus();
     }
 
+    /// <summary>Before a session is deleted: if it's the one open here, a new one takes its place. False to leave it alone.</summary>
+    async Task<bool> CloseChat(SessionInfo s)
+    {
+        if (s.Id != _chatId) return true;
+        if (!MayLeave()) return false;
+        Restart(Guid.NewGuid().ToString(), ClaudeCode.WorkingFolder);
+        ConfigService.Current.Sessions.LastClaude = _chatId;
+        await Task.Delay(800); // let Claude Code finish with the file
+        return true;
+    }
+
     void OpenChat(SessionInfo s)
     {
         if (s.Id == _chatId && _session != null) return;
@@ -480,7 +492,7 @@ public sealed class ClaudeView : UserControl
         if (_session != null) return;
         if (!Directory.Exists(_folder)) _folder = ClaudeCode.WorkingFolder;
         var model = ClaudeModels.ChatFor(_workingOn);
-        if (ClaudeCode.BuildLaunch(_chatId, copyOf, model) is not { } launch)
+        if (ClaudeCode.BuildLaunch(_chatId, copyOf, model, _folder) is not { } launch)
         {
             ShowOverlay("Claude Code wasn't found", "Set its location in Settings → Claude.", "Look again", Activate);
             return;

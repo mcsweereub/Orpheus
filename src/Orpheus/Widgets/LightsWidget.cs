@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -147,6 +148,57 @@ public class LightsWidget : WidgetBase
                 "colour" when value >= 0 && value < Swatches.Length => SetSwatch(l, Swatches[value].Temp, Swatches[value].Hue),
                 _ => Task.CompletedTask,
             };
+    }
+
+    /// <summary>For Claude's lights tool: waits (a few seconds at most) until every bulb has said how it is, or hasn't answered.</summary>
+    internal async Task Settle()
+    {
+        for (int i = 0; i < 40 && _lights.Any(l => l.Device != null && !l.Known && !l.Offline); i++) await Task.Delay(200);
+    }
+
+    internal IEnumerable<(string Id, string Name)> Names => _lights.Select(l => (l.Id, l.Name.Length > 0 ? l.Name : "Light"));
+    internal static IEnumerable<string> ColourNames => Swatches.Select(s => s.Name);
+
+    /// <summary>In words, for Claude. Never keys or addresses.</summary>
+    internal string Describe() => string.Join("\n", _lights.Select(l => $"- {(l.Name.Length > 0 ? l.Name : "Light")}: " +
+        (l.Device == null || l.Offline || !l.Known ? "not answering" : !l.On ? "off" : $"on, {Math.Clamp((int)Math.Round(l.Brightness * 100), 1, 100)}%, " +
+            (l.Mode == "colour" ? $"coloured {Hex(l.Shown)}" : l.Temp < .34 ? "warm white" : l.Temp > .67 ? "cool white" : "daylight")))) + "\nColours it can be set to: " + string.Join(", ", ColourNames);
+
+    /// <summary>How a bulb is set, to put it back later. Null if it isn't answering.</summary>
+    internal JsonObject? State(string id)
+    {
+        if (_lights.FirstOrDefault(x => x.Id == id) is not { Known: true, Offline: false } l) return null;
+        var o = new JsonObject();
+        // The mode goes before the values that depend on it.
+        foreach (var dp in new[] { l.DpMode, l.DpBright, l.DpTemp, l.DpColour, l.DpSwitch })
+            if (l.Dps.TryGetValue(dp, out var v)) o[dp] = JsonNode.Parse(v.GetRawText());
+        return o;
+    }
+
+    /// <summary>Changes one bulb and waits for it. Values as for <see cref="Command"/>. False if it didn't answer.</summary>
+    internal async Task<bool> Change(string id, string op, int value)
+    {
+        if (_lights.FirstOrDefault(x => x.Id == id) is not { Device: not null } l) return false;
+        await (op switch
+        {
+            "power" => SetPower(l, value != 0),
+            "level" => SetBrightness(l, Math.Clamp(value, 1, 100) / 100.0),
+            "colour" when value >= 0 && value < Swatches.Length => SetSwatch(l, Swatches[value].Temp, Swatches[value].Hue),
+            _ => Task.CompletedTask,
+        });
+        return !l.Offline;
+    }
+
+    internal async Task<bool> PutState(string id, JsonObject state)
+    {
+        if (_lights.FirstOrDefault(x => x.Id == id) is not { Device: not null } l) return false;
+        bool colour = (string?)state[l.DpMode] == "colour";
+        var dps = new Dictionary<string, object>();
+        foreach (var (k, v) in state)
+            if (v != null && (colour ? k != l.DpBright && k != l.DpTemp : k != l.DpColour)) // setting the other mode's values would switch it over
+                dps[k] = v.GetValueKind() switch { JsonValueKind.True => true, JsonValueKind.False => false, JsonValueKind.Number => v.GetValue<int>(), _ => v.ToString() };
+        await ApplyAsync(l, dps);
+        return !l.Offline;
     }
 
     internal void OpenSetup() => Setup();

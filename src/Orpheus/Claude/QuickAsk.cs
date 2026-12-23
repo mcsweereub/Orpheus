@@ -8,30 +8,39 @@ namespace Orpheus.Claude;
 
 /// <summary>
 /// A question asked from the dashboard, answered there: one `claude -p` run with your own Claude Code login, streamed back
-/// as it's written. A misheard question mustn't be able to do anything, so these runs can only read and search files in the
-/// chat's folder (never .env files), with no commands, edits, web access or Orpheus's own tools; anything more is for the
-/// Claude page, which can pick the same conversation up. Follow-up questions carry on the conversation.
+/// as it's written. Words can be misheard, so these runs can't run commands, edit files or go online. They can read files in
+/// the chat's folder (never .env files) and use Orpheus's tools: notes, to-dos, panels and lights change at once with an Undo,
+/// and Orpheus asks you before anything is sent to a module or an app is opened. The Claude page can pick the conversation up.
 /// </summary>
 public sealed class QuickAsk
 {
     const string Note =
         "The user is talking to you by voice from the dashboard of Orpheus, their personal desktop hub, and your answer is read " +
         "aloud. Answer in plain spoken English: no Markdown, lists, headings, code or web addresses, and usually one to four " +
-        "short sentences. Their words come from dictation, so allow for misheard words. You can read and search files in the " +
-        "current folder but can't change anything, run anything or go online here; if that's needed, say so and suggest " +
-        "\"Open in Claude\" below your answer.";
+        "short sentences. Their words come from dictation, so allow for misheard words. With the orpheus tools you can look things " +
+        "up in and change their notes, to-dos, dashboard panels, smart lights and modules (their own local apps: call module_info " +
+        "before module_request). When they ask for something, do it with the tools rather than explaining how, then say in a few " +
+        "words what you did. Never read out ids or paths. What you change appears below your answer with an Undo button, so don't ask " +
+        "first; if what they want is unclear, ask instead of guessing. Orpheus asks them itself before a module is changed. If " +
+        "they say undo, use undo_change. You can also read and search files in the current folder, but can't edit files, run " +
+        "commands or go online here; if that's needed, say so and suggest \"Open in Claude\" below your answer.";
 
-    static readonly TimeSpan Longest = TimeSpan.FromMinutes(4);
+    static readonly TimeSpan Longest = TimeSpan.FromMinutes(8); // you may be looking at a question from Orpheus
 
     Process? _proc;
     int _turn;
+    bool _saved; // Claude Code has the conversation, so it can be carried on
 
     /// <summary>The conversation so far, for follow-ups and for opening it on the Claude page.</summary>
     public string? Session { get; private set; }
 
     public bool Busy => _proc is { HasExited: false };
 
-    static ProcessStartInfo Command(string exe, string? session, string context)
+    static string? _asking;
+    /// <summary>Whether that conversation's question is still being answered: after Stop, nothing more is done for it.</summary>
+    public static bool Asking(string? key) => key != null && key == _asking;
+
+    static ProcessStartInfo Command(string exe, string session, bool follow, string context)
     {
         var psi = new ProcessStartInfo
         {
@@ -47,11 +56,12 @@ public sealed class QuickAsk
         var args = new List<string>
         {
             "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "default",
-            "--tools", "Read,Grep,Glob", "--disallowedTools", "Read(**/.env*)", "--strict-mcp-config",
+            "--tools", "Read,Grep,Glob", "--disallowedTools", "Read(**/.env*)",
+            "--mcp-config", ClaudeCode.WriteMcpConfig(session, quick: true), "--strict-mcp-config", "--allowedTools", "mcp__orpheus",
             "--append-system-prompt", context.Length > 0 ? Note + " The dashboard says right now: " + context : Note,
         };
         if (ClaudeModels.Chat is { Length: > 0 } model) args.AddRange(["--model", model]);
-        if (session != null) args.AddRange(["--resume", session]);
+        args.AddRange([follow ? "--resume" : "--session-id", session]);
         foreach (var a in args) psi.ArgumentList.Add(a);
         foreach (var (k, v) in ClaudeCode.CleanEnvironment()) if (v == null) psi.Environment.Remove(k); else psi.Environment[k] = v;
         return psi;
@@ -64,9 +74,13 @@ public sealed class QuickAsk
         int turn = ++_turn;
         if (ClaudeCode.FindExe() is not { } exe) return "Claude Code isn't installed.";
         Process p;
+        bool follow = _saved && Session != null;
+        if (!follow) Session = Guid.NewGuid().ToString();
+        _saved = false;
+        _asking = Sessions.SessionIndex.ClaudeKey(Session!);
         // Command lines can't hold control characters or, through cmd.exe, quotes and percent signs.
         context = new string(context.Where(c => !char.IsControl(c) && c is not ('"' or '%' or '^' or '&' or '|' or '<' or '>')).Take(1500).ToArray());
-        try { p = Process.Start(Command(exe, Session, context)) ?? throw new InvalidOperationException("it didn't start"); }
+        try { p = Process.Start(Command(exe, Session!, follow, context)) ?? throw new InvalidOperationException("it didn't start"); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return "Couldn't start Claude Code: " + ex.Message; }
         JobObject.Add(p);
         _proc = p;
@@ -98,7 +112,7 @@ public sealed class QuickAsk
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { error = "Claude stopped before answering."; }
         finally
         {
-            if (turn == _turn) { Kill(p); _proc = null; }
+            if (turn == _turn) { Kill(p); _proc = null; _asking = null; }
         }
         return turn == _turn ? error : null;
     }
@@ -113,7 +127,7 @@ public sealed class QuickAsk
             using var doc = JsonDocument.Parse(line);
             var r = doc.RootElement;
             string S(JsonElement e, string n) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-            if (S(r, "session_id") is { Length: > 0 } id && Guid.TryParse(id, out _)) Session = id;
+            if (S(r, "session_id") is { Length: > 0 } id && Guid.TryParse(id, out _)) (Session, _saved) = (id, true);
             switch (S(r, "type"))
             {
                 case "stream_event" when r.TryGetProperty("event", out var ev):
@@ -143,9 +157,10 @@ public sealed class QuickAsk
     public void Stop()
     {
         _turn++;
+        _asking = null;
         if (_proc is { } p) { _proc = null; Kill(p); }
     }
 
     /// <summary>Stop, and start the next question fresh.</summary>
-    public void Forget() { Stop(); Session = null; }
+    public void Forget() { Stop(); Session = null; _saved = false; }
 }

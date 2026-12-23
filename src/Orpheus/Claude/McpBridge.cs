@@ -9,7 +9,7 @@ namespace Orpheus.Claude;
 /// </summary>
 public static class McpBridge
 {
-    public static async Task<int> RunAsync(string? session)
+    public static async Task<int> RunAsync(string? session, bool quick)
     {
         using var pipe = new NamedPipeClientStream(".", HubMcpServer.PipeName, PipeDirection.InOut,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -22,7 +22,7 @@ public static class McpBridge
 
         // First say which conversation this is for: it decides which project's sessions the tools can read.
         if (session != null)
-            await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new { orpheus_session = session }) + "\n"));
+            await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new { orpheus_session = session, quick }) + "\n"));
 
         using var stdin = Console.OpenStandardInput();
         using var stdout = Console.OpenStandardOutput();

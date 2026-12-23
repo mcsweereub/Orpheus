@@ -19,6 +19,9 @@ public sealed partial class DashView
     bool _lightsPosting;
 
     /// <summary>Something a widget on the Widgets page also holds was changed here: it's rebuilt when you leave the dashboard.</summary>
+    /// <summary>The lights this page is already talking to, if it is: one bulb takes one caller at a time.</summary>
+    internal LightsWidget? Lights => _lights;
+
     void MarkWidgets() => _widgetsStale = true;
 
     void RefreshWidgets()
@@ -95,6 +98,12 @@ public sealed partial class DashView
         }
         return false;
     }
+
+    /// <summary>What Claude changed lately. "here" marks what the question on screen did.</summary>
+    object Changes() => Agent.AgentJournal.All.TakeLast(20).Select(c => new
+    {
+        id = c.Id, what = c.What, undone = c.Undone, can = c.Can, why = c.Stuck, here = _askedAt != default && c.At >= _askedAt && c.Session == SessionKey,
+    });
 
     // ------------------------------------------------------------ lights
 

@@ -75,6 +75,23 @@ static class TuyaTest
         }
     }
 
+    internal static Dictionary<string, JsonElement> Bulb() => new()
+    {
+        ["20"] = JsonSerializer.SerializeToElement(true), ["21"] = JsonSerializer.SerializeToElement("white"),
+        ["22"] = JsonSerializer.SerializeToElement(600), ["23"] = JsonSerializer.SerializeToElement(300),
+    };
+
+    internal static IPEndPoint StartFake(double ver, Dictionary<string, JsonElement> state, CancellationToken ct)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        _ = Task.Run(() => FakeDevice(listener, ver, state, ct));
+        return (IPEndPoint)listener.LocalEndpoint;
+    }
+
+    internal static string SavedLight(string name, double ver) =>
+        JsonSerializer.Serialize(new[] { new { Id, Name = name, Key = Widgets.LightsWidget.Protect(Key), Ip = "127.0.0.1", Ver = ver } });
+
     static async Task FakeDevice(TcpListener listener, double ver, Dictionary<string, JsonElement> state, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)

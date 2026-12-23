@@ -77,15 +77,15 @@ public static class ClaudeCode
     static string Dir => Path.Combine(ConfigService.LocalDataDir, "claude");
 
     /// <summary>MCP config that starts "Orpheus.exe --mcp-bridge", which relays to this running Orpheus, for one conversation.</summary>
-    static string WriteMcpConfig(string sessionId)
+    internal static string WriteMcpConfig(string sessionId, bool quick = false)
     {
         Directory.CreateDirectory(Dir);
-        var path = Path.Combine(Dir, "mcp.json");
+        var path = Path.Combine(Dir, quick ? "mcp-dashboard.json" : "mcp.json");
         var json = JsonSerializer.Serialize(new
         {
             mcpServers = new Dictionary<string, object>
             {
-                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge", "--session", Sessions.SessionIndex.ClaudeKey(sessionId) } },
+                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge", "--session", Sessions.SessionIndex.ClaudeKey(sessionId) }.Concat(quick ? ["--quick"] : Array.Empty<string>()) },
             },
         }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(path, json);
@@ -101,6 +101,8 @@ public static class ClaudeCode
         "what you will send and wait for their go-ahead. Financial documents are private: only ever send them to the user's " +
         "own local modules through these tools. If a module only accepts CSV or OFX and the user gives a PDF statement, read " +
         "the PDF and convert the transactions to CSV yourself, then check the import preview with the user. " +
+        "The same tools read and change the user's notes, dashboard panels, to-dos and smart lights. Everything you change is " +
+        "listed for the user with an Undo button; if something went wrong, undo it with undo_change rather than patching over it. " +
         "Use open_in_hub to show the user the result in Orpheus.";
 
     /// <summary>
@@ -128,9 +130,10 @@ public static class ClaudeCode
     /// Executable and arguments for a chat. <paramref name="session"/> is carried on if it's saved, otherwise it's the id a new
     /// one gets; <paramref name="copyOf"/> starts it as a copy of another, leaving that one alone.
     /// </summary>
-    public static (string Exe, List<string> Args)? BuildLaunch(string session, string? copyOf = null, string? model = null)
+    public static (string Exe, List<string> Args)? BuildLaunch(string session, string? copyOf = null, string? model = null, string? folder = null)
     {
         if (FindExe() is not { } exe) return null;
+        Sessions.SessionArchive.GiveBack(copyOf ?? session, folder ?? WorkingFolder);
         // No --add-dir for module folders: Claude Code asks to trust each one again on every start.
         // module_info tells Claude where a module's source is, and it asks before reading there.
         var args = new List<string> { "--mcp-config", WriteMcpConfig(session), "--append-system-prompt", SystemNote };

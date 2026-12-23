@@ -49,6 +49,16 @@ public sealed partial class DashView : UserControl
         NotificationCenter.Changed += () => Dispatcher.BeginInvoke(() => PostLocal("notes"));
         ModuleManager.ModulesChanged += () => { Hook(); PostLocal("modules"); };
         ConfigService.AppsChanged += () => Dispatcher.BeginInvoke(() => { if (Showing) PostLocal("apps"); });
+        // To-dos, and whatever Claude changes or you undo: the widgets on the Widgets page hold their own copies.
+        DashPanels.Outside += () =>
+        {
+            foreach (var k in new[] { "setup", "todo", "events", "places" }) PostLocal(k);
+            foreach (var k in DashData.Shown.SelectMany(DashPanels.Sources).Distinct().ToList()) PostSource(k);
+            MarkWidgets();
+            UpdateLights();
+            if (!Showing) RefreshWidgets();
+        };
+        Agent.AgentJournal.Changed += () => PostLocal("changes");
         Hook();
         _tick.Tick += (_, _) => { if (Showing) DashData.Refresh(); };
         IsVisibleChanged += (_, _) => UpdateShowing();
@@ -171,7 +181,7 @@ public sealed partial class DashView : UserControl
 
     void PostLocals()
     {
-        foreach (var k in new[] { "setup", "modules", "todo", "events", "notes", "places", "speed", "voice" }) PostLocal(k);
+        foreach (var k in new[] { "setup", "modules", "todo", "events", "notes", "places", "speed", "voice", "changes" }) PostLocal(k);
     }
 
     /// <summary>Things Orpheus already knows, no fetching needed.</summary>
@@ -190,7 +200,8 @@ public sealed partial class DashView : UserControl
                 location = DashData.Location()?.Name, claude = Claude.ClaudeCode.FindExe() != null, h24 = true,
             },
             "modules" => ModuleManager.All.Select(h => new { id = h.Entry.Id, name = h.Entry.Name, state = MainWindow.ModuleStateWord(h.State) }),
-            "todo" => Todos(),
+            "todo" => DashPanels.Todos(),
+            "changes" => Changes(),
             "events" => ConfigService.Current.Widgets.Where(w => w.Type == "countdown").Select(w => w.Settings)
                 .Concat(DashPanels.Ids.Where(i => DashPanels.TypeOf(i) == "countdown").Select(i => new Dictionary<string, string> { ["title"] = DashPanels.Get(i, "title"), ["date"] = DashPanels.Get(i, "date") }))
                 .Select(s => new { title = s.GetValueOrDefault("title", ""), date = s.GetValueOrDefault("date", "") }).Where(e => e.date.Length > 0).Distinct(),
@@ -203,20 +214,6 @@ public sealed partial class DashView : UserControl
             _ => null,
         };
         Post(new { t = "local", key, data });
-    }
-
-    static List<TodoWidget.TodoItem> Todos()
-    {
-        try { return JsonSerializer.Deserialize<List<TodoWidget.TodoItem>>(DashPanels.Store("todo").Settings.GetValueOrDefault("items", "[]")) ?? new(); }
-        catch (JsonException) { return new(); }
-    }
-
-    void SaveTodos(List<TodoWidget.TodoItem> items)
-    {
-        DashPanels.Store("todo").Settings["items"] = JsonSerializer.Serialize(items);
-        ConfigService.Save();
-        MarkWidgets(); // the To-do widget holds its own copy
-        PostLocal("todo");
     }
 
     // ------------------------------------------------------------ from the page
@@ -263,6 +260,11 @@ public sealed partial class DashView : UserControl
                 if (await DashPanels.PickLocation(Main, S(m, "id", 32))) PostLocal("setup");
                 break;
             case "todo": Todo(m); break;
+            case "undo":
+                var (_, told) = await Agent.AgentJournal.Flip(S(m, "id", 12), Main);
+                Post(new { t = "told", text = told });
+                break;
+            case "changes": Agent.ChangesDialog.Show(Main); break;
             case "speed": await SpeedTest(); break;
             case "dictate":
                 _web?.Focus();
@@ -274,7 +276,7 @@ public sealed partial class DashView : UserControl
 
     void Todo(JsonElement m)
     {
-        var items = Todos();
+        var items = DashPanels.Todos();
         int i = m.TryGetProperty("i", out var iv) && iv.TryGetInt32(out var n) ? n : -1;
         // The text comes too, so a list that changed meanwhile never loses the wrong one.
         bool Same() => i >= 0 && i < items.Count && items[i].Text == S(m, "text", 500);
@@ -285,7 +287,7 @@ public sealed partial class DashView : UserControl
             case "remove" when Same(): items.RemoveAt(i); break;
             default: PostLocal("todo"); return;
         }
-        SaveTodos(items);
+        DashPanels.SaveTodos(items);
     }
 
     string? _speedError;

@@ -247,7 +247,7 @@ public static class DevTools
         File.WriteAllText(Path.Combine(dir, "selftest.txt"), sb.ToString());
     }
 
-    static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
     {
         for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
         {
@@ -292,7 +292,7 @@ public static class DevTools
         // "1" = panels and their menus, "looks" = every theme and font set, "sessions" = the Sessions tab and projects, "voice" = speaking, dictation and answers.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
         {
-            if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else await DashTest(w, dir, looks: part == "looks");
+            if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
             Application.Current.Shutdown();
             return;
         }
@@ -906,6 +906,30 @@ public static class DevTools
         Check(told != null && told.Contains("low effort") && told.Contains("apple tree") && told.Contains("shed go") && !told.Contains("Second one") && told.Length < 11_000, $"a local model is shown the referenced session, shortened ({told?.Length} characters)");
         Orpheus.Sessions.WorkProjects.Rename(a, "Garden plan");
         Check(File.ReadAllText(Path.Combine(ConfigService.DataDir, "projects.json")).Contains("Garden plan"), "projects and names are saved");
+
+        // Kept for a year: Claude Code's own file goes, the project's copy stays, and it comes back when it's opened.
+        await Orpheus.Sessions.WorkProjects.KeepSessions();
+        string live = Orpheus.Sessions.SessionIndex.LiveFile(a[7..])!, whole = File.ReadAllText(live);
+        File.AppendAllText(live, "\n");
+        Check(Orpheus.Sessions.SessionArchive.File(a[7..]) is { } keptFile && File.ReadAllText(keptFile) == whole + "\n" && Orpheus.Sessions.SessionArchive.File(b[7..]) == null, "a project's session is held on to, and stays in step");
+        File.SetLastWriteTimeUtc(live, DateTime.UtcNow.AddDays(-300));
+        File.Delete(live);
+        await Orpheus.Sessions.WorkProjects.KeepSessions();
+        Check(Orpheus.Sessions.SessionIndex.List(true, false).Count(s => s.Key == a) == 1 && (await Orpheus.Sessions.ProjectTools.Read(me, a, "")).Item1.Contains("apple tree"), "300 days on, with Claude Code's copy gone, it's still listed and readable");
+        Orpheus.Sessions.SessionArchive.GiveBack(a[7..], code);
+        Check(Orpheus.Sessions.SessionIndex.LiveFile(a[7..]) is { } back && File.GetLastWriteTimeUtc(back) > DateTime.UtcNow.AddMinutes(-1), "opening it gives it back to Claude Code");
+        File.SetLastWriteTimeUtc(Orpheus.Sessions.SessionIndex.LiveFile(a[7..])!, DateTime.UtcNow.AddDays(-366));
+        var goner = Orpheus.Sessions.SessionIndex.LiveFile(a[7..])!;
+        File.Copy(goner, goner + ".keep");
+        File.Delete(goner);
+        await Orpheus.Sessions.WorkProjects.KeepSessions();
+        Check(Orpheus.Sessions.SessionArchive.File(a[7..]) == null, "after a year unused it's let go");
+        File.Move(goner + ".keep", goner);
+        var spare = Make(code, "cli", "Spare", ("user", "delete me"));
+        Orpheus.Sessions.WorkProjects.Move(spare, p, Orpheus.Sessions.SessionIndex.Find(spare));
+        await Orpheus.Sessions.WorkProjects.KeepSessions();
+        Check(Orpheus.Sessions.SessionArchive.File(spare[7..]) != null && Orpheus.Sessions.SessionArchive.Delete(spare[7..]) == null && Orpheus.Sessions.SessionIndex.ClaudeFile(spare[7..]) == null, "deleting takes both copies");
+        Orpheus.Sessions.WorkProjects.Forget(spare);
 
         // The Local AI page with its tab.
         LocalAi.Ollama.Offline = true;

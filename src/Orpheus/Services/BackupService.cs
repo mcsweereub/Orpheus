@@ -95,15 +95,15 @@ public static partial class BackupService
     {
         var list = new List<(string, string)>();
         foreach (var e in ConfigService.Current.Modules)
-        {
-            string project;
-            try { project = ModuleManifest.Load(e.Folder).ProjectFolder; } catch { project = e.Folder; }
-            if (!Directory.Exists(project)) continue;
-            foreach (var d in Directory.EnumerateDirectories(project))
-                if (DataDirRegex().IsMatch(Path.GetFileName(d)))
-                    list.Add(($"{e.Id}/{Path.GetFileName(d)}", d));
-        }
+            foreach (var d in DataFolders(e)) list.Add(($"{e.Id}/{Path.GetFileName(d)}", d));
         return list;
+    }
+
+    public static List<string> DataFolders(Models.ModuleEntry e)
+    {
+        string project;
+        try { project = ModuleManifest.Load(e.Folder).ProjectFolder; } catch { project = e.Folder; }
+        return Directory.Exists(project) ? Directory.EnumerateDirectories(project).Where(d => DataDirRegex().IsMatch(Path.GetFileName(d))).ToList() : new();
     }
 
     [GeneratedRegex(@"^\.[A-Za-z0-9-]+_data$")] private static partial Regex DataDirRegex();

@@ -273,6 +273,27 @@ public static class NotesStore
         ObsidianMirror.Copy(rel, content);
     }
 
+    // For undoing: whole files, exactly as they were.
+    internal static string ReadText(string rel) => File.ReadAllText(Resolve(rel));
+    internal static void WriteText(string rel, string content) { lock (Gate) WriteFile(rel, content); }
+    /// <summary>A second version beside a note, named after what it is. Returns its path.</summary>
+    internal static string WriteCopy(string rel, string content, string what)
+    {
+        lock (Gate)
+        {
+            var note = NoteFile.Parse(content, Path.GetFileNameWithoutExtension(rel));
+            note.Title += $" ({what})";
+            var path = UniquePath(FolderOf(rel), note.Title);
+            WriteFile(path, note.Serialize());
+            return path;
+        }
+    }
+    /// <summary>Takes away a note's old name when it goes back to another.</summary>
+    internal static void Drop(string rel)
+    {
+        lock (Gate) { File.Delete(Resolve(rel)); ObsidianMirror.Remove(rel); }
+    }
+
     /// <summary>A new note. Returns its path.</summary>
     public static string Create(string title, string? folder, string body, IEnumerable<string>? tags, string source)
     {
@@ -293,7 +314,7 @@ public static class NotesStore
     /// <see cref="NoteConflictException"/> if the file changed since <paramref name="version"/> (a module added to it, say).
     /// </summary>
     public static (string Path, string Version, DateTime Updated) Save(string rel, string version, string title, string? folder,
-        IEnumerable<string>? tags, string body, bool force = false)
+        IEnumerable<string>? tags, string body, bool force = false, string source = "you")
     {
         lock (Gate)
         {
@@ -306,7 +327,7 @@ public static class NotesStore
             note.Tags = CleanTags(tags).ToList();
             note.Body = body ?? "";
             note.Updated = DateTime.UtcNow;
-            if (!note.Sources.Contains("you", StringComparer.OrdinalIgnoreCase)) note.Sources.Add("you");
+            if (!note.Sources.Contains(source, StringComparer.OrdinalIgnoreCase)) note.Sources.Add(source);
 
             var newFolder = folder == null ? FolderOf(rel) : CleanFolder(folder);
             var wanted = (newFolder.Length > 0 ? newFolder + "/" : "") + SafeName(note.Title) + ".md";

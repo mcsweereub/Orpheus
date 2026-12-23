@@ -23,7 +23,8 @@ public static class HubMcpServer
     static readonly string UserTag = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
 #if DEBUG
     // A test copy (with its own data folder) mustn't answer for the Orpheus you're using, or the other way round.
-    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } ? ".Test" : "");
+    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } ? ".Test" + (uint)StringHash(Environment.GetEnvironmentVariable("ORPHEUS_DATA")!) : "");
+    static int StringHash(string s) => s.Aggregate(17, (h, c) => unchecked(h * 31 + char.ToLowerInvariant(c)));
 #else
     public static string PipeName => $"Orpheus.Mcp.{UserTag}";
 #endif
@@ -74,15 +75,18 @@ public static class HubMcpServer
             try
             {
                 string? line, session = null; // the conversation these tools were started for
+                bool quick = false;           // a question on the dashboard: nobody is there to answer Claude Code's own permission questions
                 while ((line = await reader.ReadLineAsync()) != null)
                 {
                     if (line.Length == 0 || line.Length > MaxBody * 2) continue;
                     if (session == null && line.StartsWith("{\"orpheus_session\":", StringComparison.Ordinal))
                     {
-                        session = JsonNode.Parse(line)?["orpheus_session"]?.GetValue<string>();
+                        var hello = JsonNode.Parse(line);
+                        session = hello?["orpheus_session"]?.GetValue<string>();
+                        quick = hello?["quick"]?.GetValue<bool>() == true;
                         continue;
                     }
-                    var reply = await Handle(line, session);
+                    var reply = await Handle(line, session, quick);
                     if (reply != null) await writer.WriteLineAsync(reply.ToJsonString());
                 }
             }
@@ -90,7 +94,7 @@ public static class HubMcpServer
         }
     }
 
-    static async Task<JsonNode?> Handle(string line, string? session)
+    static async Task<JsonNode?> Handle(string line, string? session, bool quick)
     {
         JsonNode? msg;
         try { msg = JsonNode.Parse(line); }
@@ -111,17 +115,18 @@ public static class HubMcpServer
                         ["protocolVersion"] = o["params"]?["protocolVersion"]?.GetValue<string>() ?? "2025-06-18",
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                         ["serverInfo"] = new JsonObject { ["name"] = "orpheus", ["version"] = "1.0" },
-                        ["instructions"] = "Tools for the user's Orpheus desktop hub and its local app modules." +
+                        ["instructions"] = "Tools for the user's Orpheus desktop hub: its modules (the user's own local apps), notes, dashboard panels, to-dos and smart lights. " +
+                            "What you change with them is listed for the user with an Undo button, and undo_change undoes it, so fix a mistake by undoing it." +
                             await OnUi(() => Task.FromResult(Sessions.ProjectTools.Intro(session))),
                     });
                 case "ping":
                     return Result(id, new JsonObject());
                 case "tools/list":
-                    return Result(id, new JsonObject { ["tools"] = ToolList() });
+                    return Result(id, new JsonObject { ["tools"] = ToolList(quick) });
                 case "tools/call":
                     var name = o["params"]?["name"]?.GetValue<string>() ?? "";
                     var args = o["params"]?["arguments"] as JsonObject ?? new JsonObject();
-                    var (text, isError) = await OnUi(() => CallTool(name, args, session));
+                    var (text, isError) = await OnUi(() => CallTool(name, args, session, quick));
                     return Result(id, new JsonObject
                     {
                         ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
@@ -158,7 +163,12 @@ public static class HubMcpServer
         return new JsonObject { ["type"] = "object", ["properties"] = p, ["required"] = req, ["additionalProperties"] = false };
     }
 
-    static JsonArray ToolList() => new()
+    /// <summary>Not from a dashboard question: it could run a program you've never approved, on a misheard word.</summary>
+    static readonly HashSet<string> NotQuick = new() { "add_module" };
+
+    static JsonArray ToolList(bool quick) => new(BasicTools().Concat(Agent.AgentTools.List(Schema)).Where(t => !quick || !NotQuick.Contains((string)t["name"]!)).ToArray());
+
+    static List<JsonNode> BasicTools() => new()
     {
         Tool("list_modules", "List the hub modules (the user's local apps) with their id, name, description and whether they're running.",
             Schema()),
@@ -166,7 +176,7 @@ public static class HubMcpServer
             Schema(("module_id", "string", "Module id from list_modules, e.g. \"finigan\".", true))),
         Tool("module_request",
             "Call a module's local HTTP API through Orpheus, which starts the module if needed and adds its access token. " +
-            "Only paths under /api/ (or /health). Returns the HTTP status and response body. Show the user what you'll send before any write.",
+            "Only paths under /api/ (or /health). Returns the HTTP status and response body. Orpheus copies the module's data before a write, so it can be undone.",
             Schema(("module_id", "string", "Module id, e.g. \"finigan\".", true),
                    ("method", "string", "GET, POST, PUT, PATCH or DELETE.", true),
                    ("path", "string", "Path and query, starting with /api/, e.g. /api/accounts.", true),
@@ -215,9 +225,11 @@ public static class HubMcpServer
 
     static string Arg(JsonObject a, string k) => a[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 
-    static async Task<(string, bool)> CallTool(string name, JsonObject a, string? session)
+    static async Task<(string, bool)> CallTool(string name, JsonObject a, string? session, bool quick = false)
     {
         var owner = Application.Current.MainWindow;
+        if (quick && NotQuick.Contains(name)) return ("That can't be done from the dashboard. Suggest Open in Claude.", true);
+        if (await Agent.AgentTools.Call(name, k => Arg(a, k), k => a[k] is JsonValue, session ?? "") is { } done) return done;
         switch (name)
         {
             case "list_modules":
@@ -253,7 +265,7 @@ public static class HubMcpServer
             }
 
             case "module_request":
-                return await ModuleRequest(owner, Arg(a, "module_id"), Arg(a, "method").ToUpperInvariant(), Arg(a, "path"), Arg(a, "body"));
+                return await ModuleRequest(owner, Arg(a, "module_id"), Arg(a, "method").ToUpperInvariant(), Arg(a, "path"), Arg(a, "body"), session ?? "", quick);
 
             case "add_module":
             {
@@ -317,23 +329,6 @@ public static class HubMcpServer
                 return (hits.Count == 0 ? "Nothing matches." : string.Join("\n", hits.Select(h => $"- {h.Title} ({h.Path}): {h.Snippet}")), false);
             }
 
-            case "notes_append":
-            {
-                var md = Arg(a, "markdown");
-                if (md.Trim().Length == 0) return ("markdown is empty.", true);
-                var folder = Arg(a, "folder");
-                var path = Services.Notes.NotesStore.Append(Arg(a, "note"), Arg(a, "entry_title"), md, SplitTags(Arg(a, "tags")), "claude",
-                    folderForNew: folder.Length > 0 ? folder : null);
-                return ($"Added to {path}.", false);
-            }
-
-            case "notes_create":
-            {
-                var md = Arg(a, "markdown");
-                var path = Services.Notes.NotesStore.Create(Arg(a, "title"), Arg(a, "folder"), md, SplitTags(Arg(a, "tags")), "claude");
-                return ($"Created {path}.", false);
-            }
-
             case "project_sessions": return (Sessions.ProjectTools.List(session), false);
             case "project_session_read": return await Sessions.ProjectTools.Read(session, Arg(a, "session"), Arg(a, "part"));
             case "project_search": return await Sessions.ProjectTools.Search(session, Arg(a, "query"));
@@ -347,6 +342,7 @@ public static class HubMcpServer
             {
                 var app = ConfigService.Current.Apps.FirstOrDefault(x => string.Equals(x.Name, Arg(a, "name"), StringComparison.OrdinalIgnoreCase));
                 if (app == null) return ("No app with that name. Call list_apps.", true);
+                if (quick && (!Helpers.HubDialog.Confirm(owner, $"Open {app.Name}?", "Claude would like to open it for you.", "Open") || !QuickAsk.Asking(session))) return ("The user said no.", true);
                 Launcher.Launch(app);
                 return ($"Launched {app.Name}.", false);
             }
@@ -356,7 +352,7 @@ public static class HubMcpServer
         }
     }
 
-    static async Task<(string, bool)> ModuleRequest(Window? owner, string id, string method, string path, string body)
+    static async Task<(string, bool)> ModuleRequest(Window? owner, string id, string method, string path, string body, string session, bool quick)
     {
         if (ModuleManager.Find(id) is not { } h) return ("No module with that id. Call list_modules.", true);
         if (method is not ("GET" or "POST" or "PUT" or "PATCH" or "DELETE")) return ("method must be GET, POST, PUT, PATCH or DELETE.", true);
@@ -373,6 +369,15 @@ public static class HubMcpServer
             if (h.State != ModuleState.Running) return ($"{h.Entry.Name} isn't running: {h.Message}", true);
         }
 
+        // Anything but reading: keep a copy of the module's data first. From the dashboard you're asked, with what it will send.
+        Agent.AgentChange? change = null;
+        if (method != "GET")
+        {
+            if (quick && (!Agent.AgentTools.AskModule(h, method, path, body) || !QuickAsk.Asking(session))) return ("The user said no. Nothing was sent.", true);
+            change = new() { Session = session, Kind = "module", Target = h.Entry.Id, What = $"{Verb(method)} {h.Entry.Name} ({method} {Uri.UnescapeDataString(path)})" };
+            change.Stuck = await Agent.ModuleSnapshots.Take(h, Agent.AgentJournal.Before(change.Id));
+        }
+
         using var req = new HttpRequestMessage(new HttpMethod(method), h.Origin + path);
         req.Headers.Add("X-Hub-Token", h.Token);
         if (body.Length > 0 && method != "GET") req.Content = new StringContent(body, Encoding.UTF8, "application/json");
@@ -380,12 +385,17 @@ public static class HubMcpServer
         {
             using var resp = await Http.SendAsync(req);
             var text = await resp.Content.ReadAsStringAsync();
+            if (change != null) { Agent.AgentJournal.Add(change); DashData.Refresh(now: true); } // even an error may have changed something first
             if (text.Length > MaxResponseChars) text = text[..MaxResponseChars] + "\n…(response truncated; ask for less, e.g. with paging or a date range)";
-            return ($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}\n{text}", !resp.IsSuccessStatusCode);
+            var kept = change == null ? "" : change.Can ? $"\n(change {change.Id}; the user can undo it)" : $"\n(this can't be undone: {change.Stuck})";
+            return ($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}\n{text}{kept}", !resp.IsSuccessStatusCode);
         }
         catch (Exception ex)
         {
+            if (change != null) Agent.AgentJournal.Add(change);
             return ($"Request failed: {ex.Message}", true);
         }
     }
+
+    static string Verb(string method) => method switch { "DELETE" => "Removed something in", "POST" => "Sent something to", _ => "Changed something in" };
 }

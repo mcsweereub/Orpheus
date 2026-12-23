@@ -39,6 +39,8 @@ public sealed class SessionPanel : Border
     /// <summary>Use another conversation of the same project in the open one.</summary>
     public Action<SessionInfo>? Refer { get; init; }
     public Action<SessionInfo>? Deleted { get; init; }
+    /// <summary>Asked before a Claude session is deleted, to close it if it's open. False to stop.</summary>
+    public Func<SessionInfo, Task<bool>>? Closing { get; init; }
 
     static Models.SessionSettings Settings => ConfigService.Current.Sessions;
     bool IsOpenSetting { get => _claude ? Settings.ClaudeOpen : Settings.LocalOpen; set { if (_claude) Settings.ClaudeOpen = value; else Settings.LocalOpen = value; ConfigService.SaveSoon(); } }
@@ -156,6 +158,7 @@ public sealed class SessionPanel : Border
                 if (Current != null) open.Add(Current);
                 if (OtherOpen?.Invoke() is { } other) open.Add(other);
                 WorkProjects.Update(_all.DistinctBy(s => s.Key).ToDictionary(s => s.Key), open);
+                if (_sample == null) await WorkProjects.KeepSessions();
                 Draw();
             } while (_again);
         }
@@ -198,7 +201,7 @@ public sealed class SessionPanel : Border
             foreach (var r in hits) _list.Children.Add(Row(r.Info, r.Gone, 18));
             if (rows.Count == 0) Hint("Empty. Right-click a session to add it here.", 28);
         }
-        if (projects.Count == 0) Hint("Group sessions about the same work, and they can look things up in each other. Right-click a session to start one.", 8);
+        if (projects.Count == 0) Hint("Group sessions about the same work: they can look things up in each other, and are kept for a year after you last use them. Right-click a session to start one.", 8);
 
         string last = "";
         foreach (var s in loose.Take(_shown))
@@ -326,7 +329,7 @@ public sealed class SessionPanel : Border
         menu.Items.Add(new Separator());
         menu.Items.Add(Ui.Item("Remove project…", () =>
         {
-            if (HubDialog.Confirm(Window.GetWindow(this), $"Remove {p.Name}?", "Its sessions are kept and go back to the list by date. They just stop being grouped, and can't look things up in each other.", "Remove"))
+            if (HubDialog.Confirm(Window.GetWindow(this), $"Remove {p.Name}?", "Its sessions are kept and go back to the list by date, but Claude Code clears its own after about a month. They just stop being grouped, and can't look things up in each other.", "Remove"))
                 WorkProjects.Remove(p);
         }));
         b.ContextMenu = menu;
@@ -366,6 +369,11 @@ public sealed class SessionPanel : Border
             if (HubDialog.Prompt(Window.GetWindow(this), "Rename session", "The name is only used in Orpheus. Leave it empty to go back to its own title.", WorkProjects.NameOf(s.Key, s.Title)) is { } name)
                 WorkProjects.Rename(s.Key, name == s.Title ? "" : name);
         }));
+        if (s.IsClaude && !gone)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Ui.Item("Delete…", () => DeleteClaude(s)));
+        }
         if (!s.IsClaude && !gone)
         {
             menu.Items.Add(new Separator());
@@ -378,6 +386,24 @@ public sealed class SessionPanel : Border
                 Refresh();
             }));
         }
+    }
+
+    async void DeleteClaude(SessionInfo s)
+    {
+        var owner = Window.GetWindow(this);
+        var name = WorkProjects.NameOf(s.Key, s.Title);
+        bool mine = s.Key == Current || s.Key == (_claude ? null : MainWindow.Current?.ClaudeSession);
+        if (!mine && DateTime.Now - s.Updated < TimeSpan.FromMinutes(3) && s.Source != SessionIndex.Dashboard)
+        {
+            HubDialog.Alert(owner, "It may be open somewhere else", $"\"{name}\" was used moments ago{(s.Source.Length > 0 ? $" in {s.Source}" : "")}. Close it there and try again in a few minutes.");
+            return;
+        }
+        if (!HubDialog.Confirm(owner, "Delete this session?", $"\"{name}\" goes to the Recycle Bin. It also disappears from Claude Code, VS Code and anywhere else that shows it.", "Delete")) return;
+        if (mine && !_claude) { HubDialog.Alert(owner, "It's open on the Claude page", "Open another conversation there first."); return; }
+        if (Closing != null && !await Closing(s)) return;
+        if (await Task.Run(() => SessionArchive.Delete(s.Id)) is { } problem) { HubDialog.Alert(owner, "It couldn't be deleted", problem); return; }
+        WorkProjects.Forget(s.Key);
+        Refresh();
     }
 
     bool MayRefer(SessionInfo s) => !_claude || s.IsClaude || WorkProjects.Of(s.Key)?.ShareLocal == true;

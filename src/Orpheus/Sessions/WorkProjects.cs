@@ -80,6 +80,14 @@ public static class WorkProjects
         Changed?.Invoke();
     }
 
+    /// <summary>Holds on to the projects' Claude sessions (see <see cref="SessionArchive"/>), in the background.</summary>
+    public static Task KeepSessions()
+    {
+        if (InMemory) return Task.CompletedTask;
+        var keys = Data.Projects.SelectMany(p => p.Sessions).Select(s => s.Key).ToList();
+        return Task.Run(() => SessionArchive.Update(keys));
+    }
+
     public static WorkProject? Of(string key) => Data.Projects.FirstOrDefault(p => p.Sessions.Any(s => s.Key == key));
     public static bool SameProject(string a, string b) => a != b && Of(a) is { } p && p == Of(b);
 
@@ -103,6 +111,7 @@ public static class WorkProjects
         if (info != null) Fill(entry, info);
         to?.Sessions.Insert(0, entry);
         Save();
+        _ = KeepSessions();
     }
 
     /// <summary>After a conversation is deleted.</summary>

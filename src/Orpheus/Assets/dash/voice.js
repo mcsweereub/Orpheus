@@ -129,9 +129,18 @@ function answered(m) {
   cores();
 }
 const plain = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+/g, '<br>');
+/** What Claude changed for this question, each with its own way back. */
+const didRows = () => (loc.changes || []).filter((c) => c.here).map((c) => `<div class="did${c.undone ? ' off' : ''}"><span>${esc(c.what)}</span>${c.can ? `<button type="button" data-undo="${c.id}" aria-label="${c.undone ? 'Put back' : 'Undo'}: ${esc(c.what)}">${c.undone ? 'Put back' : 'Undo'}</button>` : `<small title="${esc(c.why)}">Can’t be undone</small>`}</div>`).join('');
+/** Changes from elsewhere (the Claude page, another program) get a passing message with Undo. */
+let known = null;
+function changed(list) {
+  const fresh = known ? list.filter((c) => !known.has(c.id)) : []; known = new Set(list.map((c) => c.id));
+  const c = fresh.filter((x) => !x.here && !x.undone).pop(); if (c) toast(`Claude: ${c.what}.`, c.can ? 'Undo' : '', () => send({ t: 'undo', id: c.id }));
+  if (st.qa) cores();
+}
 function qaBox() {
   const q = st.qa, busy = st.voice === 'talking' || !q.done;
-  return `<p class="qq clip">${esc(q.q)}</p><div class="ans" tabindex="0" aria-live="polite">${q.a ? plain(q.a) : q.err ? '' : '<span class="sub">Thinking…</span>'}${q.err ? `<span class="warn">${esc(q.err)}</span>` : ''}</div><div class="acts">${busy ? '<button data-ui="quiet">Stop</button>' : '<button class="go" data-ui="talk">Ask more</button>'}<button data-ui="askopen">Open in Claude</button><button data-ui="forget">Close</button></div>`;
+  return `<p class="qq clip">${esc(q.q)}</p><div class="ans" tabindex="0" aria-live="polite">${q.a ? plain(q.a) : q.err ? '' : '<span class="sub">Thinking…</span>'}${q.err ? `<span class="warn">${esc(q.err)}</span>` : ''}${didRows()}</div><div class="acts">${busy ? '<button data-ui="quiet">Stop</button>' : '<button class="go" data-ui="talk">Ask more</button>'}<button data-ui="askopen">Open in Claude</button><button data-ui="forget">Close</button></div>`;
 }
 /** Stop whatever it's doing: listening, thinking or talking. An answer so far stays on screen. */
 function quiet() {
@@ -150,7 +159,7 @@ function voiceUi(k) {
 document.addEventListener('submit', (e) => { if (e.target.matches('.ask')) { e.preventDefault(); ask(); } });
 
 function voiceMessage(m) {
-  if (m.t === 'pcm') heardBack(m); else if (m.t === 'heard') heard(m); else if (m.t === 'answer') answered(m); else if (m.t === 'listening') micOn();
+  if (m.t === 'told') toast(m.text); else if (m.t === 'pcm') heardBack(m); else if (m.t === 'heard') heard(m); else if (m.t === 'answer') answered(m); else if (m.t === 'listening') micOn();
   else if (m.t === 'sample' && V().say) { hush(); say(`Hello, I’m ${V().voice}. This is how I sound.`); }
 }
 

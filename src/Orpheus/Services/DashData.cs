@@ -77,7 +77,7 @@ public static class DashData
         Load();
         if (Location() is { } home) _ = Fetch("weather", TimeSpan.FromMinutes(20), () => Weather(home, main: true), now);
         foreach (var id in Shown)
-            foreach (var key in DashPanels.Sources(id)) FetchFor(id, key, now);
+            foreach (var key in DashPanels.Sources(id)) _ = FetchFor(id, key, now);
         if (NightShiftCli.FindExe() != null) _ = Fetch("jobs", TimeSpan.FromSeconds(60), Jobs, now);
         foreach (var (key, module, path, trim) in ModuleSources)
             if (ModuleManager.Find(module) is { State: ModuleState.Running } host)
@@ -87,21 +87,49 @@ public static class DashData
     /// <summary>The panels on screen, as the page last said: only their data is fetched.</summary>
     public static IReadOnlyList<string> Shown { get; set; } = [];
 
-    static void FetchFor(string id, string key, bool now)
+    /// <summary>What a panel shows comes from these.</summary>
+    public static IEnumerable<string> KeysFor(string id) => DashPanels.TypeOf(id) switch
+    {
+        "night" or "claude" or "local" => ["nightstate", "jobs"],
+        "money" or "budgets" => ["money"],
+        "habits" => ["habits", "habitsToday"],
+        "fares" => ["deals"],
+        "security" => ["security"],
+        "pc" => ["pc"],
+        _ => DashPanels.Sources(id),
+    };
+
+    /// <summary>Gets a panel's data if it's due, and waits for it (Claude can ask about panels that aren't on screen).</summary>
+    public static async Task Need(string id)
+    {
+        Load();
+        var keys = KeysFor(id).ToList();
+        var asked = new List<Task>();
+        if (keys.Contains("weather") && Location() is { } home) asked.Add(Fetch("weather", TimeSpan.FromMinutes(20), () => Weather(home, main: true), false));
+        foreach (var k in DashPanels.Sources(id)) asked.Add(FetchFor(id, k, false));
+        if (keys.Contains("jobs") && NightShiftCli.FindExe() != null) asked.Add(Fetch("jobs", TimeSpan.FromSeconds(60), Jobs, false));
+        foreach (var (key, module, path, trim) in ModuleSources)
+            if (keys.Contains(key) && ModuleManager.Find(module) is { State: ModuleState.Running } host)
+                asked.Add(Fetch(key, TimeSpan.FromMinutes(2), async () => JsonNode.Parse(await ModuleApi.GetAsync(host, path)) is { } n ? trim(n) : null, false));
+        await Task.WhenAny(Task.WhenAll(asked), Task.Delay(TimeSpan.FromSeconds(20)));
+    }
+
+    static Task FetchFor(string id, string key, bool now)
     {
         if (key.StartsWith("m:"))
         {
             int cut = key.LastIndexOf(':');
             string symbol = key[2..cut], period = key[(cut + 1)..];
-            _ = Fetch(key, TimeSpan.FromMinutes(period == "1D" ? 3 : 15), () => Yahoo(symbol, period), now);
+            return Fetch(key, TimeSpan.FromMinutes(period == "1D" ? 3 : 15), () => Yahoo(symbol, period), now);
         }
-        else if (key == "ports") _ = Fetch(key, TimeSpan.FromSeconds(15), () => PortsWidget.Snapshot(DashPanels.Get("ports", "system") == "1"), now);
-        else if (DashPanels.Location(id) is { } p)
+        if (key == "ports") return Fetch(key, TimeSpan.FromSeconds(15), () => PortsWidget.Snapshot(DashPanels.Get("ports", "system") == "1"), now);
+        if (DashPanels.Location(id) is { } p)
         {
-            if (key.StartsWith("w:")) _ = Fetch(key, TimeSpan.FromMinutes(20), () => Weather(p, main: false), now);
-            else if (key.StartsWith("air:")) _ = Fetch(key, TimeSpan.FromMinutes(45), () => AirQualityWidget.Read(p), now);
-            else if (key.StartsWith("sun:")) _ = Fetch(key, TimeSpan.FromMinutes(30), () => Task.FromResult<JsonNode?>(SunWidget.Read(p)), now);
+            if (key.StartsWith("w:")) return Fetch(key, TimeSpan.FromMinutes(20), () => Weather(p, main: false), now);
+            if (key.StartsWith("air:")) return Fetch(key, TimeSpan.FromMinutes(45), () => AirQualityWidget.Read(p), now);
+            if (key.StartsWith("sun:")) return Fetch(key, TimeSpan.FromMinutes(30), () => Task.FromResult<JsonNode?>(SunWidget.Read(p)), now);
         }
+        return Task.CompletedTask;
     }
 
     /// <summary>Looks a company, fund, index or currency up by name (Yahoo Finance), for "Find another" in a Markets panel's menu.</summary>

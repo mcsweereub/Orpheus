@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Orpheus.Models;
 using Orpheus.Widgets;
@@ -20,6 +22,9 @@ public static partial class DashPanels
 
     /// <summary>Panels there's only ever one of: a second would show exactly the same thing.</summary>
     static readonly HashSet<string> Single = new() { "hero", "night", "money", "pc", "todo", "fares", "habits", "claude", "net", "local", "budgets", "security", "modules", "ports", "lights" };
+
+    /// <summary>Kinds that aren't on the dashboard until you add them. The page has the same list ("off" in dash.js and more.js).</summary>
+    static readonly HashSet<string> Extras = new() { "budgets", "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers" };
 
     public const int MaxExtra = 40;
 
@@ -207,6 +212,116 @@ public static partial class DashPanels
             try { tz = TimeZoneInfo.FindSystemTimeZoneById(c.Tz); } catch (TimeZoneNotFoundException) { tz = TimeZoneInfo.Local; }
             return (object)new { id = c.Id, city = c.City, offset = tz.GetUtcOffset(utc).TotalMinutes };
         }).ToList();
+    }
+
+    // ------------------------------------------------------------ changed from outside the page (Claude's tools, undo)
+
+    /// <summary>Panels, to-dos or notes text were changed somewhere other than the dashboard page.</summary>
+    public static event Action? Outside;
+
+    public static bool OnlyOne(string type) => Single.Contains(type);
+    public static bool Shown(string id) => TypeOf(id) != null && !Settings.Hidden.Contains(id) && (!Extras.Contains(id) || Settings.Order.Contains(id));
+
+    /// <summary>Every panel's place, including built-in ones that were never moved (as the page works it out).</summary>
+    public static List<string> FullOrder()
+    {
+        var o = Settings.Order.Where(i => TypeOf(i) != null).Distinct().ToList();
+        o.AddRange(Ids.Where(i => !o.Contains(i) && !Extras.Contains(i)).ToList());
+        return o;
+    }
+
+    /// <summary>A panel as it is now, for undoing: null if there's no such panel.</summary>
+    public static JsonNode? Capture(string id)
+    {
+        if (TypeOf(id) is not { } type) return null;
+        var order = FullOrder();
+        int at = order.IndexOf(id);
+        return new JsonObject
+        {
+            ["type"] = type, ["shown"] = Shown(id), ["next"] = at >= 0 && at + 1 < order.Count ? order[at + 1] : null, ["last"] = at >= 0 && at + 1 == order.Count,
+            ["own"] = JsonSerializer.SerializeToNode(Own(id)?.Settings ?? new()),
+            ["shared"] = JsonSerializer.SerializeToNode(id is "notes" or "countdown" ? Store(id).Settings : new()),
+            ["text"] = Text(id),
+        };
+    }
+
+    public static string? Text(string id) => TypeOf(id) == "notes" ? Get(id, "text") : null;
+
+    /// <summary>Takes a panel from one captured state to another, touching only what differs between them.</summary>
+    public static void Put(string id, JsonNode? from, JsonNode? to)
+    {
+        if (to == null) { Remove(id); Outside?.Invoke(); return; }
+        if (TypeOf(id) == null && (string?)to["type"] is { } type && Types.Contains(type)) Settings.Panels.Add(new WidgetConfig { Id = id, Type = type });
+        void Each(string part, Func<Dictionary<string, string>> where)
+        {
+            var a = from?[part] as JsonObject ?? new();
+            var b = to[part] as JsonObject ?? new();
+            foreach (var k in a.Select(x => x.Key).Union(b.Select(x => x.Key)).ToList())
+            {
+                string? was = (string?)a[k], want = (string?)b[k];
+                if (was == want) continue;
+                if (want == null) where().Remove(k); else where()[k] = want;
+            }
+        }
+        Each("own", () => MakeOwn(id).Settings);
+        if (id is "notes" or "countdown") Each("shared", () => Store(id).Settings);
+        if (from == null || (bool)from["shown"]! != (bool)to["shown"]! || (string?)from["next"] != (string?)to["next"])
+        {
+            var o = FullOrder();
+            o.Remove(id);
+            int at = (string?)to["next"] is { } next ? o.IndexOf(next) : -1;
+            if ((bool)to["shown"]! || !Extras.Contains(id)) o.Insert(at < 0 ? o.Count : at, id);
+            Settings.Order = o;
+            Settings.Hidden.Remove(id);
+            if (!(bool)to["shown"]! && !Extras.Contains(id)) Settings.Hidden.Add(id);
+        }
+        Clean(Settings);
+        ConfigService.Save();
+        Outside?.Invoke();
+    }
+
+    /// <summary>Shows a panel at a place among those shown (from 1; 0 = where it was, or last), or hides it.</summary>
+    public static void Place(string id, bool show, int place = 0)
+    {
+        var o = FullOrder();
+        Settings.Hidden.Remove(id);
+        if (!show) { if (Extras.Contains(id)) o.Remove(id); else Settings.Hidden.Add(id); }
+        else if (place > 0)
+        {
+            o.Remove(id);
+            var before = o.Where(i => !Settings.Hidden.Contains(i)).ElementAtOrDefault(place - 1);
+            o.Insert(before == null ? o.Count : o.IndexOf(before), id);
+        }
+        else if (!o.Contains(id)) o.Add(id);
+        Settings.Order = o;
+        ConfigService.Save();
+        Outside?.Invoke();
+    }
+
+    /// <summary>A new id for another panel of a kind.</summary>
+    public static string NewId(string type)
+    {
+        for (; ; )
+        {
+            var id = type + Guid.NewGuid().ToString("N")[..4];
+            if (TypeOf(id) == null) return id;
+        }
+    }
+
+    public static void Told() => Outside?.Invoke();
+
+    /// <summary>The to-do list the dashboard and the To-do widget share.</summary>
+    public static List<TodoWidget.TodoItem> Todos()
+    {
+        try { return JsonSerializer.Deserialize<List<TodoWidget.TodoItem>>(Store("todo").Settings.GetValueOrDefault("items", "[]")) ?? new(); }
+        catch (JsonException) { return new(); }
+    }
+
+    public static void SaveTodos(List<TodoWidget.TodoItem> items)
+    {
+        Store("todo").Settings["items"] = JsonSerializer.Serialize(items);
+        ConfigService.Save();
+        Outside?.Invoke();
     }
 
     /// <summary>A restored or hand-edited config: drop panels and options that aren't allowed.</summary>

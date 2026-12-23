@@ -366,6 +366,7 @@ document.addEventListener('click', (e) => {
   if (b.closest('#menu, dialog')) return; // they handle their own
   if (b.dataset.menu !== undefined) { const r = b.getBoundingClientRect(); return openMenu(r.left, r.bottom + 4, menuFor(b.closest('.card').dataset.id), b); }
   const d = b.dataset;
+  if (d.undo) return send({ t: 'undo', id: d.undo });
   if (d.do) return send(JSON.parse(d.do));
   if (d.todo !== undefined) return send({ t: 'todo', op: 'tick', i: +d.todo, text: loc.todo[+d.todo]?.text });
   if (d.drop !== undefined) return send({ t: 'todo', op: 'remove', i: +d.drop, text: loc.todo[+d.drop]?.text });
@@ -395,7 +396,7 @@ function onMessage(m) {
   if (m.t === 'data') { const had = usableKey(); src[m.key] = m.value; if (had !== usableKey()) place(); soon(); }
   else if (m.t === 'local') {
     if (m.key === 'setup' && Array.isArray(m.data?.panels)) m.data.panels = Object.fromEntries(m.data.panels.map((q) => [q.id, q]));
-    loc[m.key] = m.data ?? loc[m.key]; if (m.key === 'voice') voiceState(); if (['setup', 'modules', 'places'].includes(m.key)) place(); soon(); }
+    loc[m.key] = m.data ?? loc[m.key]; if (m.key === 'voice') voiceState(); if (m.key === 'changes') changed(loc.changes); if (['setup', 'modules', 'places'].includes(m.key)) place(); soon(); }
   else if (m.t === 'page') { st.page = m.page === 'today' ? 'today' : 'dashboard'; $('dashboard').hidden = st.page === 'today'; $('today').hidden = st.page !== 'today'; quiet(); drew = 0; scrollTo(0, 0); arrange(); layout(); draw(); cores(); }
   else if (m.t === 'showing') { st.showing = m.on; if (!m.on) quiet(); else soon(); }
   else if (m.t === 'found') found(m);

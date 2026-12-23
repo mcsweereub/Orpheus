@@ -29,7 +29,7 @@ public static class SessionIndex
     /// <summary>Test tool: another ~/.claude/projects.</summary>
     internal static string? TestRoot { get; set; }
 
-    static string Root
+    internal static string Root
     {
         get
         {
@@ -58,9 +58,10 @@ public static class SessionIndex
         List<string> folders;
         try { folders = Directory.Exists(Root) ? Directory.GetDirectories(Root).ToList() : new(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { yield break; }
-        foreach (var d in folders)
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in folders.Append(SessionArchive.Folder)) // the kept ones last: only those Claude Code has cleared
             foreach (var f in Files(d, "*.jsonl"))
-                if (Guid.TryParse(Path.GetFileNameWithoutExtension(f.Name), out _)) yield return f;
+                if (Guid.TryParse(Path.GetFileNameWithoutExtension(f.Name), out _) && seen.Add(f.Name)) yield return f;
     }
 
     static FileInfo[] Files(string folder, string pattern)
@@ -81,8 +82,13 @@ public static class SessionIndex
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { return null; }
     }
 
-    /// <summary>The session file for an id, or null if Claude Code hasn't saved one (or has cleaned it up).</summary>
-    public static string? ClaudeFile(string id)
+    /// <summary>The session file for an id: Claude Code's own, or the one kept for a project. Null if there's neither.</summary>
+    public static string? ClaudeFile(string id) => LiveFile(id) ?? SessionArchive.File(id);
+
+    /// <summary>Claude Code's name for the folder a working folder's sessions are saved in.</summary>
+    internal static string FolderName(string folder) => new(folder.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
+
+    internal static string? LiveFile(string id)
     {
         if (!Guid.TryParse(id, out var g)) return null;
         try { return Directory.Exists(Root) ? Directory.GetDirectories(Root).Select(d => Path.Combine(d, g + ".jsonl")).FirstOrDefault(File.Exists) : null; }

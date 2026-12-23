@@ -19,6 +19,8 @@ public sealed partial class DashView
     string? _downloading, _voiceError;
     double _progress;
     bool _micAllowed;
+    DateTime _askedAt;
+    string SessionKey => _ask.Session is { } s ? Orpheus.Sessions.SessionIndex.ClaudeKey(s) : "";
 
     static VoiceSettings Voice => ConfigService.Current.Voice;
 
@@ -68,7 +70,7 @@ public sealed partial class DashView
                 await Ask(text, S(m, "context", 1500));
                 return true;
             case "askstop": _ask.Stop(); return true;
-            case "askforget": _ask.Forget(); return true;
+            case "askforget": _ask.Forget(); _askedAt = default; return true;
             case "askopen":
                 _ask.Stop();
                 // Claude Code picks up the same conversation there, with its usual permission questions.
@@ -96,6 +98,8 @@ public sealed partial class DashView
 
     async Task Ask(string text, string context)
     {
+        _askedAt = DateTime.Now;
+        PostLocal("changes");
         var error = await _ask.Ask(text, context, answer => Post(new { t = "answer", text = answer }));
         Post(new { t = "answer", done = true, error });
     }

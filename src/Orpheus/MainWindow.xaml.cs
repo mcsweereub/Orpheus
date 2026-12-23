@@ -56,6 +56,9 @@ public partial class MainWindow : Window
         Loaded += (_, _) => UpdateMaximized();
         PreviewKeyDown += OnPreviewKeyDown;
         ConfigService.AppsChanged += RefreshRecent;
+        // Project sessions are kept for a year: hold on to them before Claude Code tidies up.
+        Loaded += async (_, _) => { await Task.Delay(TimeSpan.FromSeconds(20)); await Sessions.WorkProjects.KeepSessions(); };
+        DashPanels.Outside += () => { if (_dash == null) Dashboard.Build(); }; // otherwise the dashboard passes it on
         ModuleManager.ModulesChanged += RefreshModules;
         Loaded += (_, _) =>
         {
@@ -207,6 +210,9 @@ public partial class MainWindow : Window
     }
 
     public static MainWindow? Current => Application.Current.MainWindow as MainWindow;
+
+    /// <summary>The lights the dashboard is showing, if it is.</summary>
+    internal Widgets.LightsWidget? Lights => _dash?.Lights;
 
     /// <summary>The conversations open on the Claude and Local AI pages.</summary>
     public string? ClaudeSession => _claude?.SessionKey;

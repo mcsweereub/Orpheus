@@ -70,6 +70,7 @@ const swarmRows = () => [
   { t: 'Send when I stop talking', on: loc.voice.autoSend, f: () => setVoice('autoSend', !loc.voice.autoSend) },
   { t: 'Answer here, not on the Claude page', on: loc.voice.here, f: () => setVoice('here', !loc.voice.here) },
   { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },
+  null, { t: 'What Claude changed, and undo…', f: () => send({ t: 'changes' }) },
 ];
 const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => { st.arrange = !st.arrange; arrange(); topBar(); } }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
 function menuFor(id) {
