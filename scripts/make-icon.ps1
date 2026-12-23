@@ -1,5 +1,5 @@
-# Regenerates src/Orpheus/Assets/Orpheus.ico: a golden lyre (Orpheus's instrument) on a transparent background.
-# The same lyre is drawn in MainWindow.xaml's sidebar logo.
+﻿# Regenerates src/Orpheus/Assets/Orpheus.ico: a laurel wreath, deep red up to gold, on a transparent background.
+# Controls/LaurelLogo.cs draws the same shapes in the sidebar. Sizes up to 32 px get fewer, bigger leaves.
 # Pass -Preview <folder> to also write each size as a PNG.
 param([string]$Preview)
 Add-Type -AssemblyName System.Drawing
@@ -7,19 +7,27 @@ $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot '..\src\Orpheus\Assets\Orpheus.ico'
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
 
-function New-RoundedPath([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
-    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = $r * 2
-    $p.AddArc($x, $y, $d, $d, 180, 90)
-    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $p.CloseFigure()
-    return $p
+$outer = '#D23C3C', '#FF8A3D', '#FFD37A'
+$inner = '#8E2430', '#C4581F', '#D69A3C'
+
+function Ramp([string[]]$c, [double]$t) {
+    $t = [math]::Max(0.0, [math]::Min(0.9999, $t)) * ($c.Count - 1)
+    $i = [int][math]::Floor($t); $k = $t - $i
+    $a = [System.Drawing.ColorTranslator]::FromHtml($c[$i]); $b = [System.Drawing.ColorTranslator]::FromHtml($c[$i + 1])
+    [System.Drawing.Color]::FromArgb([int]($a.R + ($b.R - $a.R) * $k), [int]($a.G + ($b.G - $a.G) * $k), [int]($a.B + ($b.B - $a.B) * $k))
 }
 
-function C([int]$a, [int]$r, [int]$g, [int]$b) { [System.Drawing.Color]::FromArgb($a, $r, $g, $b) }
-function P([float]$x, [float]$y) { New-Object System.Drawing.PointF $x, $y }
+function Add-Leaf($g, [double]$x, [double]$y, [double]$angle, [double]$l, [double]$w, $color) {
+    $keep = $g.Save()
+    $g.TranslateTransform($x, $y); $g.RotateTransform($angle)
+    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $p.AddBezier([float]0, [float]0, [float]($l * .3), [float](-$w), [float]($l * .75), [float](-$w), [float]$l, [float]0)
+    $p.AddBezier([float]$l, [float]0, [float]($l * .75), [float]$w, [float]($l * .3), [float]$w, [float]0, [float]0)
+    $p.CloseFigure()
+    $brush = New-Object System.Drawing.SolidBrush $color
+    $g.FillPath($brush, $p)
+    $g.Restore($keep)
+}
 
 function New-IconPng([int]$size) {
     $bmp = New-Object System.Drawing.Bitmap $size, $size
@@ -27,53 +35,35 @@ function New-IconPng([int]$size) {
     $g.SmoothingMode = 'AntiAlias'
     $g.PixelOffsetMode = 'HighQuality'
     $g.Clear([System.Drawing.Color]::Transparent)
-    $s = $size / 256.0
-    $g.ScaleTransform($s, $s)
-    $small = $size -lt 32
+    $s = $size / 64.0 * 1.08 # the wreath reaches a little nearer the edge than its 64-unit box
+    $g.TranslateTransform([float]($size / 2), [float]($size / 2)); $g.ScaleTransform([float]$s, [float]$s); $g.TranslateTransform(-32, -31.5)
+    $small = $size -le 32
+    $n = if ($small) { 4 } else { 8 }
+    $r = if ($small) { 20.5 } else { 21 }
 
-    # No background: the lyre alone, enlarged to fill the icon (its shapes span about x 29-227, y 41-214).
-    $g.TranslateTransform(128, 128)
-    $g.ScaleTransform(1.22, 1.22)
-    $g.TranslateTransform(-128, -127.5)
-
-    $gold = New-Object System.Drawing.Drawing2D.LinearGradientBrush((P 0 44), (P 0 214), (C 255 255 231 150), (C 255 201 136 38))
-    $boost = if ($small) { 1.35 } else { 1.0 }
-
-    # Strings (drawn first so the crossbar and sound box sit over their ends).
-    if ($size -ge 32) {
-        $sp = New-Object System.Drawing.Pen ((C 255 224 194 122)), ([math]::Max(4.0, 1.1 / $s))
-        foreach ($x in 106, 117, 128, 139, 150) { $g.DrawLine($sp, $x, 82, $x + ($(128 - $x) * 0.12), 172) }
+    foreach ($side in 1, -1) {
+        $half = $g.Save()
+        if ($side -lt 0) { $g.TranslateTransform(64, 0); $g.ScaleTransform(-1, 1) }
+        if (-not $small) {
+            for ($i = 0; $i -lt 20; $i++) {
+                $a = (.52 + .8 * $i / 20) * [math]::PI; $b = (.52 + .8 * ($i + 1.05) / 20) * [math]::PI
+                $pen = New-Object System.Drawing.Pen (Ramp $inner ($i / 19)), 3.2
+                $g.DrawLine($pen, [float](32 + $r * [math]::Cos($a)), [float](33 + $r * [math]::Sin($a)), [float](32 + $r * [math]::Cos($b)), [float](33 + $r * [math]::Sin($b)))
+            }
+        }
+        for ($i = 0; $i -lt $n; $i++) {
+            $q = $i / ($n - 1)
+            $t = $(if ($small) { .53 + .66 * $q } else { .56 + .74 * $q }) * [math]::PI
+            $x = 32 + $r * [math]::Cos($t); $y = 33 + $r * [math]::Sin($t); $turn = $t * 180 / [math]::PI + 90
+            $l = $(if ($small) { 21 } else { 12.5 }) * (1 - .2 * $q)
+            if ($small) { Add-Leaf $g $x $y ($turn - 20) $l 5.6 (Ramp $outer $q) }
+            else { Add-Leaf $g $x $y ($turn + 34) ($l * .86) 2.7 (Ramp $inner $q); Add-Leaf $g $x $y ($turn - 34) $l 2.9 (Ramp $outer $q) }
+        }
+        $g.Restore($half)
     }
-
-    # Arms: they rise from the sound box, sweep outwards, and curl out at the tips.
-    $arm = New-Object System.Drawing.Pen $gold, (17 * $boost)
-    $arm.StartCap = 'Round'; $arm.EndCap = 'Round'; $arm.LineJoin = 'Round'
-    $left = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $left.AddBezier((P 100 176), (P 48 160), (P 38 104), (P 74 72))
-    $left.AddBezier((P 74 72), (P 82 64), (P 78 52), (P 64 50))
-    $right = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $right.AddBezier((P 156 176), (P 208 160), (P 218 104), (P 182 72))
-    $right.AddBezier((P 182 72), (P 174 64), (P 178 52), (P 192 50))
-    $g.DrawPath($arm, $left)
-    $g.DrawPath($arm, $right)
-
-    # Crossbar (the yoke).
-    $bar = New-Object System.Drawing.Pen $gold, (12 * $boost)
-    $bar.StartCap = 'Round'; $bar.EndCap = 'Round'
-    $g.DrawLine($bar, 70, 80, 186, 80)
-
-    # Sound box: a rounded bowl.
-    $box = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $box.AddLine(84, 166, 172, 166)
-    $box.AddBezier((P 172 166), (P 174 198), (P 154 214), (P 128 214))
-    $box.AddBezier((P 128 214), (P 102 214), (P 82 198), (P 84 166))
-    $box.CloseFigure()
-    $g.FillPath($gold, $box)
-    if (-not $small) {
-        # A darker sound hole gives the bowl some depth.
-        $hole = New-Object System.Drawing.SolidBrush (C 150 120 72 12)
-        $g.FillEllipse($hole, 116, 180, 24, 16)
-    }
+    $berry = New-Object System.Drawing.SolidBrush ([System.Drawing.ColorTranslator]::FromHtml('#FFF0CF'))
+    $rb = if ($small) { 5.6 } else { 3.8 }; $yb = if ($small) { 8.5 } else { 10 }
+    $g.FillEllipse($berry, [float](32 - $rb), [float]($yb - $rb), [float](2 * $rb), [float](2 * $rb))
 
     $g.Dispose()
     $ms = New-Object System.IO.MemoryStream

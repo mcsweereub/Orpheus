@@ -16,25 +16,25 @@ function clocks() {
 }
 
 Object.assign(P, {
-  clock: { n: 'Clock', s: [4, 4, 5], off: 1, draw: (q) => ({ r: `<span>${greeting()}</span>`, b: `<div class="fit"><div class="clk"><span class="v" data-clock="${q.id}">${hms(q.s.secs === '1', q.s.h12 === '1')}</span><small>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></div>` }) },
-  apps: { n: 'Quick launch', s: [4, 6, 6], off: 1, open: 'Apps', draw(q) {
+  clock: { n: 'Clock', off: 1, draw: (q) => ({ r: `<span>${greeting()}</span>`, b: `<div class="fit"><div class="clk"><span class="v" data-clock="${q.id}">${hms(q.s.secs === '1', q.s.h12 === '1')}</span><small>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></div>` }) },
+  apps: { n: 'Quick launch', off: 1, open: 'Apps', draw(q) {
     const src = q.s.source || 'favourites', v = loc.apps?.[src];
     if (!v) return { b: none('Loading…') };
     if (!v.length) return { b: none(src === 'favourites' ? 'Pin apps on the Apps page (right-click one there) and they show here.' : 'Launch some apps and they’ll show here.', act({ t: 'open', page: 'Apps' }, 'Open Apps')) };
     return { r: `<span>${{ favourites: 'pinned', recent: 'recent', most: 'most used' }[src]}</span>`, b: `<div class="apps">${v.map((a) => `<button data-do="${esc(JSON.stringify({ t: 'launch', id: a.id }))}" title="${esc(a.name)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<i>${esc((a.name || '?')[0].toUpperCase())}</i>`}<span>${esc(a.name)}</span></button>`).join('')}</div>` };
   } },
-  search: { n: 'Web search', s: [6, 6, 8], off: 1, short: 1, draw(q) {
+  search: { n: 'Web search', off: 1, short: 1, draw(q) {
     const e = (loc.setup.engines || []).find((x) => x.key === (q.s.engine || 'google'));
     return { b: `<div class="mid1"><input id="web-${q.id}" data-web="${q.id}" type="search" placeholder="Search ${esc(e?.name || 'the web')} and press Enter" aria-label="Search the web" maxlength="400"></div>` };
   } },
-  calendar: { n: 'Calendar', s: [4, 6, 5], off: 1, tall: 1, draw(q) {
+  calendar: { n: 'Calendar', off: 1, tall: 1, draw(q) {
     const by = st.cal[q.id] || 0, now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + by, 1), lead = (m.getDay() + 6) % 7, n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     const ev = {}; for (const e of loc.events) (ev[e.date] ||= []).push(e.title || 'Event');
     let c = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<span class="faint">${d}</span>`).join('') + '<i></i>'.repeat(lead);
     for (let d = 1; d <= n; d++) { const k = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; c += `<b class="${!by && d === now.getDate() ? 'now' : ''} ${ev[k] ? 'ev1' : ''}" ${ev[k] ? `title="${esc(ev[k].join(', '))}"` : ''}>${d}</b>`; }
     return { r: `<button data-call="cal" data-id="${q.id}" data-by="-1" aria-label="Earlier month">‹</button><button class="plain" data-call="cal" data-id="${q.id}" data-by="0" title="Back to this month">${m.toLocaleDateString('en-GB', { month: 'long', year: m.getFullYear() === now.getFullYear() ? undefined : 'numeric' })}</button><button data-call="cal" data-id="${q.id}" data-by="1" aria-label="Later month">›</button>`, b: `<div class="cal v">${c}</div>` };
   } },
-  sun: { n: 'Daylight', s: [4, 6, 5], off: 1, draw(q) {
+  sun: { n: 'Daylight', off: 1, draw(q) {
     if (!q.place) return { b: none('Set your town to see its daylight.', act({ t: 'location', id: q.id }, 'Set location', 'go')) };
     const d = get(q.src[0]); if (!d) return { b: wait(q.src[0]) };
     const now = Date.now(), up = d.rise && now >= d.rise && now < d.set;
@@ -43,7 +43,7 @@ Object.assign(P, {
     return { r: `<button class="plain" data-do="${esc(JSON.stringify({ t: 'location', id: q.id }))}" title="Change location">${esc(q.place)}</button>`, b: `<div class="line1"><span class="big v">${top}</span><span class="sub clip">${sub}</span></div>` + ch('s', 'The sun’s height through today'),
       c: { s: { k: 'sun', alt: d.alt, now: (now - midnight()) / HOUR, rise: d.rise ? [(d.rise - midnight()) / HOUR, hm(d.rise)] : null, set: d.set ? [(d.set - midnight()) / HOUR, hm(d.set)] : null } } };
   } },
-  air: { n: 'Air and pollen', s: [4, 6, 5], off: 1, draw(q) {
+  air: { n: 'Air and pollen', off: 1, draw(q) {
     if (!q.place) return { b: none('Set your town to see its air quality.', act({ t: 'location', id: q.id }, 'Set location', 'go')) };
     const d = get(q.src[0]); if (!d) return { b: wait(q.src[0]) };
     if (d.aqi === null) return { b: none('No air quality readings for this place.') };
@@ -53,29 +53,29 @@ Object.assign(P, {
       b: `<div class="line1"><span class="big v">${int(d.aqi)}</span><b class="${band[2]}">${band[1]}</b><span class="faint clip">PM2.5 ${int(d.pm25)}, NO₂ ${int(d.no2)}, ozone ${int(d.o3)} µg/m³</span></div>` + ch('p', pol.length ? 'Pollen today' : 'Air quality through today') + `<div class="faint">${pol.length ? 'pollen at today’s peak' : 'air quality index through today; no pollen'}</div>`,
       c: { p: pol.length ? { k: 'hbar', max: 1, r: pol.slice(0, 4).map((p) => ({ n: p.name, v: p.fill, t: p.band, c: p.fill > .5 ? 'var(--down)' : p.fill > .25 ? 'var(--warn)' : 'var(--up)' })) } : v.length > 1 ? { k: 'line', s: [{ n: 'Index', v, c: 'var(--c1)' }], area: 1, ends: false, min: 0, x: ['00:00', '12:00', '23:00'], xt: (i) => String(i).padStart(2, '0') + ':00' } : null } };
   } },
-  security: { n: 'Security', s: [4, 6, 5], off: 1, open: 'module:guardian', mod: 'guardian', draw: () => fromModule('guardian', 'security', (d) => {
+  security: { n: 'Security', off: 1, open: 'module:guardian', mod: 'guardian', draw: () => fromModule('guardian', 'security', (d) => {
     const bad = d.lines.some((l) => l.level === 'bad');
     return { b: `<div class="line1"><span class="mid ${bad ? 'down' : d.lines.length ? 'warn' : 'up'}">${bad ? 'Needs attention' : d.lines.length ? 'Worth a look' : d.level === 'unknown' ? 'Not checked yet' : 'All clear'}</span></div><div class="list">${d.lines.map((l) => `<div class="row"><i class="dot ${l.level === 'bad' ? 'down' : 'warn'}"></i><span class="clip" title="${esc(l.text)}">${esc(l.text)}</span></div>`).join('') || '<span class="sub">Guardian has nothing to report.</span>'}</div>` };
   }) },
-  modules: { n: 'Modules', s: [4, 6, 5], off: 1, draw: () => ({ r: `<span>${loc.modules.filter((m) => m.state === 'running').length} running</span>`, b: loc.modules.length ? `<div class="list">${loc.modules.map((m) => `<div class="row"><i class="dot ${m.state === 'running' ? 'up' : m.state === 'starting' ? 'warn' : ''}"></i><button class="plain clip" data-do="${esc(JSON.stringify({ t: 'open', page: 'module:' + m.id }))}">${esc(m.name)}</button><span class="faint">${esc(m.state)}</span>${m.state === 'running' ? act({ t: 'stop', id: m.id }, 'Stop') : m.state === 'starting' ? '' : act({ t: 'start', id: m.id }, 'Start')}</div>`).join('')}</div>` : none('No modules yet.', act({ t: 'addmodule' }, 'Add a module')) }) },
-  ports: { n: 'Docker and ports', s: [4, 6, 6], off: 1, tall: 1, draw(q) {
+  modules: { n: 'Modules', off: 1, draw: () => ({ r: `<span>${loc.modules.filter((m) => m.state === 'running').length} running</span>`, b: loc.modules.length ? `<div class="list">${loc.modules.map((m) => `<div class="row"><i class="dot ${m.state === 'running' ? 'up' : m.state === 'starting' ? 'warn' : ''}"></i><button class="plain clip" data-do="${esc(JSON.stringify({ t: 'open', page: 'module:' + m.id }))}">${esc(m.name)}</button><span class="faint">${esc(m.state)}</span>${m.state === 'running' ? act({ t: 'stop', id: m.id }, 'Stop') : m.state === 'starting' ? '' : act({ t: 'start', id: m.id }, 'Start')}</div>`).join('')}</div>` : none('No modules yet.', act({ t: 'addmodule' }, 'Add a module')) }) },
+  ports: { n: 'Docker and ports', off: 1, tall: 1, draw(q) {
     const d = get('ports'); if (!d) return { b: wait('ports', 'Looking…') };
     return { r: `<span>${plural(d.ports.length, 'port')}</span>`, b: `<div class="list"><div class="faint">Docker: ${d.docker ? d.docker.length + ' running' : esc(d.note)}</div>${(d.docker || []).map((c) => `<div class="row" title="${esc(c.status)}"><i class="dot up"></i><span class="clip">${esc(c.name)}</span><span class="faint">${esc(c.ports)}</span></div>`).join('')}${d.ports.map((p) => `<div class="row">${p.where === 'network only' ? `<span class="v pt">${p.port}</span>` : `<button class="plain v pt" data-do='{"t":"port","port":${+p.port}}' title="Open localhost:${+p.port} in your browser">${p.port}</button>`}<span class="clip">${esc(p.who)}</span><span class="faint">${p.where === 'local only' ? 'this PC only' : 'open to the network'}</span></div>`).join('')}</div>` };
   } },
-  lights: { n: 'Smart lights', s: [4, 6, 6], off: 1, tall: 1, draw() {
+  lights: { n: 'Smart lights', off: 1, tall: 1, draw() {
     const d = loc.lights; if (!d) return { b: none('Looking for your lights…') };
     if (!d.lights.length) return { b: none('Control Calex and Smart Life bulbs over your own Wi-Fi.', act({ t: 'light', op: 'setup' }, 'Set up', 'go')) };
     const on = d.lights.filter((l) => l.on).length, L = (l, op, value) => esc(JSON.stringify({ t: 'light', light: l.id, op, value }));
     return { r: `<span>${on ? on + ' on' : 'all off'}</span><button data-do='${JSON.stringify({ t: 'light', light: '', op: 'power', value: on ? 0 : 1 })}'>${on ? 'All off' : 'All on'}</button>`,
       b: `<div class="list">${d.lights.map((l) => `<div class="light ${l.on && l.ok ? '' : 'dim'}"><div class="row"><i class="dot" style="background:${esc(l.colour)}"></i><span class="clip">${esc(l.name)}</span><span class="faint">${esc(l.note)}</span><button role="switch" aria-checked="${l.on}" aria-label="${esc(l.name)}" class="sw" data-do="${L(l, 'power', l.on ? 0 : 1)}" ${l.ok ? '' : 'disabled'}><i></i></button></div>${l.on && l.ok ? `<input type="range" min="1" max="100" value="${l.level}" data-light="${esc(l.id)}" aria-label="${esc(l.name)} brightness"><div class="sws">${d.swatches.map((s, i) => `<button style="background:${esc(s.colour)}" title="${esc(s.name)}" aria-label="${esc(l.name)}: ${esc(s.name)}" data-do="${L(l, 'colour', i)}"></button>`).join('')}</div>` : ''}</div>`).join('')}</div>` };
   } },
-  notes: { n: 'Quick note', s: [4, 6, 5], off: 1, open: 'Notes', draw: (q) => ({ r: '<span>saves as you type</span>', b: `<textarea class="note" id="note-${q.id}" data-note="${q.id}" placeholder="Jot something down" aria-label="Note" maxlength="100000"></textarea>`, after(el) { const t = el.querySelector('textarea'); if (t !== document.activeElement && !t.__due && t.value !== (q.text || '')) t.value = q.text || ''; } }) },
-  countdown: { n: 'Countdown', s: [3, 4, 4], off: 1, name: (q) => q.s.title || 'Countdown', draw(q) {
+  notes: { n: 'Quick note', off: 1, open: 'Notes', draw: (q) => ({ r: '<span>saves as you type</span>', b: `<textarea class="note" id="note-${q.id}" data-note="${q.id}" placeholder="Jot something down" aria-label="Note" maxlength="100000"></textarea>`, after(el) { const t = el.querySelector('textarea'); if (t !== document.activeElement && !t.__due && t.value !== (q.text || '')) t.value = q.text || ''; } }) },
+  countdown: { n: 'Countdown', off: 1, name: (q) => q.s.title || 'Countdown', draw(q) {
     if (!q.s.date) return { b: none('Count down to something.', `<button class="go" data-call="event" data-id="${q.id}">Set the event</button>`) };
     const d = Math.round((new Date(q.s.date + 'T00:00') - midnight()) / DAY), a = Math.abs(d);
     return { b: `<div class="fit"><div class="clk"><span class="v">${d ? int(a) : 'Today'}</span><small>${d ? (a === 1 ? 'day' : 'days') + (d < 0 ? ' ago' : '') + ', ' : ''}${dm(q.s.date + 'T00:00', 1)}</small></div></div>` };
   } },
-  numbers: { n: 'Key numbers', s: [12, 12, 24], off: 1, short: 1, draw(q) {
+  numbers: { n: 'Key numbers', off: 1, short: 1, draw(q) {
     const c = {}, one = (n, v, d, k) => `<div class="kn"><span class="sub clip">${esc(n)}</span><div class="line1"><b class="mid v">${v}</b>${d}</div>${k ? ch(k) : ''}</div>`;
     const items = q.s.items.split(',').map((s, i) => { const m = get(`m:${s}:1M`); if (!m) return one(symbolName(s), '–', '', ''); const p = (m.price / m.from - 1) * 100; c['k' + i] = { k: 'spark', n: symbolName(s), v: m.v, c: 'var(--c1)', f: (x) => x.toLocaleString('en-GB', { maximumFractionDigits: x < 20 ? 4 : 0 }) }; return one(symbolName(s), m.price.toLocaleString('en-GB', { maximumFractionDigits: m.price < 20 ? 4 : 0 }), `<span class="v ${tone(p)}">${pct(p, 1)}</span>`, 'k' + i); });
     const pc = (get('pc') || []).slice(-60), l = pc[pc.length - 1];
@@ -83,7 +83,6 @@ Object.assign(P, {
     return { r: '<span>markets: this month</span>', b: `<div class="kns">${items.join('')}</div>`, c };
   } },
 });
-P.net.short = 0;
 
 // The sun's height through the day: above the line it's up.
 F.sun = (el, d) => {

@@ -46,6 +46,34 @@ public static class ChartColors
     /// <summary>A partner for a theme that only has one accent: its hue turned a fifth of the way round.</summary>
     public static Color SecondAccent(Color accent, bool light) => FromOklch(light ? 0.52 : 0.76, 0.16, Hue(accent, 240) + 70);
 
+    /// <summary>
+    /// The colour for the one thing to look at first: straight across the wheel from the middle of the two accents, so it's
+    /// at least 90 degrees from both, and light (or dark) enough to read as a headline.
+    /// </summary>
+    public static Color ThirdAccent(Color accent, Color accent2, Color bg, bool light)
+    {
+        double x = Hsl(accent), y = Hsl(accent2), mid = x + ((y - x + 540) % 360 - 180) / 2, h = (mid + 540) % 360;
+        Color c = default;
+        foreach (var l in light ? new[] { .36, .32, .28, .24, .2 } : [.62, .66, .7, .75, .8, .85])
+        {
+            c = FromHsl(h, light ? .9 : .85, l);
+            if (DesignTokens.Contrast(c, bg) >= (light ? 6 : 8)) break;
+        }
+        return c;
+    }
+
+    static double Hsl(Color c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0, max = Math.Max(r, Math.Max(g, b)), d = max - Math.Min(r, Math.Min(g, b));
+        return d == 0 ? 210 : 60 * (max == r ? ((g - b) / d + 6) % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4);
+    }
+
+    static Color FromHsl(double h, double s, double l)
+    {
+        byte Ch(double n) { double k = (n + h / 30) % 12, a = s * Math.Min(l, 1 - l); return (byte)Math.Round(255 * (l - a * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1)))); }
+        return Color.FromRgb(Ch(0), Ch(8), Ch(4));
+    }
+
     /// <summary>1 or more: these two can be told apart by everyone the check covers.</summary>
     public static double Apart(Color a, Color b)
     {

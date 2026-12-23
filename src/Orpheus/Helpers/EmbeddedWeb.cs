@@ -164,6 +164,9 @@ public static class EmbeddedWeb
 
         // Design version 3: a second accent and graph colours that can be told apart.
         vars["--hub-accent-2"] = Hex(r["Accent2Brush"]);
+        vars["--hub-accent-3"] = Hex(r["Accent3Brush"]);
+        vars["--hub-bg-effect"] = r["BgEffect"] as string ?? "none";
+        vars["--hub-bg-strength"] = (r["BgEffectStrength"] is double st ? st : 0.11).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
         vars["--hub-accent-gradient"] = "linear-gradient(135deg, var(--hub-accent), var(--hub-accent-2))";
         vars["--hub-chart-1"] = Hex(r["Chart1Brush"]);
         vars["--hub-chart-2"] = Hex(r["Chart2Brush"]);

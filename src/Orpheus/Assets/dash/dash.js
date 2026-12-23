@@ -6,8 +6,8 @@ const host = window.chrome && window.chrome.webview;
 const send = (m) => host && host.postMessage(m);
 const $ = (id) => document.getElementById(id);
 
-const src = {}, loc = { setup: {}, modules: [], todo: [], events: [], notes: [], places: [], speed: {}, apps: null, lights: null, voice: {} };
-const st = { page: 'dashboard', showing: true, voice: 'idle', arrange: false, tier: 'm', qa: null, cal: {} };
+const src = {}, loc = { setup: { spots: {} }, modules: [], todo: [], events: [], notes: [], places: [], speed: {}, apps: null, lights: null, voice: {} };
+const st = { page: 'dashboard', showing: true, voice: 'idle', arrange: false, trial: null, tier: 'm', qa: null, cal: {}, later: new Set() };
 const get = (k) => src[k]?.data ?? null;
 const DAY = 864e5, HOUR = 36e5;
 
@@ -62,10 +62,15 @@ function fromModule(id, key, build) {
 const ticks = (t, period, n = 4) => Array.from({ length: n }, (_, i) => { const d = t[Math.round(i * (t.length - 1) / (n - 1))] * 1000; return period === '1D' ? hm(d) : period === '5Y' ? String(new Date(d).getFullYear()) : period === '1Y' ? new Date(d).toLocaleDateString('en-GB', { month: 'short' }) : dm(d); });
 const stamp = (t, period) => (i) => { const d = (t[Math.min(i, t.length - 1)] || 0) * 1000; return period === '1D' || period === '1W' ? new Date(d).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : dm(d, period === '1Y' || period === '5Y'); };
 
-// ------------------------------------------------------------ panels: s = [laptop columns of 12, small-window columns of 12, ultrawide columns of 24]
+// ------------------------------------------------------------ panels (w: a usual width that isn't the common one; see layout.js)
 const P = {
-  hero: { n: 'Orpheus', s: [8, 8, 10], cls: 'hero', raw: 1, tall: 1 },
-  weather: { n: 'Weather', s: [4, 4, 6], tall: 1, draw(q) {
+  hero: { n: 'The Swarm', cls: 'hero', raw: 1 },
+  focus: { n: 'Needs you', cls: 'focus', draw() {
+    const all = focusList(), v = all.filter((x) => !st.later.has(x.a)), x = v[0];
+    if (!x) return { b: `<div class="fh" style="--n:18">${all.length ? 'That can all wait.' : 'Nothing needs you.'}</div><p>${all.length ? `${plural(all.length, 'thing')} put off for now` : esc(calm())}</p><div class="acts">${all.length ? '<button data-ui="unlater">Show them again</button>' : act({ t: 'open', page: 'Today' }, 'See today')}</div>` };
+    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="clip">${esc(x.b)}</p><div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>` };
+  } },
+  weather: { n: 'Weather', tall: 1, draw(q) {
     const k = q.src[0] || 'weather', w = get(k), place = q.place;
     if (!place) return { b: none('Set your town to see the weather here and on Today.', act({ t: 'location', id: q.id }, 'Set location', 'go')) };
     if (!w) return { b: wait(k) };
@@ -74,7 +79,7 @@ const P = {
       b: `<div class="line1"><span class="big v">${Math.round(w.current.temperature_2m)}°</span><span class="sub clip">${sky(w.current.weather_code)}${rain !== null ? `. Rain likely ${rain === new Date().getHours() ? 'now' : at24(rain)}` : ', no rain likely today'}</span></div>` + ch('week', 'Seven day forecast: low and high temperature, and chance of rain') + '<div class="faint">right: chance of rain</div>',
       c: { week: { k: 'range', temp: 1, axis: false, right: 1, min: Math.min(...d.temperature_2m_min) - 5, max: Math.max(...d.temperature_2m_max) + 5, f: (v) => Math.round(v) + '°', r: d.time.map((t, i) => { const r = d.precipitation_probability_max[i] ?? 0; return { n: i ? new Date(t).toLocaleDateString('en-GB', { weekday: 'short' }) : 'Today', lo: d.temperature_2m_min[i], hi: d.temperature_2m_max[i], t: r + '%', tc: r >= 50 ? 'var(--text)' : 'var(--faint)' }; }) } } };
   } },
-  market: { n: 'Markets', s: [5, 6, 8], draw(q) {
+  market: { n: 'Markets', draw(q) {
     const { symbol, mp } = q.s, list = loc.setup.markets || [], k = `m:${symbol}:${mp}`, m = get(k), known = list.some((x) => x.symbol === symbol);
     const h = q.s.label ? undefined : `<select aria-label="Market" data-pick="${q.id}">${(known ? list : [{ symbol, name: q.s.name || symbol }, ...list]).map((x) => `<option value="${esc(x.symbol)}" ${x.symbol === symbol ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="?">Find another…</option></select>`;
     if (!m) return { h, r: chips(q, 'mp'), b: wait(k) };
@@ -82,7 +87,7 @@ const P = {
     return { h, r: chips(q, 'mp'), b: `<div class="line1"><span class="big v">${f(m.price)}</span><span class="v ${tone(c)}">${pct(c)}</span><span class="faint clip">${SPAN[mp]}</span></div>` + ch('m', 'Price ' + SPAN[mp]),
       c: { m: { k: 'line', s: [{ n: '', v: m.v, c: 'var(--c1)' }], area: 1, ends: false, f, x: ticks(m.t, mp), xt: stamp(m.t, mp) } } };
   } },
-  fx: { n: 'Exchange rates', s: [4, 6, 6], name: (q) => q.s.pairs.split(',').every((p) => p.startsWith('GBP')) ? 'Pound against' : 'Exchange rates', draw(q) {
+  fx: { n: 'Exchange rates', name: (q) => q.s.pairs.split(',').every((p) => p.startsWith('GBP')) ? 'Pound against' : 'Exchange rates', draw(q) {
     const p = q.s.fp, ps = q.s.pairs.split(','), one = ps.every((x) => x.slice(0, 3) === ps[0].slice(0, 3)), nm = (x) => one ? x.slice(3) : x.slice(0, 3) + '/' + x.slice(3), r = chips(q, 'fp');
     const ms = ps.map((x) => get(`m:${x}=X:${p}`)), miss = ms.findIndex((m) => !m);
     if (miss >= 0) return { r, b: wait(`m:${ps[miss]}=X:${p}`) };
@@ -91,7 +96,7 @@ const P = {
     return { r, b: `<div class="line1" style="gap:1.3em">${ps.map((x, i) => `<span class="key"><i style="background:var(--c${i + 1})"></i>${nm(x)} <b class="v" style="color:var(--text)">${rate(ms[i].price)}</b></span>`).join('')}${ps.length < 3 ? `<span class="faint clip">change ${SPAN[p]}</span>` : ''}</div>` + ch('x', 'Change in each rate') + conv,
       c: { x: { k: 'line', s: ps.map((x, i) => ({ n: nm(x), v: rel(ms[i]), c: `var(--c${i + 1})` })), f: (v) => (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) < 10 ? 1 : 0) + '%', ref: { v: 0, n: '' }, x: ticks(t, p), xt: stamp(t, p) } } };
   } },
-  night: { n: 'Night Shift', s: [3, 4, 6], open: 'module:nightshift', has: () => get('jobs') || mod('nightshift'), draw() {
+  night: { n: 'Night Shift', open: 'module:nightshift', has: () => get('jobs') || mod('nightshift'), draw() {
     if (!get('jobs')) return { b: wait('jobs') };
     const j = running(), q = jobs().filter((x) => x.status === 'queued').length, m = toMerge().length, bt = j?.budget?.turns;
     const top = j ? `<div class="line1"><b class="clip">#${esc(j.id)} ${esc(jobTitle(j))}</b><span class="faint" style="margin-left:auto">${j.turns ? `step ${j.turns}${bt ? ' of ' + bt : ''}` : 'just started'}</span></div>${bt ? `<div class="prog"><i style="width:${Math.min(100, 100 * j.turns / bt)}%"></i></div>` : ''}`
@@ -99,65 +104,71 @@ const P = {
     return { r: keyOf(['Claude', 'c1'], ['Local', 'c2']), b: top + ch('j', 'Jobs finished each day this week'),
       c: { j: { k: 'bars', x: dayNames(7, { weekday: 'short' }), s: [{ n: 'Claude', v: byDay(7, (x) => localJob(x) || x.status !== 'done' ? 0 : 1), c: 'var(--c1)' }, { n: 'Local', v: byDay(7, (x) => localJob(x) && x.status === 'done' ? 1 : 0), c: 'var(--c2)' }] } } };
   } },
-  money: { n: 'Spending this month', s: [4, 4, 6], open: 'module:finigan', mod: 'finigan', draw: () => fromModule('finigan', 'money', (d) => {
+  money: { n: 'Spending this month', open: 'module:finigan', mod: 'finigan', draw: () => fromModule('finigan', 'money', (d) => {
     if (d.empty || !d.pace) return { b: none('Finigan has no transactions yet. Import a statement there first.', act({ t: 'open', page: 'module:finigan' }, 'Open Finigan')) };
     const me = d.pace.map((p) => p.actual).filter((v) => v !== null).map((v) => v / 100), us = d.pace.map((p) => p.typical), typ = us.every((v) => v !== null) ? us.map((v) => v / 100) : null, left = d.left_to_spend;
     return { r: d.days_old > 7 ? `<span>data to ${dm(d.last_date)}</span>` : '', b: `<div class="line1"><span class="big v">${gbp((d.kpis?.spend || 0) / 100)}</span><span class="sub clip">by day ${d.day}${left !== null && left !== undefined ? (left >= 0 ? `, ${gbp(left / 100)} left` : `, ${gbp(-left / 100)} over`) : ''}</span></div>` + ch('p', 'Spending so far this month against a usual month'),
       c: { p: me.length < 2 ? null : { k: 'line', s: [{ n: 'Now', v: me, c: 'var(--c1)', len: d.pace.length, w: 2.6, solid: 1 }].concat(typ ? [{ n: 'Usual', v: typ, c: 'var(--sub)', w: 1.6 }] : []), area: 1, min: 0, f: gbp, x: ['1st', '10th', '20th', d.pace.length === 31 ? '31st' : d.pace.length + 'th'], xt: (i) => 'Day ' + (i + 1) } } };
   }) },
-  pc: { n: 'This PC', s: [4, 4, 3], draw() {
+  pc: { n: 'This PC', draw() {
     const from = Date.now() / 1000 - 3600, v = (get('pc') || []).filter((p) => p[0] > from);
     if (!v.length) return { b: none('Taking the first readings…') };
     const last = v[v.length - 1], row = (n, i) => `<div class="pcrow"><span class="sub">${n}</span><b class="v">${last[i]}%</b>${ch('p' + i, `${n} over the last hour`)}</div>`;
     const c = {}; if (v.length > 1) [1, 2, 3].forEach((i) => { c['p' + i] = { k: 'spark', n: ['', 'Processor', 'Memory', 'Disk'][i], min: 0, max: 100, v: v.map((p) => p[i]), c: `var(--c${i})`, f: (x) => int(x) + '%' }; });
     return { r: '<span>last hour</span>', b: row('CPU', 1) + row('Memory', 2) + row('Disk', 3), c };
   } },
-  todo: { n: 'To do', s: [4, 4, 3], draw(q) {
+  todo: { n: 'To do', draw(q) {
     const items = loc.todo.map((x, i) => ({ ...x, i })).filter((x) => q.s.hidedone !== '1' || !x.done).sort((a, b) => a.done - b.done);
     const ev = loc.events.map((e) => ({ ...e, d: Math.round((new Date(e.date + 'T00:00') - midnight()) / DAY) })).filter((e) => e.d >= 0).sort((a, b) => a.d - b.d).slice(0, 2);
     return { r: ev.length ? '' : '', b: `<div class="list">${items.map((x) => `<div class="td"><label><input type="checkbox" ${x.done ? 'checked' : ''} data-todo="${x.i}"><span>${esc(x.text)}</span></label><button data-drop="${x.i}" aria-label="Remove ${esc(x.text)}" title="Remove">×</button></div>`).join('') || '<span class="faint">Nothing to do.</span>'}</div>${ev.map((e) => `<div class="ev"><span>${esc(e.title || 'Event')}</span><span class="faint">${e.d === 0 ? 'today' : e.d === 1 ? 'tomorrow' : 'in ' + e.d + ' days'}</span></div>`).join('')}<input id="newtodo" placeholder="Add something and press Enter" aria-label="Add a to-do" maxlength="300">` };
   } },
-  fares: { n: 'Flight deals', s: [4, 4, 4], open: 'module:dealer', mod: 'dealer', draw: () => fromModule('dealer', 'deals', (d) => {
+  fares: { n: 'Flight deals', open: 'module:dealer', mod: 'dealer', draw: () => fromModule('dealer', 'deals', (d) => {
     const v = d.filter((x) => x.price > 0 && x.baseline > 0).slice(0, 5);
     if (!v.length) return { b: none('No deals below the usual price right now.') };
     return { r: '<span>line: the usual price</span>', b: ch('f', 'Today’s fares against the usual price'), c: { f: { k: 'hbar', max: 108, r: v.map((x) => ({ n: String(x.destination || '?').slice(0, 14), v: 100 * x.price / x.baseline, goal: 100, t: cash(x.price, x.currency || 'GBP'), c: x.price / x.baseline < .6 ? 'var(--c1)' : 'var(--c3)' })) } } };
   }) },
-  habits: { n: 'Habits', s: [4, 4, 5], open: 'module:momentum', mod: 'momentum', draw: () => fromModule('momentum', 'habits', (d) => {
+  habits: { n: 'Habits', open: 'module:momentum', mod: 'momentum', draw: () => fromModule('momentum', 'habits', (d) => {
     const S = { met: 1, partial: .5 }, v = (d.habits || []).filter((h) => (h.recent || []).length > 1).slice(0, 6);
     if (!v.length) return { b: none('No habits yet.', act({ t: 'open', page: 'module:momentum' }, 'Open Momentum')) };
     const n = Math.max(...v.map((h) => h.recent.length)), left = habitsLeft();
     return { r: `<span>${left ? left + ' left today' : 'current streak'}</span>`, b: ch('h', 'Habits over the last two weeks'), c: { h: { k: 'heat', x: [dm(midnight(1 - n)), 'today'], xt: (i) => dm(midnight(i - n + 1)), vf: (x) => x === 1 ? 'done' : x ? 'partly' : 'not done',
       r: v.map((h) => ({ n: String(h.habit?.name || h.name || '').slice(0, 14), t: h.streak ? `${h.streak} ${h.streak_unit || 'days'}` : '', v: h.recent.map((r) => S[typeof r === 'string' ? r : r.state || r.status] || 0) })) } } };
   }) },
-  claude: { n: 'Claude spend', s: [4, 6, 4], has: () => get('jobs'), draw() {
+  claude: { n: 'Claude spend', has: () => get('jobs'), draw() {
     const v = byDay(14, (j) => localJob(j) ? 0 : j.cost_usd || 0), all = jobs().reduce((a, j) => a + (localJob(j) ? 0 : j.cost_usd || 0), 0), u = get('nightstate')?.usage, sum = v.slice(-7).reduce((a, b) => a + b, 0);
     return { r: `<span>${u?.seven_day !== undefined && u.seven_day !== null ? Math.round(u.seven_day * 100) + '% of this week’s limit' : '14 days'}</span>`, b: `<div class="line1"><span class="mid v">$${sum.toFixed(2)}</span><span class="faint clip">Night Shift, last 7 days. $${all.toFixed(0)} all time</span></div>` + ch('s', 'Night Shift’s Claude spend by day, at API prices'),
       c: { s: { k: 'bars', x: dayNames(14, { day: 'numeric' }), full: dayNames(14, { day: 'numeric', month: 'short' }), s: [{ n: 'Claude', v, c: 'var(--c1)' }], f: (x) => '$' + x.toFixed(x % 1 && x < 100 ? 1 : 0) } } };
   } },
-  time: { n: 'Home and away', s: [4, 6, 4], draw(q) {
+  time: { n: 'Home and away', draw(q) {
     const places = q.places || loc.places; if (places.length < 2) return { b: none('Pick two places from this panel’s menu.') };
     const here = -new Date().getTimezoneOffset(), up = (p) => { const s = (p.offset - here) / 60, r = []; for (const [a, b] of [[8, 22]]) for (const q of [-24, 0, 24]) { const x = Math.max(0, a - s + q), y = Math.min(24, b - s + q); if (y > x) r.push([x, y]); } return r; };
     const [a, b] = places.map((p) => ({ n: p.city, up: up(p) })), both = []; for (const x of a.up) for (const y of b.up) { const s = Math.max(x[0], y[0]), e = Math.min(x[1], y[1]); if (e > s) both.push([s, e]); }
     const now = new Date(), t = (p) => { const d = new Date(now.getTime() + (p.offset - here) * 6e4); return hm(d) + '</span><span class="sub">' + esc(p.city) + (d.getDate() !== now.getDate() ? ', ' + d.toLocaleDateString('en-GB', { weekday: 'short' }) : ''); };
     return { r: '<span>shaded: both up</span>', b: `<div class="line1">${places.map((p) => `<span class="mid v">${t(p)}</span>`).join('<span style="width:.6em"></span>')}</div>` + ch('a', 'When each place is awake, on your clock'), c: { a: { k: 'awake', r: [a, b], both, now: now.getHours() + now.getMinutes() / 60 } } };
   } },
-  net: { n: 'Internet', s: [4, 6, 3], draw() {
+  net: { n: 'Internet', draw() {
     const { rows = [], running: on, error } = loc.speed, b = `<button data-do='{"t":"speed"}' ${on ? 'disabled' : ''}>${on ? 'Testing…' : 'Test'}</button>`, l = rows[rows.length - 1];
     if (!l) return { r: rows.length ? b : '', b: none(error || (on ? 'Measuring. This takes about 20 seconds.' : 'Test your connection to start a history. Each test uses up to about 300 MB.'), on ? '' : act({ t: 'speed' }, 'Run a speed test')) };
     return { r: `<span class="clip">${error ? 'test failed' : age(l[0] * 1000)}</span>${b}`, b: `<div class="line1"><span class="mid v">${int(l[1])}</span><span class="sub">down</span><span class="mid v">${int(l[2])}</span><span class="sub">up, Mbps</span></div>` + (rows.length > 1 ? ch('n', 'Speed test history') : `<div class="none">${int(l[3])} ms ping. More tests build a graph.</div>`),
       c: rows.length > 1 ? { n: { k: 'line', s: [{ n: 'Down', v: rows.map((r) => r[1]), c: 'var(--c1)' }, { n: 'Up', v: rows.map((r) => r[2]), c: 'var(--c2)' }], min: 0, f: int, x: [dm(rows[0][0] * 1000), dm(l[0] * 1000)], xt: (i) => dm(rows[i][0] * 1000) + ', ' + hm(rows[i][0] * 1000) } } : {} };
   } },
-  local: { n: 'Local model tokens', s: [4, 6, 4], open: 'LocalAI', has: () => get('jobs'), draw() {
+  local: { n: 'Local model tokens', open: 'LocalAI', has: () => get('jobs'), draw() {
     const v = byDay(14, (j) => (j.local_tokens || 0) / 1000), sum = v.slice(-7).reduce((a, b) => a + b, 0);
     return { r: '<span>14 days</span>', b: `<div class="line1"><span class="mid v">${sum < 10 ? sum.toFixed(1) : int(sum)}k</span><span class="faint clip">last 7 days, no charge</span></div>` + ch('l', 'Tokens used by local models each day'),
       c: { l: { k: 'bars', x: dayNames(14, { day: 'numeric' }), full: dayNames(14, { day: 'numeric', month: 'short' }), s: [{ n: 'Local', v, c: 'var(--c2)' }], f: (x) => (x < 10 && x % 1 ? x.toFixed(1) : int(x)) + 'k' } } };
   } },
-  budgets: { n: 'Budgets', s: [4, 6, 4], open: 'module:finigan', mod: 'finigan', off: 1, draw: () => fromModule('finigan', 'money', (d) => {
+  budgets: { n: 'Budgets', open: 'module:finigan', mod: 'finigan', off: 1, draw: () => fromModule('finigan', 'money', (d) => {
     const v = (d.budgets || []).filter((b) => b.budget_p > 0).sort((a, b) => (b.pct || 0) - (a.pct || 0)).slice(0, 6);
     if (!v.length) return { b: none('No budgets set in Finigan yet.') };
     return { r: '<span>line: the limit</span>', b: ch('b', 'Spending against each budget'), c: { b: { k: 'hbar', max: Math.max(120, ...v.map((b) => 100 * b.spent_p / b.budget_p)), r: v.map((b) => ({ n: String(b.category).slice(0, 14), v: 100 * b.spent_p / b.budget_p, goal: 100, c: b.spent_p > b.budget_p ? 'var(--c2)' : 'var(--c1)', t: `${gbp(b.spent_p / 100)} of ${int(b.budget_p / 100)}` })) } } };
   }) },
 };
+P.ahead = { n: 'Coming up', draw() {
+  const v = ahead(), wide = (cards.ahead?.clientWidth || 0) > 44 * parseFloat(getComputedStyle(document.body).fontSize);
+  if (wide) return { r: '<span>today and tomorrow</span>', b: ch('z', 'Weather, jobs, this PC and good times to call, today and tomorrow'), c: { z: horizon() } };
+  return { b: v.length ? `<div class="list tl">${v.map((x) => `<div class="tr ${x.c || ''}"><span class="v">${esc(x.w)}</span><i></i><div><b>${esc(x.a)}</b>${x.b ? `<small>${esc(x.b)}</small>` : ''}</div></div>`).join('')}</div>` : none('Nothing ahead yet. Weather, jobs and countdowns show here.') };
+} };
+{ const { hero, focus, ...rest } = P; for (const k of Object.keys(P)) delete P[k]; Object.assign(P, { hero, focus, ...rest }); }
 const T = { // Today
   needs: { n: 'Needs you', draw() { const v = needs(); return { r: v.length ? `<span class="v">${v.length}</span>` : '', b: v.length ? `<div class="list">${v.map((x, i) => `<div class="need"><div class="nt"><div><b>${esc(x.a)}</b><small>${esc(x.b)}</small></div>${act(x.o, x.go, i ? '' : 'go')}</div>${x.c ? ch('n' + i) : ''}</div>`).join('')}</div>` : none('Nothing needs you right now.'), c: Object.fromEntries(v.map((x, i) => ['n' + i, x.c]).filter((x) => x[1])) }; } },
   core: { n: 'Orpheus', cls: 'core', raw: 1 },
@@ -179,6 +190,23 @@ function needs() {
   if (deal) o.push({ a: `${deal.destination}, ${cash(deal.price, deal.currency || 'GBP')}`, b: `usually ${cash(deal.baseline, deal.currency || 'GBP')}${deal.depart_date ? ', leaving ' + dm(deal.depart_date) : ''}`, go: 'Look', o: open('module:dealer'), c: { k: 'hbar', max: 108, r: [{ n: 'Fare', v: 100 * deal.price / deal.baseline, goal: 100, t: cash(deal.price, deal.currency || 'GBP') }] } });
   for (const x of loc.todo.map((t, i) => ({ ...t, i })).filter((t) => !t.done).slice(0, 3)) o.push({ a: x.text, b: 'on your to-do list', go: 'Done', o: { t: 'todo', op: 'tick', i: x.i, text: x.text } });
   return o;
+}
+/** The same for the dashboard's focal card: one headline at a time, with the merges counted together. */
+function focusList() {
+  const m = toMerge(), v = needs(); if (m.length < 2) return v;
+  return [{ a: `${plural(m.length, 'job')} ready to merge`, b: m.map(jobTitle).join(', '), go: 'Review', o: { t: 'open', page: 'module:nightshift' } }, ...v.filter((x) => !/^Night Shift #|^waiting in Night Shift/.test(x.b))];
+}
+const calm = () => { const j = running(), w = get('weather'); return j ? `${jobTitle(j)} is running` : w ? `${Math.round(w.current.temperature_2m)}° and ${sky(w.current.weather_code).toLowerCase()} outside` : 'Enjoy the quiet.'; };
+/** What's ahead, soonest first: only things Orpheus really knows. */
+function ahead() {
+  const o = [], w = get('weather'), r = nextRain(), h = new Date().getHours(), j = running(), q = jobs().filter((x) => x.status === 'queued'), pad = (x) => String(Math.floor(x) % 24).padStart(2, '0') + ':' + String(Math.round(x % 1 * 60)).padStart(2, '0');
+  if (j) o.push({ s: h, w: 'Now', a: jobTitle(j), b: 'running in Night Shift', c: 'on' });
+  if (r !== null) o.push({ s: r, w: r === h ? 'Now' : pad(r), a: r > 23 ? 'Rain likely tomorrow' : 'Rain likely', b: `${w.hourly.rain[r]}% chance` });
+  const call = horizon().lanes.find((l) => l.n === 'Call window'), c = call?.bl.find((x) => x.b > h + .5); if (c) o.push({ s: Math.max(h, c.a), w: c.a <= h ? 'Now' : pad(c.a), a: 'Both awake', b: `${call.sub}, until ${pad(c.b)}` });
+  if (q.length) o.push({ s: h + .6, w: 'Next', a: jobTitle(q[0]), b: q.length > 1 ? `and ${q.length - 1} more queued` : 'next in Night Shift' });
+  const d = w?.daily; if (d?.time?.[1]) o.push({ s: 30, w: new Date(d.time[1]).toLocaleDateString('en-GB', { weekday: 'short' }), a: `${sky(d.weather_code?.[1] ?? w.current.weather_code)}, ${Math.round(d.temperature_2m_min[1])}° to ${Math.round(d.temperature_2m_max[1])}°`, b: `${d.precipitation_probability_max[1] ?? 0}% chance of rain tomorrow` });
+  for (const e of loc.events) { const n = Math.round((new Date(e.date + 'T00:00') - midnight()) / DAY); if (n >= 0 && n < 60) o.push({ s: n ? n * 24 + 8 : h, w: n ? dm(e.date + 'T00:00') : 'Today', a: e.title || 'Event', b: n ? `in ${plural(n, 'day')}` : '' }); }
+  return o.sort((a, b) => a.s - b.s).slice(0, 8);
 }
 function done() {
   const from = Date.now() - DAY;
@@ -216,13 +244,14 @@ const brief = (share) => { // share: only what may be passed to Claude with a qu
 
 // ------------------------------------------------------------ the core
 const swarm = makeSwarm();
+const view = {}; // where the Swarm sits in its panel, easing over when there's text under it
 window.orpheusCore = { setState: (s) => voice(['listening', 'talking'].includes(s) ? s : 'idle'), setLevel: (v) => swarm.level(v), word: (w) => swarm.word(w) };
 let look = { c1: [255, 138, 61], c2: [255, 92, 147], light: false };
 function heroHtml() {
-  const label = { idle: loc.setup.claude ? 'Click to talk' : '', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' }[st.voice];
-  const b = brief(), m = toMerge().length;
-  const say = st.voice === 'listening' ? askBox() : st.qa ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}${readBtn()}</div>`;
-  return `<div class="brief">${say}</div>${label ? `<div class="st"><i></i>${label}</div>` : ''}`;
+  const label = { idle: loc.setup.claude ? 'Click to talk' : '', listening: '', thinking: 'Thinking', talking: 'Talking' }[st.voice];
+  if (st.voice === 'listening') return `<div class="word">${askBox()}</div>`;
+  if (st.qa) return `<div class="word">${qaBox()}</div>`;
+  return `<div class="word">${label ? `<div class="st"><i></i>${label}</div>` : ''}<div class="acts">${readBtn()}</div></div>`;
 }
 const readBtn = () => st.voice === 'talking' ? '<button data-ui="hush">Stop</button>' : canRead() ? '<button data-ui="read">Read it out</button>' : '';
 function coreHtml() {
@@ -253,14 +282,20 @@ function cores() {
   }
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-let last = 0, drew = 0;
+let last = 0, drew = 0, back = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (!st.showing || document.hidden || now - last < 38) return;
-  const dt = last ? Math.min(.08, (now - last) / 1000) : .04; last = now;
+  const dt = last ? Math.min(.08, (now - last) / 1000) : .04; last = now; back += dt;
+  if (back > .066 || !drew) { scene($('bg'), Math.min(back, .2), look, still.matches); back = 0; } // it drifts, so 15 times a second is plenty
   if (still.matches && drew > 3 && st.voice === 'idle') return; // hold still unless it's telling you something
-  const cv = document.querySelector(st.page === 'today' ? '.w-core canvas' : '.w-hero canvas'), b = cv?.getBoundingClientRect();
-  if (b && b.width && b.bottom > 0 && b.top < innerHeight) { hearSelf(); swarm.draw(cv, dt, st.voice, look); drew++; }
+  const id = st.page === 'today' ? 'core' : 'hero', cv = document.querySelector(`.w-${id} canvas`), b = cv?.getBoundingClientRect();
+  if (!b || !b.width || b.bottom <= 0 || b.top >= innerHeight) return;
+  if (id === 'hero') {
+    const to = cv.parentElement.querySelector('.asking') ? [.27, .185] : [.45, .285], k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
+    view.y = (view.y || 0) + (to[0] - (view.y || 0)) * k; view.r = (view.r || 0) + (to[1] - (view.r || 0)) * k; cv.dataset.cy = view.y; cv.dataset.rh = view.r;
+  }
+  hearSelf(); swarm.draw(cv, dt, st.voice, look); drew++;
 }
 
 // ------------------------------------------------------------ drawing panels
@@ -270,7 +305,7 @@ const DOTS = '<button class="dots" data-menu aria-haspopup="menu" aria-label="Op
 function card(id, p, into) {
   const el = document.createElement('section');
   el.className = `card w-${typeOf(id)} ${p.cls || ''}`; el.setAttribute('aria-label', p.n); el.dataset.id = id;
-  if (p.raw) el.innerHTML = `<canvas ${id === 'hero' ? 'data-cx=".23" data-cy=".47" data-rh=".31" data-rw=".15"' : 'data-floor="0" data-cx=".5" data-cy=".38" data-rh=".235" data-rw=".165"'} role="button" tabindex="0" aria-label="Talk to Orpheus"></canvas><div class="say" style="display:contents"></div>` + DOTS;
+  if (p.raw) el.innerHTML = `<canvas data-floor="0" data-cx=".5" ${id === 'hero' ? 'data-cy=".45" data-rh=".285" data-rw=".3"' : 'data-cy=".38" data-rh=".235" data-rw=".165"'} role="button" tabindex="0" aria-label="Talk to Orpheus"></canvas><div class="say"></div>` + DOTS;
   else el.innerHTML = `<div class="head"><span class="h"></span><span class="r"></span>${p.today ? '' : DOTS}</div><div class="body"></div>`;
   into.append(el); cards[id] = el; box.observe(el);
 }
@@ -310,54 +345,36 @@ const usable = (id) => { const p = P[typeOf(id)]; return (!p.mod || mod(p.mod)) 
 const allIds = () => Object.keys(P).concat(Object.keys(loc.setup.panels || {}).filter((id) => !P[id] && P[typeOf(id)]));
 const order = () => { const all = allIds(), o = (loc.setup.order || []).filter((id) => all.includes(id)); return o.concat(all.filter((id) => !o.includes(id))).filter(usable); };
 const hidden = () => { const o = loc.setup.order || []; return new Set((loc.setup.hidden || []).concat(Object.keys(P).filter((id) => P[id].off && !o.includes(id)))); };
-const SIZES = { s: [3, 4, 4], m: [4, 6, 6], l: [6, 8, 10], f: [12, 12, 24] };
-const spans = (id) => SIZES[pan(id).s.size] || P[typeOf(id)].s;
-const isTall = (id) => pan(id).s.tall ? pan(id).s.tall === '1' : !!P[typeOf(id)].tall;
-function layout() {
-  const w = innerWidth, t = w >= 2200 ? 'x' : w >= 1180 ? 'm' : w >= 760 ? 's' : 'xs', n = t === 'x' ? 24 : 12, k = t === 'x' ? 2 : t === 'm' ? 0 : 1;
-  st.tier = t; document.body.className = t;
-  if (st.page === 'today' || !loc.setup.panels) return;
-  const ids = visible();
-  let row = [], used = 0; const rows = [];
-  for (const id of ids) { const s = t === 'xs' ? 12 : spans(id)[k]; if (used + s > n) { rows.push(row); row = []; used = 0; } row.push([id, s]); used += s; }
-  if (row.length) rows.push(row);
-  const heights = [];
-  for (const r of rows) {
-    const sum = r.reduce((a, x) => a + x[1], 0); let given = 0;
-    r.forEach(([id, s], i) => { const v = i === r.length - 1 ? n - given : Math.round(s * n / sum); given += v; cards[id].style.gridColumn = 'span ' + v; });
-    const tall = r.some(([id]) => isTall(id)), short = !tall && r.every(([id]) => P[typeOf(id)].short); heights.push(short ? '9.6em' : t === 'x' ? `minmax(${tall ? 22 : 18}em, ${tall ? 1.15 : 1}fr)` : tall ? '22.5em' : '17.4em');
-  }
-  $('dashboard').style.gridTemplateRows = t === 'xs' ? '' : heights.join(' ');
-}
 let shownKey = '';
 function place() {
   if (!loc.setup.panels) return; // nothing to lay out until Orpheus says what there is
+  loc.setup.spots ||= {};
   const g = $('dashboard'), off = hidden(), all = order(), every = allIds();
   for (const id of Object.keys(cards)) if (!T[id] && !every.includes(id)) { cards[id].remove(); delete cards[id]; }
-  for (const id of every) if (!cards[id]) card(id, P[typeOf(id)], g);
-  // Only move what's out of place, so what you're typing in keeps its focus.
+  for (const id of every) { if (!cards[id]) card(id, P[typeOf(id)], g); cards[id].hidden = off.has(id) || !all.includes(id); }
+  layout();
+  // In the page they follow the screen, top left to bottom right, so Tab does too. Only what's out of place is moved, so what you're typing in keeps its focus.
+  const on = all.filter((id) => !off.has(id)), seen = Object.keys(now1).length ? reading(now1) : on;
   let at = g.firstElementChild;
-  for (const id of all) { const c = cards[id]; if (c === at) at = at.nextElementSibling; else g.insertBefore(c, at); c.hidden = off.has(id); }
-  for (const id of every) if (!all.includes(id)) cards[id].hidden = true;
-  const on = all.filter((id) => !off.has(id)); // Orpheus only fetches what's on screen
-  if (loc.setup.panels && on.join() !== shownKey) { shownKey = on.join(); send({ t: 'shown', ids: on }); }
-  arrange(); layout();
+  for (const id of [...seen, ...every.filter((id) => !seen.includes(id))]) { const c = cards[id]; if (c === at) at = at.nextElementSibling; else g.insertBefore(c, at); }
+  if (on.join() !== shownKey) { shownKey = on.join(); send({ t: 'shown', ids: on }); } // Orpheus only fetches what's on screen
+  arrange(); arrive();
 }
 function topBar() {
+  $('hi').textContent = greeting() + (loc.setup.name ? ', ' + loc.setup.name : '');
   $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); $('clock').textContent = hm(Date.now());
-  const h = (st.page === 'dashboard' ? `<button data-ui="gallery">Add widget</button><button data-ui="arrange">${st.arrange ? 'Done' : 'Arrange'}</button>` : '') + '<button data-do=\'{"t":"refresh"}\'>Refresh</button>';
+  const h = (st.page === 'dashboard' ? `<button data-ui="gallery">Add widget</button><button data-ui="arrange" class="${st.arrange ? 'go' : ''}">${st.arrange ? 'Done' : 'Arrange'}</button>` : '') + '<button data-do=\'{"t":"refresh"}\'>Refresh</button>';
   if ($('tools').__h !== h) { $('tools').__h = h; $('tools').innerHTML = h; }
 }
-function arrange() {
-  const on = st.arrange && st.page === 'dashboard', off = hidden();
-  document.querySelectorAll('.arr').forEach((e) => e.remove());
-  $('tray').hidden = !on; if (!on) return;
-  $('tray').innerHTML = '<span>Drag panels to move them. Right-click one for its options.</span><button data-ui="gallery">Add widget</button><button data-ui="reset">Put everything back</button>';
-  for (const id of order()) { const a = document.createElement('div'), n = esc(nameOf(id)); a.className = 'arr'; a.draggable = true; a.innerHTML = `<b>${n}</b><div class="acts"><button data-move="-1" aria-label="Move ${n} earlier">←</button><button data-hide="${id}">Remove</button><button data-move="1" aria-label="Move ${n} later">→</button></div>`; cards[id].append(a); }
-}
-function save(o, h) { loc.setup.order = o; loc.setup.hidden = [...h]; send({ t: 'layout', order: o, hidden: loc.setup.hidden }); place(); draw(); }
 const full = () => { const o = order(); return o.concat(allIds().filter((id) => !o.includes(id) && !(P[id]?.off))); };
-function move(id, by) { const off = hidden(), o = full(), v = o.filter((x) => !off.has(x)), to = v[v.indexOf(id) + by]; if (!to) return; const i = o.indexOf(id), j = o.indexOf(to); [o[i], o[j]] = [o[j], o[i]]; save(o, off); }
+
+// ------------------------------------------------------------ coming and going: a short rise when Orpheus opens, a quicker one between pages
+let arrived = false;
+function rise(el, first) {
+  const v = [...el.children].filter((c) => !c.hidden); if (still.matches) return;
+  v.forEach((c, i) => { if (c.offsetTop > scrollY + innerHeight) return; c.animate([{ opacity: 0, translate: first ? '0 14px' : '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: first ? 360 : 180, delay: first ? 60 + Math.min(i, 9) * 35 : 0, easing: 'cubic-bezier(.05,.7,.1,1)', fill: 'backwards' }); });
+}
+function arrive() { if (arrived || st.page === 'today') return; arrived = true; document.body.classList.remove('wait'); rise($('dashboard'), true); }
 
 // ------------------------------------------------------------ clicks and keys
 document.addEventListener('click', (e) => {
@@ -372,8 +389,11 @@ document.addEventListener('click', (e) => {
   if (d.drop !== undefined) return send({ t: 'todo', op: 'remove', i: +d.drop, text: loc.todo[+d.drop]?.text });
   if (d.hide) return removePanel(d.hide);
   if (d.move) { const id = b.closest('.card').dataset.id; move(id, +d.move); return cards[id].querySelector(`[data-move="${d.move}"]`)?.focus(); }
+  if (d.ui === 'later') { st.later.add(d.key); render('focus'); return cards.focus.querySelector('button')?.focus(); }
+  if (d.ui === 'unlater') { st.later.clear(); return render('focus'); }
+  if (d.ui === 'unmove') return unmove();
   if (d.call) return CALL[d.call]?.(b);
-  if (d.ui === 'arrange') { st.arrange = !st.arrange; arrange(); return topBar(); }
+  if (d.ui === 'arrange') return arranging(!st.arrange);
   if (d.ui === 'reset') return resetPanels();
   if (d.ui === 'gallery') return gallery();
   voiceUi(d.ui);
@@ -385,20 +405,19 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && el.id === 'newtodo' && el.value.trim()) { send({ t: 'todo', op: 'add', text: el.value.trim() }); el.value = ''; }
   if ((e.key === 'Enter' || e.key === ' ') && el.matches('canvas')) { e.preventDefault(); talk(); }
 });
-let drag = null;
-document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('.arr')?.parentElement; if (!c) return; drag = c.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag); c.classList.add('drag'); });
-document.addEventListener('dragover', (e) => { const c = e.target.closest?.('.card'); document.querySelectorAll('.over').forEach((x) => x !== c && x.classList.remove('over')); if (drag && c && c.dataset.id !== drag) { e.preventDefault(); c.classList.add('over'); } });
-document.addEventListener('dragend', () => { document.querySelectorAll('.drag, .over').forEach((x) => x.classList.remove('drag', 'over')); drag = null; });
-document.addEventListener('drop', (e) => { const to = e.target.closest?.('.card')?.dataset.id; if (!drag || !to || to === drag) return; e.preventDefault(); const o = full(), after = o.indexOf(drag) < o.indexOf(to), r = o.filter((x) => x !== drag); r.splice(r.indexOf(to) + (after ? 1 : 0), 0, drag); save(r, hidden()); });
-
 // ------------------------------------------------------------ messages from Orpheus, theme, start
 function onMessage(m) {
   if (m.t === 'data') { const had = usableKey(); src[m.key] = m.value; if (had !== usableKey()) place(); soon(); }
   else if (m.t === 'local') {
     if (m.key === 'setup' && Array.isArray(m.data?.panels)) m.data.panels = Object.fromEntries(m.data.panels.map((q) => [q.id, q]));
     loc[m.key] = m.data ?? loc[m.key]; if (m.key === 'voice') voiceState(); if (m.key === 'changes') changed(loc.changes); if (['setup', 'modules', 'places'].includes(m.key)) place(); soon(); }
-  else if (m.t === 'page') { st.page = m.page === 'today' ? 'today' : 'dashboard'; $('dashboard').hidden = st.page === 'today'; $('today').hidden = st.page !== 'today'; quiet(); drew = 0; scrollTo(0, 0); arrange(); layout(); draw(); cores(); }
-  else if (m.t === 'showing') { st.showing = m.on; if (!m.on) quiet(); else soon(); }
+  else if (m.t === 'page') {
+    const was = st.page; st.page = m.page === 'today' ? 'today' : 'dashboard'; if (st.arrange && st.page === 'today') st.arrange = false;
+    $('dashboard').hidden = st.page === 'today'; $('today').hidden = st.page !== 'today'; quiet(); drew = 0; scrollTo(0, 0); arrange(); layout(); draw(); cores();
+    if (st.page === 'today') document.body.classList.remove('wait');
+    if (was !== st.page) rise($(st.page));
+  }
+  else if (m.t === 'showing') { const was = st.showing; st.showing = m.on; if (!m.on) { quiet(); letGo(false); } else { soon(); if (!was && arrived) rise($(st.page)); } }
   else if (m.t === 'found') found(m);
   else voiceMessage(m);
 }
@@ -406,10 +425,10 @@ const usableKey = () => allIds().filter(usable).join();
 host && host.addEventListener('message', (e) => onMessage(e.data));
 function theme() {
   const s = getComputedStyle(document.documentElement), rgb = (n, d) => { const v = s.getPropertyValue(n).trim(); return /^#[0-9a-f]{6}$/i.test(v) ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)) : d; };
-  look = { c1: rgb('--hub-accent', look.c1), c2: rgb('--hub-accent-2', look.c2), light: document.documentElement.dataset.hubTheme === 'light' };
+  look = { c1: rgb('--hub-accent', look.c1), c2: rgb('--hub-accent-2', look.c2), light: document.documentElement.dataset.hubTheme === 'light', fx: s.getPropertyValue('--hub-bg-effect').trim() || 'helix2', power: Math.max(.35, Math.min(1.5, (parseFloat(s.getPropertyValue('--hub-bg-strength')) || .11) / .11)) };
   drew = 0;
 }
 const redraw = () => { theme(); Object.values(cards).forEach((c) => charts(c, true)); };
 addEventListener('hubtheme', () => { redraw(); document.fonts.ready.then(redraw); });
 document.fonts.addEventListener?.('loadingdone', redraw);
-let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { layout(); if (loc.setup.panels) visible().forEach((id) => charts(cards[id])); }); });
+let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { layout(); arrange(); if (loc.setup.panels) visible().forEach((id) => charts(cards[id])); }); });

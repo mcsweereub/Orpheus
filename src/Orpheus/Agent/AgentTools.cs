@@ -24,7 +24,9 @@ static class AgentTools
     /// <summary>Each kind of panel: its name, what it shows, its own options, and the module it needs.</summary>
     static readonly Dictionary<string, (string Name, string About, string Options, string Module)> Kinds = new()
     {
-        ["hero"] = ("The Swarm", "what's new, and where the user talks to you", "", ""),
+        ["hero"] = ("The Swarm", "the animated core, and where the user talks to you", "", ""),
+        ["focus"] = ("Needs you", "the one thing that needs the user most, as a headline", "", ""),
+        ["ahead"] = ("Coming up", "rain, jobs, events and good times to call, today and tomorrow", "", ""),
         ["weather"] = ("Weather", "now, rain and the next seven days", "", ""),
         ["market"] = ("Markets", "any share, index, fund or coin", "symbol (Yahoo Finance symbol), name (what to call it), mp (period: 1D, 1W, 1M, 3M, 1Y, 5Y)", ""),
         ["fx"] = ("Exchange rates", "up to three rates", "pairs (e.g. GBPNZD,GBPUSD), conv (1 = show a converter), amount, fp (period: 1D, 1W, 1M, 3M, 1Y, 5Y)", ""),

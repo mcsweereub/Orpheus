@@ -171,6 +171,8 @@ static class AgentTest
             var page = await v.TestScript("visible().join()");
             Check(page.Trim('"').Split(',').SequenceEqual(DashPanels.FullOrder().Where(i => DashPanels.Shown(i) && i is not ("money" or "fares" or "habits"))) , $"the page and the tools agree on the order: {page} / {string.Join(",", DashPanels.FullOrder())}");
             string was = await v.TestScript("JSON.stringify(visible())");
+            await Task.Delay(4500); // the page settles its first arrangement and hands it over
+            string where = await v.TestScript("JSON.stringify(sorted(now1))");
             Check((await c.Call("dashboard_list", new { })).Text is var dl && dl.Contains("1. hero") && dl.Contains("nz Auckland") && dl.Contains("google"), "lists the dashboard:\n" + dl);
             await c.Call("dashboard_change", new { action = "show", panel = "clock", place = "2" });
             await Task.Delay(300);
@@ -181,6 +183,10 @@ static class AgentTest
             await c.Call("dashboard_change", new { action = "set", panel = id2, option = "label", value = "Apple, Inc" });
             await Task.Delay(300);
             Check(await v.TestScript($"nameOf('{id2}')+pan('{id2}').s.symbol") == "\"Apple, IncAAPL\"", "adds a second market and sets it up: " + add);
+            await c.Call("dashboard_change", new { action = "set", panel = "weather", option = "size", value = "l" });
+            await Task.Delay(400);
+            Check(await v.TestScript("now1.weather[2]===SIZES.l[st.tier]") == "true", "makes a panel wider");
+            await Undo();
             Check((await c.Call("dashboard_change", new { action = "set", panel = id2, option = "symbol", value = "<script>" })).Bad && (await c.Call("dashboard_change", new { action = "add", panel = "hero" })).Bad && (await c.Call("dashboard_change", new { action = "set", panel = "nope", option = "a", value = "b" })).Bad, "refuses what isn't allowed");
             await c.Call("dashboard_change", new { action = "remove", panel = id2 });
             Check(DashPanels.TypeOf(id2) == null, "removes it");
@@ -193,6 +199,7 @@ static class AgentTest
             for (int i = 0; i < 4; i++) await Undo();
             await Task.Delay(300);
             Check(await v.TestScript("JSON.stringify(visible())") == was, "and undone one by one, the dashboard is as it was: " + await v.TestScript("JSON.stringify(visible())") + " / " + was);
+            Check(await v.TestScript("JSON.stringify(sorted(now1))") == where, "with every panel exactly where it was");
             Check((await c.Call("dashboard_read", new { panel = "todo" })).Text.Contains("Milk") && (await c.Call("dashboard_read", new { panel = "clock" })).Text.Contains(DateTime.Now.Year.ToString()) && !(await c.Call("dashboard_read", new { panel = "ports" })).Bad, "reads panels, on screen or not");
 
             // A light

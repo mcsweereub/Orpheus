@@ -60,7 +60,7 @@
     <Grid x:Name="Root" Background="{DynamicResource BgBrush}">
         <Image Source="{DynamicResource BgImage}" Stretch="UniformToFill" Opacity="{DynamicResource BgImageOpacity}"
                IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
-        <ctl:AnimatedBackground/>
+        <ctl:AnimatedBackground x:Name="Backdrop"/>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="232"/>
@@ -70,7 +70,7 @@
             <!-- Sidebar: flat, on the page background (opaque, so a background effect never shows behind the nav),
                  with a quiet line on its right edge. -->
             <Border Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource TrackBrush}" BorderThickness="0,0,1,0">
-                <DockPanel Margin="16,24,16,16">
+                <DockPanel x:Name="SidebarContent" Margin="16,24,16,16">
                     <DockPanel DockPanel.Dock="Top" Margin="12,0,0,24">
                         <!-- Notifications: the bell shows how many are unread. -->
                         <Button x:Name="BellButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" VerticalAlignment="Center"
@@ -85,26 +85,8 @@
                             </Grid>
                         </Button>
                     <StackPanel Orientation="Horizontal">
-                        <!-- The golden lyre from the app icon (scripts/make-icon.ps1 draws the same shapes). -->
-                        <Border Width="24" Height="24">
-                            <Viewbox>
-                                <Canvas Width="200" Height="180">
-                                    <Canvas.RenderTransform><TranslateTransform X="-28" Y="-38"/></Canvas.RenderTransform>
-                                    <Canvas.Resources>
-                                        <LinearGradientBrush x:Key="LyreGold" StartPoint="0,44" EndPoint="0,214" MappingMode="Absolute">
-                                            <GradientStop Color="#FFE796" Offset="0"/>
-                                            <GradientStop Color="#C98826" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Canvas.Resources>
-                                    <Path Stroke="#E0C27A" StrokeThickness="5" Data="M106,82 L108.6,172 M117,82 L118.3,172 M128,82 L128,172 M139,82 L137.7,172 M150,82 L147.4,172"/>
-                                    <Path Stroke="{StaticResource LyreGold}" StrokeThickness="19" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                          Data="M100,176 C48,160 38,104 74,72 C82,64 78,52 64,50 M156,176 C208,160 218,104 182,72 C174,64 178,52 192,50"/>
-                                    <Path Stroke="{StaticResource LyreGold}" StrokeThickness="13" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M70,80 L186,80"/>
-                                    <Path Fill="{StaticResource LyreGold}" Data="M84,166 L172,166 C174,198 154,214 128,214 C102,214 82,198 84,166 Z"/>
-                                </Canvas>
-                            </Viewbox>
-                        </Border>
-                        <TextBlock Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="16" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                        <ctl:LaurelLogo x:Name="Logo" Width="28" Height="28" VerticalAlignment="Center"/>
+                        <TextBlock Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     </DockPanel>
 

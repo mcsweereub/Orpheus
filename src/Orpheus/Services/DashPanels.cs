@@ -16,12 +16,12 @@ public static partial class DashPanels
 {
     public static readonly string[] Types =
     {
-        "hero", "weather", "market", "fx", "night", "money", "pc", "todo", "fares", "habits", "claude", "time", "net", "local", "budgets",
+        "hero", "focus", "weather", "market", "fx", "night", "money", "pc", "todo", "fares", "habits", "claude", "time", "net", "local", "budgets", "ahead",
         "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers",
     };
 
     /// <summary>Panels there's only ever one of: a second would show exactly the same thing.</summary>
-    static readonly HashSet<string> Single = new() { "hero", "night", "money", "pc", "todo", "fares", "habits", "claude", "net", "local", "budgets", "security", "modules", "ports", "lights" };
+    static readonly HashSet<string> Single = new() { "hero", "focus", "ahead", "night", "money", "pc", "todo", "fares", "habits", "claude", "net", "local", "budgets", "security", "modules", "ports", "lights" };
 
     /// <summary>Kinds that aren't on the dashboard until you add them. The page has the same list ("off" in dash.js and more.js).</summary>
     static readonly HashSet<string> Extras = new() { "budgets", "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers" };
@@ -103,7 +103,49 @@ public static partial class DashPanels
     {
         var s = Shared(id, key) ? Store(id).Settings : MakeOwn(id).Settings;
         if (value.Length == 0) s.Remove(key); else s[key] = value;
+        if (key is "size" or "tall")
+        {
+            foreach (var r in Settings.Spots.Values.Select(t => t.GetValueOrDefault(id)).OfType<int[]>()) r[key == "size" ? 2 : 3] = 0;
+            Settings.Moves++;
+        }
         ConfigService.SaveSoon();
+    }
+
+    public static readonly string[] Tiers = { "x", "m", "s" };
+
+    static bool SpotOk(string id, int[]? r) => IdRx().IsMatch(id) && r is { Length: 4 } && r[0] is >= -1 and < 24 && r[1] is >= -1 and < 1000 && r[2] is >= 0 and <= 24 && r[3] is >= 0 and <= 40;
+
+    /// <summary>Keeps the arrangement the page sent. Anything that isn't a panel and four sensible numbers is left out.</summary>
+    public static void SaveLayout(List<string> order, List<string> hidden, JsonElement spots, bool auto)
+    {
+        Settings.Order = order;
+        Settings.Hidden = hidden;
+        if (spots.ValueKind == JsonValueKind.Object)
+        {
+            var all = new Dictionary<string, Dictionary<string, int[]>>();
+            foreach (var t in spots.EnumerateObject().Where(t => Tiers.Contains(t.Name) && t.Value.ValueKind == JsonValueKind.Object))
+            {
+                var into = all[t.Name] = new();
+                foreach (var p in t.Value.EnumerateObject().Take(100))
+                {
+                    if (p.Value.ValueKind != JsonValueKind.Array) continue;
+                    var r = p.Value.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : -99).ToArray();
+                    if (SpotOk(p.Name, r)) into[p.Name] = r;
+                }
+            }
+            Settings.Spots = all;
+        }
+        if (!auto) Settings.Moves++;
+        ConfigService.SaveSoon();
+    }
+
+    static Dictionary<string, Dictionary<string, int[]>> CopySpots() => Settings.Spots.ToDictionary(t => t.Key, t => t.Value.ToDictionary(p => p.Key, p => (int[])p.Value.Clone()));
+
+    /// <summary>Forgets where a panel is, but not its size: the page puts it back in by its order.</summary>
+    static void Unplace(string id)
+    {
+        foreach (var r in Settings.Spots.Values.Select(t => t.GetValueOrDefault(id)).OfType<int[]>()) r[0] = r[1] = -1;
+        Settings.Moves++;
     }
 
     public const int MaxNote = 100_000;
@@ -130,6 +172,8 @@ public static partial class DashPanels
         if (Settings.Panels.RemoveAll(p => p.Id == id) == 0) return;
         Settings.Order.Remove(id);
         Settings.Hidden.Remove(id);
+        foreach (var t in Settings.Spots.Values) t.Remove(id);
+        Settings.Moves++;
         ConfigService.SaveSoon();
     }
 
@@ -242,6 +286,7 @@ public static partial class DashPanels
             ["own"] = JsonSerializer.SerializeToNode(Own(id)?.Settings ?? new()),
             ["shared"] = JsonSerializer.SerializeToNode(id is "notes" or "countdown" ? Store(id).Settings : new()),
             ["text"] = Text(id),
+            ["spots"] = JsonSerializer.SerializeToNode(CopySpots()), ["moves"] = Settings.Moves,
         };
     }
 
@@ -250,6 +295,8 @@ public static partial class DashPanels
     /// <summary>Takes a panel from one captured state to another, touching only what differs between them.</summary>
     public static void Put(string id, JsonNode? from, JsonNode? to)
     {
+        // Nothing has been moved since the change: every panel goes back exactly where it was.
+        var spots = from?["moves"] is { } m && (int)m == Settings.Moves && to?["spots"] is { } sp ? sp.Deserialize<Dictionary<string, Dictionary<string, int[]>>>() : null;
         if (to == null) { Remove(id); Outside?.Invoke(); return; }
         if (TypeOf(id) == null && (string?)to["type"] is { } type && Types.Contains(type)) Settings.Panels.Add(new WidgetConfig { Id = id, Type = type });
         void Each(string part, Func<Dictionary<string, string>> where)
@@ -274,7 +321,9 @@ public static partial class DashPanels
             Settings.Order = o;
             Settings.Hidden.Remove(id);
             if (!(bool)to["shown"]! && !Extras.Contains(id)) Settings.Hidden.Add(id);
+            Unplace(id);
         }
+        if (spots != null) (Settings.Spots, Settings.Moves) = (spots, (int)to["moves"]!);
         Clean(Settings);
         ConfigService.Save();
         Outside?.Invoke();
@@ -293,6 +342,7 @@ public static partial class DashPanels
             o.Insert(before == null ? o.Count : o.IndexOf(before), id);
         }
         else if (!o.Contains(id)) o.Add(id);
+        if (place > 0) Unplace(id); else Settings.Moves++;
         Settings.Order = o;
         ConfigService.Save();
         Outside?.Invoke();
@@ -328,6 +378,7 @@ public static partial class DashPanels
     public static void Clean(DashSettings d)
     {
         d.Panels ??= new();
+        d.Spots = (d.Spots ?? new()).Where(t => Tiers.Contains(t.Key) && t.Value != null).ToDictionary(t => t.Key, t => t.Value.Where(p => SpotOk(p.Key, p.Value)).ToDictionary(p => p.Key, p => p.Value));
         d.Panels.RemoveAll(p => p?.Id == null || !Types.Contains(p.Type) || (p.Id != p.Type && (!IdRx().IsMatch(p.Id) || Types.Contains(p.Id))));
         d.Panels = d.Panels.DistinctBy(p => p.Id).ToList();
         foreach (var p in d.Panels)

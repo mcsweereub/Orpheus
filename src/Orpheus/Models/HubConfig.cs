@@ -157,6 +157,14 @@ public class DashSettings
     /// <summary>Panel ids in order; ones missing here go at the end, so new panels appear by themselves.</summary>
     public List<string> Order { get; set; } = new();
     public List<string> Hidden { get; set; } = new();
+    /// <summary>
+    /// Where panels are, for each screen size ("m" a laptop, "x" an ultrawide, "s" a small window): panel id to column, row,
+    /// width and height in grid steps. The page works them out (layout.js). Column -1 asks it to place the panel by its order
+    /// again; a width or height of 0 asks for the panel's usual one.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, int[]>> Spots { get; set; } = new();
+    /// <summary>Goes up whenever a panel is moved, so undoing an old change never undoes your arranging since.</summary>
+    public int Moves { get; set; }
     /// <summary>A Yahoo Finance symbol from DashData.Markets, and the periods last picked.</summary>
     public string Market { get; set; } = "^GSPC";
     public string MarketPeriod { get; set; } = "1M";

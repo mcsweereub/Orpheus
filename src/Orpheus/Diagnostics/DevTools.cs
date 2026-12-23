@@ -1,6 +1,7 @@
 #if DEBUG
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -212,6 +213,7 @@ public static class DevTools
                 var (a, b, c, bg) = (R("Chart1Brush"), R("Chart2Brush"), R("Chart3Brush"), Col(p.Surface));
                 Check(new[] { (a, b), (b, c), (a, c) }.All(x => Helpers.ChartColors.Apart(x.Item1, x.Item2) >= 1) && new[] { a, b, c }.All(x => Helpers.DesignTokens.Contrast(x, bg) >= 3), $"{p.Name}: three graph colours that can be told apart ({ThemeService.ToHex(a)} {ThemeService.ToHex(b)} {ThemeService.ToHex(c)})");
                 Check(Math.Min(Helpers.DesignTokens.Contrast(R("OnAccentBrush"), R("AccentBrush")), Helpers.DesignTokens.Contrast(R("OnAccentBrush"), R("Accent2Brush"))) >= 4.5, $"{p.Name}: text on the accent blend is readable");
+                Check(Helpers.DesignTokens.Contrast(R("Accent3Brush"), Col(p.Background)) >= 6, $"{p.Name}: the headline colour is readable ({ThemeService.ToHex(R("Accent3Brush"))})");
                 File.WriteAllText(Path.Combine(dir, $"theme-{p.Name}.js"), Helpers.EmbeddedWeb.ThemeScript());
             }
             // Themes people make: any two accents must still give usable graph colours.
@@ -660,8 +662,8 @@ public static class DevTools
             await Task.Delay(400);
             CaptureScreen(w, Path.Combine(dir, "Dashboard-arrange.png"));
             await v.TestScript("document.querySelector('[data-hide=net]').click()");
-            await v.TestScript("document.querySelector('.w-pc [data-move=\"-1\"]').click()");
             await Task.Delay(700);
+            await ArrangeTest(dir, v, Check);
             Check(set.Hidden.Contains("net") && set.Order.Count > 0, $"arranging is saved (hidden {string.Join(",", set.Hidden)})");
             await v.TestScript(click + "('#tray button','Put everything back')");
             await v.TestScript(click + "('#tools button','Done')");
@@ -737,6 +739,34 @@ public static class DevTools
         }
         catch (Exception ex) { log.Add("FAILED: " + ex); }
         finally { File.WriteAllLines(Path.Combine(dir, "dash.txt"), log); }
+    }
+
+    /// <summary>Moving and resizing, the Swarm included, with real mouse and keys; then undoing it all.</summary>
+    static async Task ArrangeTest(string dir, Views.Pages.DashView v, Action<bool, string> Check)
+    {
+        var set = ConfigService.Current.Dash;
+        async Task<string> Now(string id) => await v.TestScript($"JSON.stringify(now1['{id}'])");
+        string tier = (await v.TestScript("st.tier")).Trim('"');
+        async Task<bool> Tidy() => await v.TestScript("(()=>{const v=Object.entries(now1);return v.length===visible().length&&v.every(([a,r])=>r[0]>=0&&r[1]>=0&&r[0]+r[2]<=COLS[st.tier]&&v.every(([b,q])=>a===b||!hit(r,q)))})()") == "true";
+        string first = await v.TestScript("JSON.stringify(sorted(now1))"), hero = await Now("hero"), focus = await Now("focus");
+        Check(await Tidy(), $"the first arrangement has every panel and no overlaps ({tier}): {first}");
+        await v.TestDrag(".w-hero .arr", .5, .3, -500, 0, Path.Combine(dir, "Arrange-drag.png"));
+        string moved = await Now("hero");
+        Check(moved != hero && moved.StartsWith("\"[0,") && await Tidy(), $"the Swarm can be dragged to the other side: {hero} to {moved}, and the headline went {focus} to {await Now("focus")}");
+        await Task.Delay(300);
+        Check(set.Spots.TryGetValue(tier, out var kept) && kept.TryGetValue("hero", out var h) && $"\"[{string.Join(",", h)}]\"" == moved, "and Orpheus keeps where it is");
+        double was = double.Parse(await v.TestScript("cards.hero.querySelector('canvas').clientWidth"));
+        await v.TestDrag(".w-hero .grip", .5, .5, -190, -110, Path.Combine(dir, "Arrange-resize.png"));
+        Check(await Now("hero") != moved && double.Parse(await v.TestScript("cards.hero.querySelector('canvas').clientWidth")) < was && await Tidy(), $"and made smaller by its corner, animation and all: {await Now("hero")}");
+        string before = await Now("weather");
+        await v.TestScript("cards.weather.querySelector('.arr').focus();for(const [key,shiftKey] of [['ArrowLeft',false],['ArrowDown',true]])cards.weather.querySelector('.arr').dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,bubbles:true}))");
+        await Task.Delay(300);
+        Check(await Now("weather") != before && await Tidy(), $"arrow keys move and resize too: {before} to {await Now("weather")}");
+        await v.TestScript("while(past.length)unmove()");
+        await Task.Delay(400);
+        Check(await v.TestScript("JSON.stringify(sorted(now1))") == first, "Undo goes all the way back: " + await Now("hero"));
+        await v.TestScript("st.arrange||arranging(true)");
+        Check(await v.TestScript("(()=>{let bad=0;const r=seeded(9);for(let i=0;i<400;i++){const ids=Object.keys(now1),id=ids[r()*ids.length|0],c=COLS[st.tier],n=r()<.6?shift(now1,id,r()*c|0,r()*30|0,c):stretch(now1,id,1+r()*c|0,1+r()*14|0,c),v=Object.entries(n);if(v.length!==ids.length||v.some(([a,p])=>p[0]<0||p[1]<0||p[0]+p[2]>c||v.some(([b,q])=>a!==b&&hit(p,q))))bad++;now1=n}layout();return bad})()") == "0", "400 random moves and resizes never overlap or lose a panel");
     }
 
     const string CutOff = "[...document.querySelectorAll('.card:not([hidden]) svg')].flatMap(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].filter(t=>{const b=t.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(t=>s.closest('.card').dataset.id+':'+t.textContent)}).join(', ')";
@@ -823,8 +853,25 @@ public static class DevTools
     static async Task LooksTest(MainWindow w, string dir, Views.Pages.DashView v, List<string> log, Action<bool, string> Check)
     {
         {
-            w.Navigate("Today");
+            w.Navigate("Dashboard");
             await Task.Delay(1500);
+            {
+                // How hard it works at full size: frames a second, and this window's share of one processor core.
+                w.WindowState = WindowState.Maximized;
+                await Task.Delay(5000);
+                static double Cpu() => System.Diagnostics.Process.GetProcessesByName("msedgewebview2").Append(System.Diagnostics.Process.GetCurrentProcess()).Sum(p => { try { return p.TotalProcessorTime.TotalSeconds; } catch (Exception) { return 0; } });
+                double c0 = Cpu();
+                await v.TestScript("{window.__n=0;const f=()=>{__n++;requestAnimationFrame(f)};f()}");
+                await Task.Delay(5000);
+                log.Add($"full size ({await v.TestScript("innerWidth+'x'+innerHeight+' '+st.tier")}): {double.Parse(await v.TestScript("__n")) / 5:F0} frames a second, {(Cpu() - c0) / 5:P0} of one core (every WebView2 on this PC)");
+                CaptureScreen(w, Path.Combine(dir, "Full.png"));
+                w.Navigate("Today");
+                await Task.Delay(700);
+                CaptureScreen(w, Path.Combine(dir, "Full-today.png"));
+                w.Navigate("Dashboard");
+                w.WindowState = WindowState.Normal;
+                await Task.Delay(800);
+            }
             var was = ConfigService.Current.Theme.Clone();
             foreach (var preset in ThemePresets.All)
             {
@@ -834,6 +881,12 @@ public static class DevTools
                 var got = await v.TestScript("getComputedStyle(document.documentElement).getPropertyValue('--hub-accent').trim().toUpperCase()");
                 Check(got.Trim('"') == preset.Accent.ToUpperInvariant(), $"{preset.Name} reaches the page ({got})");
                 CaptureScreen(w, Path.Combine(dir, $"Theme-{preset.Name}.png"));
+                // Glass: the panels with nothing on them, to measure the text colours against the worst of what shows through.
+                await v.TestScript("{const s=document.createElement('style');s.id='bare';s.textContent='.card>*,.word>*{visibility:hidden!important}';document.head.append(s)}");
+                await Task.Delay(250);
+                await v.TestPicture(Path.Combine(dir, $"Bare-{preset.Name}.png"));
+                File.WriteAllText(Path.Combine(dir, $"Bare-{preset.Name}.json"), JsonSerializer.Deserialize<string>(await v.TestScript("(()=>{const px=(c,k)=>{const d=document.createElement('i');d.style.color=c;k.append(d);const x=getComputedStyle(d).color;d.remove();const g=document.createElement('canvas').getContext('2d');g.fillStyle=x;g.fillRect(0,0,1,1);return [...g.getImageData(0,0,1,1).data].slice(0,3)};return JSON.stringify([...document.querySelectorAll('#'+st.page+' .card')].filter(c=>!c.hidden&&!c.matches('.core,.hero')).map(c=>{const r=c.getBoundingClientRect();return {id:c.dataset.id,r:[r.left,r.top,r.right,r.bottom],w:innerWidth,c:Object.fromEntries(['text','text-2','sub','faint','a3','up','down','a1'].map(n=>[n,px(`var(--${n})`,c)]))}}))})()")) ?? "");
+                await v.TestScript("document.getElementById('bare').remove()");
             }
             ConfigService.Current.Theme = was;
             ThemeService.Apply(was);

@@ -88,6 +88,7 @@ public static class ThemeService
         r["FaintBrush"] = B(faint);
         r["AccentBrush"] = B(accent);
         r["Accent2Brush"] = B(accent2);
+        r["Accent3Brush"] = B(Helpers.ChartColors.ThirdAccent(accent, accent2, bg, light)); // for the one thing to look at first
         r["AccentGradient"] = Gradient(accent, accent2, 0xFF);
         r["AccentGradientSoft"] = Gradient(accent, accent2, 0x26);
         r["Chart1Brush"] = B(c1); r["Chart2Brush"] = B(c2); r["Chart3Brush"] = B(c3);

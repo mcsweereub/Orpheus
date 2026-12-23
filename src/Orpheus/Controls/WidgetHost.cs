@@ -107,8 +107,11 @@ public class WidgetHost : Border, IScalable
         if (!widget.FullWidth) grid.LayoutTransform = _scale;
         Child = grid;
 
-        MouseEnter += (_, _) => _menuBtn.Opacity = 1;
-        MouseLeave += (_, _) => { if (!_menuOpen) _menuBtn.Opacity = 0; };
+        // Under the pointer a card lifts by two pixels and shows its ⋯.
+        var lift = new TranslateTransform();
+        RenderTransform = lift;
+        MouseEnter += (_, _) => { _menuBtn.Opacity = 1; Motion.Ease(lift, TranslateTransform.YProperty, -2); };
+        MouseLeave += (_, _) => { if (!_menuOpen) _menuBtn.Opacity = 0; Motion.Ease(lift, TranslateTransform.YProperty, 0); };
 
         header.MouseLeftButtonDown += (_, e) => _dragStart = e.GetPosition(this);
         header.MouseLeftButtonUp += (_, _) => _dragStart = null;

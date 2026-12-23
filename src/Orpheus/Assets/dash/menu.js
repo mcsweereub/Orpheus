@@ -13,7 +13,7 @@ function openMenu(x, y, rows, from) {
     else if (r.chips) {
       e = document.createElement('div'); e.className = 'mc'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', r.n);
       const s = document.createElement('span'); s.textContent = r.n; e.append(s);
-      for (const [v, label] of r.chips) { const b = document.createElement('button'); b.textContent = label; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', v === r.cur); b.className = v === r.cur ? 'on' : ''; b.onclick = () => { closeMenu(true); r.f(v); }; e.append(b); }
+      for (const [v, label] of r.chips) { const b = document.createElement('button'); b.textContent = label; if (r.stay) { b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', 'Move ' + r.says[v]); } else { b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', v === r.cur); } b.className = v === r.cur ? 'on' : ''; b.onclick = () => { if (!r.stay) closeMenu(true); r.f(v); if (r.stay) b.focus({ preventScroll: true }); }; e.append(b); }
     } else {
       e = document.createElement('button'); e.setAttribute('role', r.on === undefined ? 'menuitem' : 'menuitemcheckbox'); if (r.on !== undefined) e.setAttribute('aria-checked', !!r.on);
       e.className = 'mi' + (r.on ? ' on' : ''); e.disabled = !!r.off; const s = document.createElement('span'); s.textContent = r.t; e.append(s);
@@ -29,7 +29,8 @@ function openMenu(x, y, rows, from) {
 }
 document.addEventListener('pointerdown', (e) => { if ($('menu') && !e.target.closest('#menu')) closeMenu(); }, true);
 addEventListener('blur', () => closeMenu()); addEventListener('resize', () => closeMenu());
-document.addEventListener('scroll', (e) => { if (e.target.id !== 'menu') closeMenu(); }, true);
+document.addEventListener('scroll', (e) => { if (e.target.id !== 'menu' && !$('menu')?.contains(document.activeElement)) closeMenu(); }, true);
+document.addEventListener('wheel', (e) => { if (!e.target.closest?.('#menu')) closeMenu(); }, { passive: true });
 document.addEventListener('keydown', (e) => {
   const m = $('menu'); if (!m) return;
   const all = [...m.querySelectorAll('button:not(:disabled)')], i = all.indexOf(document.activeElement), go = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
@@ -72,22 +73,23 @@ const swarmRows = () => [
   { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },
   null, { t: 'What Claude changed, and undo…', f: () => send({ t: 'changes' }) },
 ];
-const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => { st.arrange = !st.arrange; arrange(); topBar(); } }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
+const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
 function menuFor(id) {
   if (st.page === 'today') return id === 'core' ? swarmRows() : [{ t: 'Refresh', f: () => send({ t: 'refresh' }) }, { t: 'Open the dashboard', f: () => send({ t: 'open', page: 'Dashboard' }) }];
   if (!id) return [...pageRows(), { t: 'Put everything back', f: resetPanels }];
-  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? swarmRows() : OPTS[q.type]?.(q) || [], size = Object.keys(SIZES).find((k) => q.s.size === k) || '';
+  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? swarmRows() : OPTS[q.type]?.(q) || [], r = now1[id], t = st.tier, grid = t !== 'xs' && r, same = (o, v) => Object.keys(o).find((k) => o[k][t] === v);
   return [{ h: nameOf(id) }, ...own, ...(p.open ? [{ t: 'Open ' + ({ Apps: 'Apps', Notes: 'Notes', LocalAI: 'Local AI' }[p.open] || mod(p.open.slice(7))?.name || 'it'), f: () => send({ t: 'open', page: p.open }) }] : []), null,
-    { n: 'Width', chips: [['', 'Auto'], ['s', 'S'], ['m', 'M'], ['l', 'L'], ['f', 'Full']], cur: size, f: (v) => opt(id, 'size', v) },
-    { n: 'Height', chips: [['0', 'Normal'], ['1', 'Tall']], cur: isTall(id) ? '1' : '0', f: (v) => opt(id, 'tall', v) },
+    ...(grid ? [{ n: 'Width', chips: [['s', 'S'], ['m', 'M'], ['l', 'L'], ['f', 'Full']], cur: same(SIZES, r[2]), f: (v) => resize(id, SIZES[v][t], 0) },
+      { n: 'Height', chips: [['s', 'Short'], ['n', 'Normal'], ['t', 'Tall']], cur: same(TALLS, r[3]), f: (v) => resize(id, 0, TALLS[v][t]) }] : []),
+    { n: 'Move', stay: 1, chips: grid ? [['-1,0', '←'], ['0,-1', '↑'], ['0,1', '↓'], ['1,0', '→']] : [['0,-1', '↑'], ['0,1', '↓']], says: { '-1,0': 'left', '0,-1': 'up', '0,1': 'down', '1,0': 'right' }, f: (v) => nudge(id, ...v.split(',').map(Number)) },
+    ...(grid ? [{ t: 'Move and resize by hand…', f: () => arranging(true, id) }] : []),
     ...(q.type === 'hero' ? [] : [{ t: 'Rename…', f: () => renameDialog(q) }]),
-    { t: 'Move earlier', f: () => move(id, -1) }, { t: 'Move later', f: () => move(id, 1) },
     { t: 'Remove from dashboard', f: () => removePanel(id) }, null, ...pageRows()];
 }
 
 // ------------------------------------------------------------ adding and removing
 const ABOUT = [
-  ['Everyday', { hero: 'The Swarm: what’s new, and ask Claude', clock: 'A big clock with the date', calendar: 'This month, with your countdowns marked', todo: 'A checklist', notes: 'A scratchpad that saves as you type', countdown: 'Days until something', apps: 'Your pinned, recent or most used apps', search: 'Search the web' }],
+  ['Everyday', { hero: 'The Swarm: ask Claude, or have the news read out', focus: 'The one thing that needs you most', ahead: 'Rain, jobs, events and good times to call', clock: 'A big clock with the date', calendar: 'This month, with your countdowns marked', todo: 'A checklist', notes: 'A scratchpad that saves as you type', countdown: 'Days until something', apps: 'Your pinned, recent or most used apps', search: 'Search the web' }],
   ['Outside', { weather: 'Now, rain and the next seven days', sun: 'Sunrise, sunset and daylight left', air: 'Air quality and today’s pollen', time: 'Two places and when both are up' }],
   ['Money and markets', { market: 'Any share, index, fund or coin', fx: 'Up to three rates, with a converter', numbers: 'A strip of the numbers you follow', money: 'This month against a usual one, from Finigan', budgets: 'Each budget and its limit, from Finigan', fares: 'Fares below their usual price, from Dealer' }],
   ['This PC and home', { pc: 'Processor, memory and disk', net: 'Speed tests over time', ports: 'Containers, and what programs are serving', security: 'What Guardian has found', modules: 'Start, stop and open your modules', lights: 'Calex and Smart Life bulbs' }],
@@ -100,22 +102,23 @@ function addPanel(type) {
   if (h.has(type)) h.delete(type); // the built-in one first, with whatever options it had
   else if (MANY.has(type)) { do id = type + Math.random().toString(36).slice(2, 6); while (loc.setup.panels[id]); loc.setup.panels[id] = { ...pan(type), id, type, s: { ...pan(type).s, label: '', size: '', tall: '' }, text: '' }; }
   else return;
+  for (const L of Object.values(loc.setup.spots)) delete L[id]; // it goes in the first space it fits
   save([...o, id], h);
   if (id !== type) send({ t: 'panel', id, type }); // after the layout, so Orpheus sends the new order back
   cards[id].scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' }); cards[id].classList.add('new'); setTimeout(() => cards[id]?.classList.remove('new'), 1600);
   return id;
 }
 function removePanel(id) {
-  const q = JSON.parse(JSON.stringify(pan(id))), o = full(), was = hidden(), name = nameOf(id);
+  const q = JSON.parse(JSON.stringify(pan(id))), was = snap(), o = full(), name = nameOf(id);
   if (P[id]) save(o, hidden().add(id));
   else { delete loc.setup.panels[id]; save(o.filter((x) => x !== id), hidden()); send({ t: 'unpanel', id }); }
   toast(`${name} removed.`, 'Undo', () => {
     if (!P[id]) loc.setup.panels[id] = q;
-    save(o, was);
+    restore(was);
     if (!P[id]) { send({ t: 'panel', id, type: q.type }); for (const [k, v] of Object.entries(q.s)) opt(id, k, v); if (q.text) send({ t: 'note', id, text: q.text }); }
   });
 }
-function resetPanels() { const o = full(), h = hidden(); save([], new Set()); toast('The usual panels are back. Any you added are still here.', 'Undo', () => save(o, h)); }
+function resetPanels() { const was = snap(); past.push(was); loc.setup.spots = {}; save([], new Set()); soon(); toast('The usual panels are back in their usual places. Any you added are still here.', 'Undo', () => restore(was)); }
 function toast(text, label, f) {
   $('toast')?.remove(); const t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.append(text);
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = (e) => { e.stopPropagation(); t.remove(); f(); }; t.append(b); }

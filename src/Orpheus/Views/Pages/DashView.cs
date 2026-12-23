@@ -192,7 +192,7 @@ public sealed partial class DashView : UserControl
         {
             "setup" => new
             {
-                name = ConfigService.Current.DisplayName, order = Settings.Order, hidden = Settings.Hidden,
+                name = ConfigService.Current.DisplayName, order = Settings.Order, hidden = Settings.Hidden, spots = Settings.Spots,
                 panels = DashPanels.Ids.Select(DashPanels.Describe),
                 cities = WorldTimeWidget.Cities.Select(c => new { id = c.Id, city = c.City }),
                 engines = SearchWidget.Engines.Select(e => new { e.Key, e.Name }),
@@ -252,9 +252,7 @@ public sealed partial class DashView : UserControl
                 break;
             case "refresh": DashData.Refresh(now: true); break;
             case "layout":
-                Settings.Order = Ids(m, "order");
-                Settings.Hidden = Ids(m, "hidden");
-                ConfigService.SaveSoon();
+                DashPanels.SaveLayout(Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True);
                 break;
             case "location":
                 if (await DashPanels.PickLocation(Main, S(m, "id", 32))) PostLocal("setup");
@@ -316,6 +314,20 @@ public sealed partial class DashView : UserControl
         await Task.Delay(120);
         foreach (var type in new[] { "mousePressed", "mouseReleased" })
             await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type, x = at[0].GetDouble(), y = at[1].GetDouble(), button, clickCount = 1 }));
+    }
+
+    /// <summary>A real drag, from a point in an element (as fractions of its size) by so many pixels.</summary>
+    internal async Task TestDrag(string selector, double fx, double fy, double dx, double dy, string? picture = null)
+    {
+        if (_web?.CoreWebView2 is not { } core) return;
+        var at = JsonDocument.Parse(await core.ExecuteScriptAsync($"(()=>{{const r=document.querySelector({JsonSerializer.Serialize(selector)}).getBoundingClientRect();return [r.left+r.width*{fx},r.top+r.height*{fy}]}})()")).RootElement;
+        double x = at[0].GetDouble(), y = at[1].GetDouble();
+        Task Mouse(string type, double k) => core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type, x = x + dx * k, y = y + dy * k, button = "left", buttons = type == "mouseReleased" ? 0 : 1, clickCount = 1 }));
+        await Mouse("mousePressed", 0);
+        for (int i = 1; i <= 12; i++) { await Mouse("mouseMoved", i / 12.0); await Task.Delay(25); }
+        if (picture != null) { await Task.Delay(300); await TestPicture(picture); }
+        await Mouse("mouseReleased", 1);
+        await Task.Delay(400);
     }
 
     internal async Task TestPicture(string path)

@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         StateChanged += (_, _) => UpdateMaximized();
         Loaded += (_, _) => UpdateMaximized();
+        Loaded += (_, _) => { Motion.Arrive(SidebarContent, x: -14, y: 0, ms: 320); Motion.Arrive(Logo, x: 0, y: 6, ms: 360, delay: 120); };
         PreviewKeyDown += OnPreviewKeyDown;
         ConfigService.AppsChanged += RefreshRecent;
         // Project sessions are kept for a year: hold on to them before Claude Code tidies up.
@@ -154,13 +155,14 @@ public partial class MainWindow : Window
             return;
         }
         ModuleLayer.Visibility = Visibility.Collapsed;
-        Host.Visibility = Visibility.Visible;
+        Host.Visibility = Backdrop.Visibility = Visibility.Visible;
         Host.Content = tag switch
         {
             "Apps" => AppsPage,
             "Settings" => SettingsPage,
             _ => Dashboard,
         };
+        if (Host.Content is FrameworkElement page) Motion.Arrive(page);
     }
 
     /// <summary>The module page on screen, so re-showing it (e.g. after the sidebar rebuilds) isn't counted as a new opening.</summary>
@@ -184,10 +186,13 @@ public partial class MainWindow : Window
     /// <summary>Shows one of the pages that stay loaded (module pages, Claude, Notes, Local AI, the dashboard) and hides the rest.</summary>
     void ShowInLayer(UIElement page)
     {
+        bool here = ModuleLayer.Visibility == Visibility.Visible && page.Visibility == Visibility.Visible;
         page.Visibility = Visibility.Visible;
         foreach (UIElement other in ModuleLayer.Children) if (other != page) other.Visibility = Visibility.Collapsed;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
+        Backdrop.Visibility = page == _dash ? Visibility.Hidden : Visibility.Visible; // the dashboard draws its own
+        if (!here && page is FrameworkElement f && page != _dash) Motion.Arrive(f); // the dashboard moves its own panels in
     }
 
     /// <summary>The dashboard and Today are one page in two arrangements, so their data and the core carry over.</summary>

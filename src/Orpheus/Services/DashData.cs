@@ -96,6 +96,8 @@ public static class DashData
         "fares" => ["deals"],
         "security" => ["security"],
         "pc" => ["pc"],
+        "focus" => ["nightstate", "jobs", "money", "cards", "habitsToday", "deals"],
+        "ahead" => ["weather", "jobs"],
         _ => DashPanels.Sources(id),
     };
 
