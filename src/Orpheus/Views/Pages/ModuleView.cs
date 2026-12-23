@@ -23,6 +23,7 @@ public sealed class ModuleView : UserControl
     readonly Grid _body = new();
     readonly StackPanel _overlay = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560 };
     readonly TextBlock _status;
+    readonly Button _link;
     readonly System.Windows.Shapes.Ellipse _statusDot;
     readonly TextBlock _overlayTitle, _overlayText;
     readonly Button _primary, _logButton;
@@ -60,6 +61,11 @@ public sealed class ModuleView : UserControl
         _status = Ui.Text("", 13, "FaintBrush");
         _status.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(_status);
+        // Orpheus Link, only when there's something to say ("not synced: other PC offline"). Click for the choice or the settings.
+        _link = new Button { FontSize = 12, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(12, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        _link.Styled("GhostButton");
+        _link.Click += (_, _) => _ = LinkClicked();
+        header.Children.Add(_link);
 
         // Overlay shown while starting / stopped / failed. (Nothing can be drawn over a WebView2, so it's hidden instead.)
         _overlayTitle = Ui.Text("", 20, weight: FontWeights.SemiBold);
@@ -92,6 +98,7 @@ public sealed class ModuleView : UserControl
         Content = root;
 
         _host.StateChanged += () => Dispatcher.BeginInvoke(Update);
+        Link.LinkService.StatusChanged += id => { if (id == _host.Entry.Id) ShowLinkStatus(); };
         IsVisibleChanged += (_, _) => ModuleManager.SetShowing(_host, IsVisible);
         Update();
     }
@@ -122,11 +129,12 @@ public sealed class ModuleView : UserControl
             ModuleState.Failed => "DangerBrush",
             _ => "OffBrush",
         });
+        ShowLinkStatus();
         _status.ToolTip = running ? $"Running on port {_host.Port}" : null;
         switch (_host.State)
         {
             case ModuleState.Starting:
-                ShowOverlay($"Starting {name}…", _host.Message.StartsWith("Waiting")
+                ShowOverlay($"Starting {name}…", _host.Message.StartsWith("Waiting") || _host.Message.StartsWith("Checking")
                     ? _host.Message
                     : "Waiting for its backend to answer. The first start can take a little while.");
                 break;
@@ -140,6 +148,33 @@ public sealed class ModuleView : UserControl
                 ShowOverlay($"{name} is stopped", "Its backend isn't running. Start it to use the module.", "Start", () => _ = Start());
                 break;
         }
+    }
+
+    void ShowLinkStatus()
+    {
+        if (Link.LinkService.Status(_host.Entry.Id) is { } o && Link.LinkService.Describe(o) is { Show: true } d)
+        {
+            _link.Content = d.Text;
+            _link.ToolTip = d.Tip;
+            _link.SetResourceReference(ForegroundProperty, o.Kind is Link.LinkOutcomeKind.NeedsChoice or Link.LinkOutcomeKind.Failed ? "WarningBrush" : "FaintBrush");
+            _link.Visibility = Visibility.Visible;
+        }
+        else _link.Visibility = Visibility.Collapsed;
+    }
+
+    async Task LinkClicked()
+    {
+        var owner = Window.GetWindow(this);
+        if (Link.LinkService.Status(_host.Entry.Id) is { Kind: Link.LinkOutcomeKind.NeedsChoice, Peer: { } peer } o)
+        {
+            var choice = Dialogs.LinkDialogs.Choose(owner, _host.Entry.Name, o);
+            if (choice == Link.LinkChoice.Later) return;
+            _link.IsEnabled = false;
+            var r = await Link.LinkService.Resolve(peer, _host.Entry.Id, choice, owner);
+            _link.IsEnabled = true;
+            if (r.Kind == Link.LinkOutcomeKind.Failed) HubDialog.Alert(owner, "Not synced", r.Detail + "\n\nThis PC's data wasn't changed.");
+        }
+        else (owner as MainWindow)?.Navigate("Settings:Link");
     }
 
     void ShowOverlay(string title, string text, string? action = null, Action? onAction = null)

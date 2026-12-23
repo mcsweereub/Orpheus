@@ -38,13 +38,14 @@ src/Orpheus/
   Voice/                       the voice engine's process, model downloads, dictation, text made ready for speaking
   Sessions/                    past conversations (Claude Code's and Local AI's), projects, and what chats in a project can read of each other
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
+  Link/                        Orpheus Link: pairing, the Tailscale-only listener, data snapshots and syncing (LinkNode has no UI, so tests run two)
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
   Controls/                    GridPackPanel (widget grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
   Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme), HubFonts (bundled fonts and pairings), ChartColors (graph colours from the two accents, the focal colour)
   Views/Pages/                 DashView (Dashboard and Today), Widgets, Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
   Views/Dialogs/               Add widget, Add/edit app, Import from Start Menu
   Widgets/                     WidgetBase, WidgetRegistry and the built-in widgets
-  Diagnostics/                 --selftest, --capture and --moduletest developer checks
+  Diagnostics/                 --selftest, --linktest, --capture and --moduletest developer checks
 ```
 
 ## Features
@@ -253,6 +254,43 @@ def add_note(topic, markdown, title=None, tags=()):
 `notes_create`, `notes_edit` and `notes_delete`, so you can ask Claude to look something up in your notes or file a summary into a topic.
 `open_in_hub` with `notes:<path>` opens a note.
 
+**Orpheus Link** (Settings → Link, off by default): pairs two of your own PCs over [Tailscale](https://tailscale.com), so
+each module opens with the latest copy of its data, whichever PC last used it.
+
+*Pairing.* Both PCs need Tailscale (signed in to the same account), this version of Orpheus, and Orpheus open.
+1. On both PCs: Settings → Link → switch it on. It should say "On, at 100.…". If Windows Firewall asks about Orpheus, allow private networks.
+2. On one PC: **Pair another PC**. It shows a 6-digit code (10 minutes, 5 tries, one use).
+3. On the other: **Enter a code**, choose the first PC, type the code.
+4. **Sync with …** opens: every module's size and date on both sides, and what to do with each. Nothing is copied until you
+   press Apply. **Compare data** opens it again later.
+
+*How it works.* A module's data stays in its own `.<name>_data` folder in its project, as before. A small
+`.orpheus-link.json` in it holds a version number, a hash, and which PC made it. When a module stops with changed data,
+the version goes up. When you open a module, Orpheus asks the other PC what it has:
+
+| The other PC | What happens here |
+|---|---|
+| has newer data | backed up here, fetched, checked, swapped in, then the module starts |
+| is off or unreachable | starts with this PC's data; the title bar says "not synced: other PC offline" (adds about 2 s, once) |
+| has the module open | starts with this PC's data; the title bar says so |
+| changed too, since they last matched | nothing is overwritten. You choose: keep this PC's, take the other's, or decide later |
+
+A fetched copy must pass a SHA-256 check for every file and SQLite's `integrity_check` before anything here is replaced, and
+the swap is a folder rename, so it happens completely or not at all. The last 5 replaced copies per module are in
+`%LOCALAPPDATA%\Orpheus\link-backups`; **Backups** next to a module puts one back. **Transfers** lists every copy sent and received.
+
+*Things to know.* The other PC must be on, with Orpheus open and the module stopped there, for its latest data to be fetched. The two
+copies are never merged: it's one whole copy or the other. Night Shift, Guardian and Privacy start with sync off, because their data
+describes the PC they're on. The Informant and Quizzler keep no `.<name>_data` folder in their module's project, so there's nothing to sync.
+
+*Why not OneDrive?* A live SQLite database is up to three files that must stay in step (the database, its write-ahead log and an index).
+OneDrive copies them one at a time while they're changing, which can corrupt the database, and when both PCs write it makes a
+"-PCNAME" conflict copy that no module will ever read. The link only moves finished, consistent snapshots (made with
+SQLite's backup API) while the module is stopped.
+
+*Local models.* **Share my local models** lets a paired PC use this PC's Ollama (chat, embeddings and the model list; never adding,
+removing or changing models). On the other PC, **Local AI uses models on** picks it.
+
 **Lights by hand**: the Lights widget's menu can add a bulb from its device ID and local key (no Tuya account),
 for keys you got another way.
 
@@ -301,7 +339,14 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   Model replies are shown as text only (Markdown is turned into document text, never markup that can run), and
   links open in your browser only if they're http(s). Night Shift is called with an argument list, never through a
   shell, and nothing is queued until you press Queue.
-- **Developer switches** (`--selftest`, `--capture`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
+- **Orpheus Link listens only on Tailscale.** Off by default. When on, it binds this PC's own Tailscale address (100.64.0.0/10 on
+  Tailscale's network adapter), never `0.0.0.0` or your Wi-Fi, and contacts only Tailscale addresses. It uses plain HTTP because Tailscale (WireGuard)
+  already encrypts everything between the two PCs. Every request needs the paired PC's 256-bit key, one for each direction; incoming keys are
+  stored as hashes and compared in constant time, outgoing ones are encrypted for your Windows account. A paired PC can read the data of
+  every module that syncs, so only pair your own PCs. It can't write here: each PC only ever fetches.
+- **Secrets don't sync.** Files whose name looks like a key, password or token (`.env`, `*.pem`, `*.key`, `*token*.json`…) are left out when sending and refused
+  when receiving, and each PC keeps its own. This goes by file name: something secret stored *inside* a module's database goes with the database.
+- **Developer switches** (`--selftest`, `--linktest`, `--capture`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
 - Settings (including notes and to-dos) are stored as plain JSON in your profile, protected by normal
   Windows account permissions. Don't keep passwords in the Notes widget.
 
@@ -326,9 +371,10 @@ Open `Orpheus.sln` in Visual Studio or Rider, or from a terminal:
 cd src/Orpheus
 dotnet run
 # Checks that don't touch your real settings:
-$env:ORPHEUS_DATA = "$env:TEMP\orpheus-test"
+$env:ORPHEUS_DATA = "$env:TEMP\orpheus-test"   # or add: --data <folder>
 dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app scan -> selftest.txt
 dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG (Local AI with sample data, normal and
                                                       # short window, plus its forms; never contacts Ollama or runs Night Shift)
+dotnet run -- --linktest $env:TEMP\orpheus-test\link  # two link ends on loopback with made-up data -> linktest.txt
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
 ```

@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         {
             try { Services.Notes.NotesStore.Start(); Services.Notes.NotesInbox.Start(); }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+            Link.LinkService.Start(); // before any module starts, so it opens with the latest data
             ModuleManager.AutoStart(this);
             NotificationCenter.Start();
             MemoryWatch.Start();
@@ -112,7 +113,7 @@ public partial class MainWindow : Window
             "Settings" => NavSettings,
             "Claude" => NavClaude,
             "LocalAI" => NavLocalAi,
-            "Settings:LocalAi" => NavSettings,
+            "Settings:LocalAi" or "Settings:Link" => NavSettings,
             "Notes" => NavNotes,
             _ when page.StartsWith("notes:") => NavNotes,
             _ when page.StartsWith("module:") => ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => (r.Tag as string) == page),
@@ -122,6 +123,7 @@ public partial class MainWindow : Window
         else target.IsChecked = true;
         if (page.StartsWith("notes:")) _notes?.OpenNote(page["notes:".Length..]);
         if (page == "Settings:LocalAi") SettingsPage.ShowLocalAi();
+        if (page == "Settings:Link") SettingsPage.ShowLink();
     }
 
     void Nav_Checked(object sender, RoutedEventArgs e)

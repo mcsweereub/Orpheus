@@ -43,6 +43,7 @@ public sealed class ModuleHost
     readonly object _logLock = new();
     readonly Queue<string> _tail = new();
     int _generation;
+    CancellationTokenSource? _syncing;
 
     public ModuleHost(ModuleEntry entry) => Entry = entry;
 
@@ -66,6 +67,28 @@ public sealed class ModuleHost
         SetState(ModuleState.Starting, "Starting…");
         Touch();
         OpenLog();
+
+        // Orpheus Link: take the other PC's data first if it's newer. A sync problem never stops the module starting.
+        if (Link.LinkService.Active)
+        {
+            SetState(ModuleState.Starting, "Checking your other PC for newer data…");
+            using var sync = _syncing = new CancellationTokenSource();
+            try { await Link.LinkService.BeforeStart(this, Hub, sync.Token); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The data folder was moved aside and couldn't be put back: starting now would create an empty one.
+                if (gen != _generation) return;
+                Hub($"NOT STARTED: the data folder couldn't be put back after a sync: {ex}");
+                CloseLog();
+                SetState(ModuleState.Failed, "Its data folder couldn't be put back after a sync, so it wasn't started. Nothing is lost: close anything using the module's folder and try again.\n\n" + ex.Message);
+                return;
+            }
+            finally { if (_syncing == sync) _syncing = null; }
+            if (gen != _generation) return; // stopped meanwhile
+            SetState(ModuleState.Starting, "Starting…");
+        }
+
         for (int attempt = 1; ; attempt++)
         {
         string step = "reading the manifest";
@@ -230,10 +253,13 @@ public sealed class ModuleHost
     public void Stop(string reason = "Stopped from Orpheus.")
     {
         _generation++;
-        if (_proc != null) Hub(reason);
+        _syncing?.Cancel();
+        bool ran = _proc != null;
+        if (ran) Hub(reason);
         KillProcess();
         Token = "";
         SetState(ModuleState.Stopped, "");
+        if (ran) Link.LinkService.ModuleStopped(Entry.Id);
     }
 
     public async Task RestartAsync(Func<ModuleManifest, bool> approve)
@@ -252,6 +278,7 @@ public sealed class ModuleHost
             CloseLog();
             SetState(ModuleState.Failed, $"The backend stopped unexpectedly (exit code {code}{ExitCodeMeaning(code)}).{TailText()}\n\nOpen the log for the full details.");
             Failed?.Invoke(this, $"It stopped unexpectedly (exit code {code}{ExitCodeMeaning(code)}).");
+            Link.LinkService.ModuleStopped(Entry.Id);
         }
         else CloseLog();
     }

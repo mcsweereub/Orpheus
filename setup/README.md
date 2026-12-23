@@ -33,7 +33,7 @@ Orpheus shows the command each module will run and asks you to approve it.
 ## What it doesn't do
 
 - **Copy anyone's data or keys.** Settings, notes, module data and `.env` files stay on the PC they were made on.
-  Moving your own data between your PCs uses Orpheus's backup and restore (Settings → Your data).
+  To share module data between your own PCs, pair them with Orpheus Link (Settings → Link); see the main README.
 - **Sign you in to Claude.** Claude features need [Claude Code](https://claude.com/claude-code) and your own Claude
   account; everything else works without it.
 - **Install private modules** unless you're signed in to GitHub (`gh auth login`) with access to them.

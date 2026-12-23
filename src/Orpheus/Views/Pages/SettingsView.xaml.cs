@@ -69,6 +69,7 @@ public partial class SettingsView : UserControl
         BuildStartPage();
         BuildIdleAndBackupChoices();
         BuildLocalAi();
+        BuildLink();
         IsVisibleChanged += (_, _) => { if (IsVisible) { ShowHeroes(); ShowVoice(); } }; // it may have been dragged since
         LoadValues();
         _healthTimer.Tick += (_, _) => BuildHealth();
@@ -77,7 +78,7 @@ public partial class SettingsView : UserControl
             if (IsVisible)
             {
                 RefreshShortcutStatus(); BuildModulesList(); RefreshClaude();
-                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup(); RefreshNotes(); RefreshLocalAi();
+                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup(); RefreshNotes(); RefreshLocalAi(); RefreshLink();
                 _healthTimer.Start();
             }
             else _healthTimer.Stop();

@@ -17,7 +17,7 @@ public static class HubDialog
     }
 
     /// <summary>A dialog around your own controls. <paramref name="validate"/> returns an error to show, or null to accept.</summary>
-    public static bool Form(Window? owner, string title, string message, UIElement content, string okText, Func<string?>? validate = null)
+    public static bool Form(Window? owner, string title, string message, UIElement content, string okText, Func<string?>? validate = null, double width = 480)
     {
         var error = Ui.Text("", 12.5, "AccentBrush");
         error.TextWrapping = TextWrapping.Wrap;
@@ -31,7 +31,7 @@ public static class HubDialog
             if (validate?.Invoke() is { } problem) { error.Text = problem; error.Visibility = Visibility.Visible; return; }
             win.DialogResult = true;
         });
-        w.Width = 480;
+        w.Width = width;
         return w.ShowDialog() == true;
     }
 

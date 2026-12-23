@@ -667,10 +667,10 @@ public sealed partial class LocalAiView : UserControl
         if (_chat.Messages.Count == 0)
         {
             var hello = new Paragraph { Margin = new Thickness(0, 40, 0, 6), FontSize = 17, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
-            hello.Inlines.Add(new Run("Chat with the models on this PC"));
+            hello.Inlines.Add(new Run(Ollama.RemotePc is { } pc ? $"Chat with the models on {pc}" : "Chat with the models on this PC"));
             var sub = new Paragraph { TextAlignment = TextAlignment.Center, FontSize = 13 };
             sub.SetResourceReference(TextElement.ForegroundProperty, "SubTextBrush");
-            sub.Inlines.Add(new Run("Nothing you write leaves this laptop. Efficient models are quicker and more accurate; uncensored ones answer more but are less reliable. Small models are good at drafting, summarising and sorting, and weak at facts."));
+            sub.Inlines.Add(new Run((Ollama.RemotePc is { } other ? $"What you write goes to {other} over Tailscale, and nowhere else." : "Nothing you write leaves this laptop.") + " Efficient models are quicker and more accurate; uncensored ones answer more but are less reliable. Small models are good at drafting, summarising and sorting, and weak at facts."));
             _doc.Blocks.Add(hello);
             _doc.Blocks.Add(sub);
             return;

@@ -52,12 +52,28 @@ public static class Ollama
         if (Offline) throw new HttpRequestException("Ollama isn't contacted in capture mode.");
     }
 
+    /// <summary>A request to this PC's Ollama, or to a paired PC's through Orpheus Link when Settings → Link says so.</summary>
+    static HttpRequestMessage Request(HttpMethod method, string path)
+    {
+        if (Remote() is not { } r) return new HttpRequestMessage(method, BaseUrl + path);
+        var req = new HttpRequestMessage(method, r.Base + path);
+        req.Headers.Add(Link.LinkNode.KeyHeader, r.Key);
+        return req;
+    }
+
+    /// <summary>The paired PC whose models are used (so chats go to it), or null for this PC's own.</summary>
+    public static string? RemotePc => Link.LinkService.Active && Link.LinkService.Node.State.OllamaFrom is { Length: > 0 } id
+        ? Link.LinkService.Node.Peers.FirstOrDefault(p => p.Id == id)?.Name : null;
+
+    static (string Base, string Key)? Remote() => Link.LinkService.Active ? Link.LinkService.Node.RemoteOllama() : null;
+
     static async Task<JsonNode?> GetJson(string path, TimeSpan timeout, CancellationToken ct = default)
     {
         CheckOnline();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
-        using var r = await Http.GetAsync(BaseUrl + path, cts.Token).ConfigureAwait(false);
+        using var req = Request(HttpMethod.Get, path);
+        using var r = await Http.SendAsync(req, cts.Token).ConfigureAwait(false);
         var body = await r.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
         if (!r.IsSuccessStatusCode) throw new HttpRequestException(ErrorText(body, r.StatusCode));
         return JsonNode.Parse(body);
@@ -68,7 +84,8 @@ public static class Ollama
         CheckOnline();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
-        using var req = new HttpRequestMessage(method, BaseUrl + path) { Content = JsonContent(body) };
+        using var req = Request(method, path);
+        req.Content = JsonContent(body);
         using var r = await Http.SendAsync(req, cts.Token).ConfigureAwait(false);
         var text = await r.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
         if (!r.IsSuccessStatusCode) throw new HttpRequestException(ErrorText(text, r.StatusCode));
@@ -168,7 +185,8 @@ public static class Ollama
             ["options"] = new { num_ctx = ContextSize() },
         };
         if (think != null) body["think"] = think.Value;
-        using var req = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/api/chat") { Content = JsonContent(body) };
+        using var req = Request(HttpMethod.Post, "/api/chat");
+        req.Content = JsonContent(body);
         using var r = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!r.IsSuccessStatusCode)
             throw new HttpRequestException(ErrorText(await r.Content.ReadAsStringAsync(ct).ConfigureAwait(false), r.StatusCode));
@@ -230,7 +248,8 @@ public static class Ollama
     public static async Task Pull(string model, Action<string, double> progress, CancellationToken ct)
     {
         CheckOnline();
-        using var req = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/api/pull") { Content = JsonContent(new { model, stream = true }) };
+        using var req = Request(HttpMethod.Post, "/api/pull");
+        req.Content = JsonContent(new { model, stream = true });
         using var r = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!r.IsSuccessStatusCode)
             throw new HttpRequestException(ErrorText(await r.Content.ReadAsStringAsync(ct).ConfigureAwait(false), r.StatusCode));
@@ -272,6 +291,7 @@ public static class Ollama
         if (Offline) return "Not started in capture mode.";
         try { await Version().ConfigureAwait(false); return null; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { }
+        if (Remote() != null) return "Your other PC isn't answering with its models (Settings → Link). Check that it's on, sharing them, and running Ollama.";
         if (FindExe() is not { } exe) return "Ollama isn't installed (get it from ollama.com).";
         try
         {

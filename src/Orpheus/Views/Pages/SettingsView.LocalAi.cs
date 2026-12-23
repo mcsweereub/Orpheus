@@ -52,7 +52,7 @@ public partial class SettingsView
     void BuildLocalAi()
     {
         var p = LocalAiPanel;
-        var intro = Hint("The Local AI page chats with models in Ollama on this PC. Nothing leaves the laptop and it uses no Claude usage. Efficient models are the official ones; uncensored (abliterated) ones had their refusals removed and are less accurate.");
+        var intro = Hint("The Local AI page chats with models in Ollama on this PC. Nothing leaves the laptop (unless you pick your other PC's models under Link) and it uses no Claude usage. Efficient models are the official ones; uncensored (abliterated) ones had their refusals removed and are less accurate.");
         intro.FontSize = 12.5;
         intro.Margin = new Thickness(0, 0, 0, 14);
         p.Children.Add(intro);
