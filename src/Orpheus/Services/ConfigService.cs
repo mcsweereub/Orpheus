@@ -97,6 +97,8 @@ public static class ConfigService
         cfg.Dash.Stores ??= new();
         DashPanels.Clean(cfg.Dash);
         cfg.Voice ??= new();
+        cfg.Sessions ??= new();
+        cfg.Sessions.LastClaude ??= "";
         if (!Voice.VoiceModels.Voices.Any(v => v.Name == cfg.Voice.Voice)) cfg.Voice.Voice = Voice.VoiceModels.Voices[0].Name;
         cfg.Voice.Speed = double.IsFinite(cfg.Voice.Speed) ? Math.Clamp(cfg.Voice.Speed, 0.8, 1.4) : 1;
         if (!DashData.Markets.Any(m => m.Symbol == cfg.Dash.Market)) cfg.Dash.Market = DashData.Markets[0].Symbol;

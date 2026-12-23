@@ -13,11 +13,13 @@ using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Orpheus.Claude;
+using Orpheus.Controls;
 using Orpheus.Helpers;
 using Orpheus.Interop;
 using Orpheus.Models;
 using Orpheus.Modules;
 using Orpheus.Services;
+using Orpheus.Sessions;
 
 namespace Orpheus.Views.Pages;
 
@@ -55,6 +57,11 @@ public sealed class ClaudeView : UserControl
     /// <summary>The model the running session was started with or last switched to ("" = default).</summary>
     string _sessionModel = "";
     PseudoConsole? _session;
+    /// <summary>The conversation on this page, and the folder it runs in.</summary>
+    string _chatId = "";
+    string _folder = ClaudeCode.WorkingFolder;
+    long _lastOutput;
+    readonly SessionPanel _sessions;
     short _cols = 100, _rows = 30;
     DateTime _startedAt;
     Action? _overlayAction;
@@ -67,10 +74,10 @@ public sealed class ClaudeView : UserControl
         DockPanel.SetDock(buttons, Dock.Right);
         _interrupt = Ui.IconButton("\uE71A", "Stop Claude's current reply (Esc)", () => _session?.Write("\x1b"));
         buttons.Children.Add(_interrupt);
-        buttons.Children.Add(Ui.IconButton("\uE710", "New conversation", () => Restart(continueLast: false)));
-        buttons.Children.Add(Ui.IconButton("\uE72C", "Restart Claude Code (continues the last conversation)", () => Restart(continueLast: true)));
+        buttons.Children.Add(Ui.IconButton("\uE710", "New conversation", () => NewChat()));
+        buttons.Children.Add(Ui.IconButton("\uE72C", "Restart Claude Code (carries on with this conversation)", () => Restart(_chatId, _folder)));
         buttons.Children.Add(Ui.IconButton("\uE838", "Open working folder", () =>
-            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { ClaudeCode.WorkingFolder } })));
+            Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { _folder } })));
         header.Children.Add(buttons);
 
         // Module and model pickers
@@ -224,7 +231,17 @@ public sealed class ClaudeView : UserControl
         root.Children.Add(composer);
         root.Children.Add(actions);
         root.Children.Add(_card);
-        Content = root;
+        _sessions = new SessionPanel(claude: true)
+        {
+            Open = OpenChat, New = p => NewChat(p), Refer = Refer, OtherOpen = () => MainWindow.Current?.LocalSession,
+        };
+        DockPanel.SetDock(_sessions, Dock.Left);
+        var page = new DockPanel();
+        page.Children.Add(_sessions);
+        page.Children.Add(root);
+        Content = page;
+        SizeChanged += (_, _) => _sessions.Fit(ActualWidth);
+        WorkProjects.Changed += () => Dispatcher.BeginInvoke(UpdateStatus);
 
         _flush = new DispatcherTimer(DispatcherPriority.Render, Dispatcher) { Interval = TimeSpan.FromMilliseconds(16) };
         _flush.Tick += (_, _) => Flush();
@@ -376,11 +393,94 @@ public sealed class ClaudeView : UserControl
         }
     }
 
-    void StartSession(bool continueLast)
+    /// <summary>The conversation on this page, for the Sessions tab; null before one has been started.</summary>
+    public string? SessionKey => _chatId.Length > 0 ? SessionIndex.ClaudeKey(_chatId) : null;
+
+    /// <summary>Claude's screen keeps changing while it works, and stays still while it waits for you.</summary>
+    bool Working => _session != null && Environment.TickCount64 - Interlocked.Read(ref _lastOutput) < 1500 && DateTime.UtcNow - _startedAt > TimeSpan.FromSeconds(8);
+
+    bool MayLeave() => !Working || HubDialog.Confirm(Window.GetWindow(this), "Claude is still working", "Opening another conversation stops what it's doing here. What it has done so far is kept.", "Stop and open");
+
+    void NewChat(WorkProject? project = null)
+    {
+        if (!MayLeave()) return;
+        var id = Guid.NewGuid().ToString();
+        if (project != null) WorkProjects.Move(SessionIndex.ClaudeKey(id), project);
+        Restart(id, ClaudeCode.WorkingFolder);
+        _input.Focus();
+    }
+
+    void OpenChat(SessionInfo s)
+    {
+        if (s.Id == _chatId && _session != null) return;
+        if (!Directory.Exists(s.Folder))
+        {
+            HubDialog.Alert(Window.GetWindow(this), "Its folder is gone", $"Claude Code can only carry on a conversation in the folder it was held in, and {s.Folder} no longer exists. Other chats in its project can still look things up in it.");
+            return;
+        }
+        if (!MayLeave()) return;
+        // Two programs writing to one conversation would tangle it.
+        if (DateTime.Now - s.Updated < TimeSpan.FromMinutes(3) && s.Id != _justLeft && s.Source != SessionIndex.Dashboard)
+        {
+            if (!HubDialog.Confirm(Window.GetWindow(this), "It may be open somewhere else", $"\"{WorkProjects.NameOf(s.Key, s.Title)}\" was used moments ago{(s.Source.Length > 0 ? $" in {s.Source}" : "")}. Orpheus will open a copy, so the original isn't disturbed.", "Open a copy")) return;
+            var id = Guid.NewGuid().ToString();
+            if (WorkProjects.Of(s.Key) is { } p) WorkProjects.Move(SessionIndex.ClaudeKey(id), p);
+            Restart(id, s.Folder, copyOf: s.Id);
+        }
+        else Restart(s.Id, s.Folder);
+        _input.Focus();
+    }
+
+    /// <summary>Opens a conversation from elsewhere in Orpheus (the dashboard, or a project on the Local AI page).</summary>
+    public void OpenChat(string id, string folder)
+    {
+        if (id == _chatId && _session != null) return;
+        if (_pageReady) { if (MayLeave()) Restart(id, folder); }
+        else (_chatId, _folder) = (id, folder); // it opens with this one once the page has loaded
+    }
+
+    /// <summary>Points Claude at another conversation in the project; it reads it with Orpheus's tools.</summary>
+    void Refer(SessionInfo s)
+    {
+        var text = $"Look at our earlier conversation \"{WorkProjects.NameOf(s.Key, s.Title)}\" ({s.Key}) in this project. ";
+        _input.Text = _input.Text.Trim().Length == 0 ? text : _input.Text.TrimEnd() + "\n" + text;
+        _input.CaretIndex = _input.Text.Length;
+        _input.Focus();
+    }
+
+    /// <summary>Carries on with the conversation on this page, or the last one, or starts a new one.</summary>
+    async void StartSession(bool continueLast)
+    {
+        if (_session != null || _finding) return;
+        if (_chatId.Length == 0)
+        {
+            var last = ConfigService.Current.Sessions.LastClaude;
+            SessionInfo? found = null;
+            if (continueLast)
+            {
+                _finding = true;
+                var home = ClaudeCode.WorkingFolder;
+                try { found = await Task.Run(() => (last.Length > 0 ? SessionIndex.Find("claude:" + last) : null) ?? (SessionIndex.LatestIn(home) is { } id ? SessionIndex.Find("claude:" + id) : null)); }
+                finally { _finding = false; }
+                if (_session != null || _chatId.Length > 0) { if (_session == null) Launch(null); return; }
+            }
+            (_chatId, _folder) = found != null && Directory.Exists(found.Folder) ? (found.Id, found.Folder) : (Guid.NewGuid().ToString(), ClaudeCode.WorkingFolder);
+        }
+        Launch(null);
+    }
+
+    /// <summary>Test tool: what the page shows.</summary>
+    internal async Task<string> TestScreen() => _web?.CoreWebView2 is { } core ? await core.ExecuteScriptAsync("document.querySelector('.xterm-rows')?.innerText ?? 'no terminal'") + $" [{_cols}x{_rows}, ready {_pageReady}, pending {_pending.Length}, running {_session != null}]" : "no page";
+
+    bool _finding;
+    string _justLeft = "";
+
+    void Launch(string? copyOf)
     {
         if (_session != null) return;
+        if (!Directory.Exists(_folder)) _folder = ClaudeCode.WorkingFolder;
         var model = ClaudeModels.ChatFor(_workingOn);
-        if (ClaudeCode.BuildLaunch(continueLast, model) is not { } launch)
+        if (ClaudeCode.BuildLaunch(_chatId, copyOf, model) is not { } launch)
         {
             ShowOverlay("Claude Code wasn't found", "Set its location in Settings → Claude.", "Look again", Activate);
             return;
@@ -390,18 +490,22 @@ public sealed class ClaudeView : UserControl
             var env = ClaudeCode.CleanEnvironment();
             env["COLORTERM"] = "truecolor";
             env["TERM_PROGRAM"] = "Orpheus";
-            var s = PseudoConsole.Start(launch.Exe, launch.Args, ClaudeCode.WorkingFolder, env, _cols, _rows);
+            var s = PseudoConsole.Start(launch.Exe, launch.Args, _folder, env, _cols, _rows);
             _startedAt = DateTime.UtcNow;
             _sessionModel = model;
-            s.Output += text => { lock (_gate) _pending.Append(text); };
+            s.Output += text => { Interlocked.Exchange(ref _lastOutput, Environment.TickCount64); lock (_gate) if (_session == null || _session == s) _pending.Append(text); };
             s.Exited += code => Dispatcher.BeginInvoke(() => OnExited(s, code));
             _session = s;
             _flush.Start();
+            ConfigService.Current.Sessions.LastClaude = _chatId;
+            ConfigService.SaveSoon();
+            _sessions.SetCurrent(SessionKey);
+            _sessions.Refresh();
             UpdateStatus();
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
-            ShowOverlay("Claude Code didn't start", ex.Message, "Try again", () => { HideOverlay(); StartSession(continueLast); });
+            ShowOverlay("Claude Code didn't start", ex.Message, "Try again", () => { HideOverlay(); Launch(copyOf); });
         }
     }
 
@@ -423,21 +527,26 @@ public sealed class ClaudeView : UserControl
         UpdateStatus();
     }
 
-    void Restart(bool continueLast)
+    void Restart(string id, string folder, string? copyOf = null)
     {
+        _justLeft = _chatId;
+        (_chatId, _folder) = (id, folder);
+        HideOverlay();
         var old = _session;
         _session = null;
         old?.Kill();
         old?.Dispose();
         lock (_gate) _pending.Clear();
         Post(new { t = "clear" });
-        if (_pageReady) StartSession(continueLast);
+        if (_pageReady) { if (_chatId.Length > 0) Launch(copyOf); else StartSession(true); }
         UpdateStatus();
     }
 
     void UpdateStatus()
     {
-        _status.Text = _session != null ? $"Running in {ClaudeCode.WorkingFolder}" : "Not running";
+        _status.Text = _session != null ? $"Running in {_folder}" : "Not running";
+        if (SessionKey is { } key && WorkProjects.Of(key) is { } p) _status.Text = $"{p.Name} · {_status.Text}";
+        _status.ToolTip = _status.Text;
         _interrupt.IsEnabled = _session != null;
     }
 

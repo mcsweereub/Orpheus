@@ -6,9 +6,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Orpheus.Controls;
 using Orpheus.Helpers;
 using Orpheus.LocalAi;
 using Orpheus.Services;
+using Orpheus.Sessions;
 
 namespace Orpheus.Views.Pages;
 
@@ -36,7 +38,8 @@ public sealed partial class LocalAiView : UserControl
     Action? _overlayAction;
     readonly TextBox _input;
     readonly TextBlock _placeholder;
-    readonly WrapPanel _actions = new();
+    readonly WrapPanel _actions = new(), _refs = new() { Margin = new Thickness(4, 0, 0, 6), Visibility = Visibility.Collapsed };
+    readonly SessionPanel _sessions;
     readonly DispatcherTimer _flush, _poll;
 
     List<OllamaModel> _models = new();
@@ -62,10 +65,7 @@ public sealed partial class LocalAiView : UserControl
         DockPanel.SetDock(buttons, Dock.Right);
         _stop = Ui.IconButton("\uE71A", "Stop the reply (Esc)", StopReply);
         buttons.Children.Add(_stop);
-        buttons.Children.Add(Ui.IconButton("\uE710", "New chat", NewChat));
-        Button? history = null;
-        history = Ui.IconButton("\uE81C", "Earlier chats", () => OpenHistory(history!));
-        buttons.Children.Add(history);
+        buttons.Children.Add(Ui.IconButton("\uE710", "New chat", () => NewChat()));
         buttons.Children.Add(Ui.IconButton("\uE713", "Local AI settings", () => (Window.GetWindow(this) as MainWindow)?.Navigate("Settings:LocalAi")));
         header.Children.Add(buttons);
 
@@ -198,7 +198,11 @@ public sealed partial class LocalAiView : UserControl
         DockPanel.SetDock(_send, Dock.Right);
         composerRow.Children.Add(_send);
         composerRow.Children.Add(inputGrid);
-        var composer = new Border { Margin = new Thickness(24, 0, 24, 18), Padding = new Thickness(8), BorderThickness = new Thickness(1), Child = composerRow };
+        var composer = new Border { Margin = new Thickness(24, 0, 24, 18), Padding = new Thickness(8), BorderThickness = new Thickness(1) };
+        var composerStack = new StackPanel();
+        composerStack.Children.Add(_refs);
+        composerStack.Children.Add(composerRow);
+        composer.Child = composerStack;
         composer.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
         composer.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
         composer.SetResourceReference(Border.CornerRadiusProperty, "Radius");
@@ -213,7 +217,25 @@ public sealed partial class LocalAiView : UserControl
         root.Children.Add(composer);
         root.Children.Add(_actions);
         root.Children.Add(_card);
-        Content = root;
+        _sessions = new SessionPanel(claude: false)
+        {
+            Open = s => OpenChat(s.Id), New = NewChat, Refer = s => Refer(s.Key), OtherOpen = () => MainWindow.Current?.ClaudeSession,
+            Deleted = s =>
+            {
+                _deleted.Add(s.Id);
+                if (s.Id != _chat.Id) return;
+                if (_cts != null) StopReply();
+                _chat = new Conversation();
+                Render();
+            },
+        };
+        DockPanel.SetDock(_sessions, Dock.Left);
+        var page = new DockPanel();
+        page.Children.Add(_sessions);
+        page.Children.Add(root);
+        Content = page;
+        SizeChanged += (_, _) => _sessions.Fit(ActualWidth);
+        WorkProjects.Changed += () => Dispatcher.BeginInvoke(ShowRefs);
 
         _flush = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(70) };
         _flush.Tick += (_, _) => FlushLive();
@@ -484,6 +506,8 @@ public sealed partial class LocalAiView : UserControl
         var model = _model;
         try
         {
+            if (await ProjectTools.ForLocal("local:" + chat.Id, chat.References, ConfigService.Current.LocalAi.ContextSize) is { } background)
+                history.Insert(0, new ChatTurn("system", background));
             var stats = await Task.Run(() => Ollama.Chat(model, history,
                 t => { lock (_gate) _pendingText.Append(t); },
                 t => { lock (_gate) _pendingThinking.Append(t); }, ct));
@@ -515,7 +539,8 @@ public sealed partial class LocalAiView : UserControl
             ScrollToEnd(force: false);
         }
         UpdateModelUi();
-        ChatStore.Save(chat);
+        SaveChat(chat);
+        _sessions.Refresh();
         await RefreshLoaded();
     }
 
@@ -542,54 +567,90 @@ public sealed partial class LocalAiView : UserControl
         if (atEnd) ScrollToEnd(force: true);
     }
 
-    void NewChat()
+    /// <summary>Saves a chat unless it was deleted while its reply was being written.</summary>
+    void SaveChat(Conversation c) { if (!_deleted.Contains(c.Id)) ChatStore.Save(c); }
+    readonly HashSet<string> _deleted = new();
+
+    /// <summary>The chat on screen, for the Sessions tab.</summary>
+    public string SessionKey => "local:" + _chat.Id;
+
+    void NewChat(WorkProject? project = null)
     {
         if (_cts != null) StopReply();
-        ChatStore.Save(_chat);
+        SaveChat(_chat);
         _chat = new Conversation();
+        if (project != null) WorkProjects.Move(SessionKey, project);
         Render();
         _input.Focus();
     }
 
-    void OpenHistory(Button anchor)
+    /// <summary>Shows another conversation to the model from now on in this chat.</summary>
+    void Refer(string key)
     {
-        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom, MaxHeight = 520 };
-        menu.Items.Add(new MenuItem { Header = "Earlier chats", IsEnabled = false });
-        menu.Items.Add(new Separator());
-        var list = ChatStore.List(25);
-        if (list.Count == 0) menu.Items.Add(new MenuItem { Header = "None saved yet", IsEnabled = false });
-        foreach (var (id, title, updated) in list)
-        {
-            var chatId = id;
-            var item = new MenuItem { Header = new TextBlock { Text = $"{title}  ·  {updated:d MMM HH:mm}", MaxWidth = 420, TextTrimming = TextTrimming.CharacterEllipsis }, IsChecked = chatId == _chat.Id };
-            item.Click += (_, _) => OpenChat(chatId);
-            menu.Items.Add(item);
-        }
-        if (_chat.Messages.Count > 0)
-        {
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Ui.Item("Delete this chat", () =>
-            {
-                if (!HubDialog.Confirm(Window.GetWindow(this), "Delete this chat?", $"\"{_chat.DisplayTitle}\" will be removed from this PC.", "Delete")) return;
-                if (_cts != null) StopReply();
-                ChatStore.Delete(_chat.Id);
-                _chat = new Conversation();
-                Render();
-            }));
-            menu.Items.Add(Ui.Item("Open the chats folder", () =>
-            {
-                System.IO.Directory.CreateDirectory(ChatStore.Folder);
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe") { ArgumentList = { ChatStore.Folder } })?.Dispose();
-            }));
-        }
-        menu.IsOpen = true;
+        if (!_chat.References.Contains(key)) _chat.References.Add(key);
+        SaveChat(_chat);
+        ShowRefs();
+        _input.Focus();
     }
 
-    void OpenChat(string id)
+    /// <summary>The project and referenced conversations, above the message box.</summary>
+    void ShowRefs()
     {
+        _refs.Children.Clear();
+        if (WorkProjects.Of(SessionKey) is { } p)
+        {
+            _refs.Children.Add(Chip("\uE8F4", p.Name, "This chat's project", null));
+            foreach (var key in _chat.References.Where(k => WorkProjects.SameProject(SessionKey, k)).ToList())
+                _refs.Children.Add(Chip("\uE71B", WorkProjects.NameOf(key, p.Sessions.First(s => s.Key == key).Title), "The model is shown this conversation (shortened to fit)",
+                    () => { _chat.References.Remove(key); SaveChat(_chat); ShowRefs(); }));
+            if (p.Sessions.Count(s => s.Key != SessionKey) > 0)
+            {
+                var add = Ui.IconButton("\uE710", "Refer to another session in this project", () => { });
+                add.Width = add.Height = 26;
+                add.Click += (_, _) =>
+                {
+                    var menu = new ContextMenu { PlacementTarget = add, Placement = PlacementMode.Top };
+                    foreach (var s in p.Sessions.Where(s => s.Key != SessionKey))
+                        menu.Items.Add(Ui.Item(WorkProjects.NameOf(s.Key, s.Title), () => Refer(s.Key), _chat.References.Contains(s.Key)));
+                    menu.IsOpen = true;
+                };
+                _refs.Children.Add(add);
+            }
+        }
+        _refs.Visibility = _refs.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    static Border Chip(string glyph, string text, string tip, Action? remove)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var g = Ui.Glyph(glyph, 11, "SubTextBrush");
+        g.Margin = new Thickness(0, 0, 6, 0);
+        g.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(g);
+        var t = Ui.Text(text, 12.5);
+        t.MaxWidth = 240;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(t);
+        if (remove != null)
+        {
+            var x = Ui.IconButton("\uE711", "Stop showing it to the model", remove);
+            x.Width = x.Height = 24;
+            x.FontSize = 9;
+            row.Children.Add(x);
+        }
+        var chip = new Border { Child = row, MinHeight = 26, Padding = new Thickness(10, 0, remove == null ? 10 : 2, 0), Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+        chip.SetResourceReference(Border.BackgroundProperty, "SurfaceAltBrush");
+        chip.SetResourceReference(Border.CornerRadiusProperty, "RadiusSmall");
+        return chip;
+    }
+
+    public void OpenChat(string id)
+    {
+        if (id == _chat.Id) return;
+        _started = true;
         if (_cts != null) StopReply();
         if (ChatStore.Load(id) is not { } c) return;
-        ChatStore.Save(_chat);
+        SaveChat(_chat);
         _chat = c;
         Render();
         ScrollToEnd(force: true);
@@ -599,6 +660,8 @@ public sealed partial class LocalAiView : UserControl
 
     void Render()
     {
+        _sessions.SetCurrent(SessionKey);
+        ShowRefs();
         _doc.Blocks.Clear();
         _liveSection = null;
         if (_chat.Messages.Count == 0)

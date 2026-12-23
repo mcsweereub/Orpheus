@@ -50,6 +50,9 @@ public sealed class PseudoConsole : IDisposable
 
         var si = new STARTUPINFOEX();
         si.StartupInfo.cb = Marshal.SizeOf<STARTUPINFOEX>();
+        // With no handles of its own to use, the program always talks to this console, even if Orpheus was started from a shell
+        // whose output is redirected (it would inherit those and write there instead).
+        si.StartupInfo.dwFlags = 0x100; // STARTF_USESTDHANDLES
         IntPtr size = IntPtr.Zero;
         InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
         si.lpAttributeList = Marshal.AllocHGlobal(size);

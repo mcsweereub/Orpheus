@@ -35,6 +35,7 @@ src/Orpheus/
   Modules/                     hub modules: manifest validation, backend process host, manager
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge, QuickAsk (questions from the dashboard)
   Voice/                       the voice engine's process, model downloads, dictation, text made ready for speaking
+  Sessions/                    past conversations (Claude Code's and Local AI's), projects, and what chats in a project can read of each other
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
   Controls/                    GridPackPanel (widget grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
@@ -112,14 +113,23 @@ running). The module picker next to it says what you're working on: each module 
 `HUB_CLAUDE_MODEL` set, which Finigan (advice, PDF reading, categorising) and The Informant use in place of their
 own Claude model setting; changing it restarts a running module.
 
+**Sessions and projects**: a tab beside the Claude and Local AI chats lists your earlier sessions by date, with a search box;
+the arrow folds it away. The Claude list includes sessions from VS Code and terminals (Night Shift's are hidden unless you
+turn them on under ⋯). Click one to carry on with it. If it was used in the last three minutes somewhere else, Orpheus
+opens a copy instead. Right-click a session to rename it or add it to a **project**: a group of sessions about the same work, from either
+page, with an optional description that every chat in it is given. Claude can list, search and read the other sessions in its
+project (`project_sessions`, `project_search`, `project_session_read`), and nothing outside it. For a local model, press + above the message box
+to pick sessions to show it; long ones are shortened to fit. Claude can't read a project's Local AI chats unless you allow it
+for that project, because what it reads is sent to Anthropic. Projects are saved in `projects.json` in the settings folder. Claude Code
+deletes its own sessions after 30 days by default (`cleanupPeriodDays` in its settings).
+
 **Saved prompts**: one-click buttons under the chat. Right-click one to edit, move or delete it; **Save a prompt**
 makes a new one (optionally tied to a module, so the chat switches to that module's model first).
 
 **Local AI** (sidebar → Local AI, Ctrl+6): chat with the models in [Ollama](https://ollama.com) on this PC. Nothing
 leaves the laptop and it uses no Claude usage. Replies stream in (Esc or ■ stops one) and are shown with Markdown;
 under each reply are the model, its speed (tokens/s), the tokens it wrote and the time taken. Chats are saved in
-`%LOCALAPPDATA%\Orpheus\local-ai\chats` (newest 200); the page reopens the last one, + starts a new one and the clock
-button lists earlier ones. Models come in two groups from Ollama's list: **Efficient** (the official models) and
+`%LOCALAPPDATA%\Orpheus\local-ai\chats` (newest 200, plus any in a project); the page reopens the last one and + starts a new one. Models come in two groups from Ollama's list: **Efficient** (the official models) and
 **Uncensored (abliterated)** (`huihui_ai/*` and names containing "abliterated" or "uncensored"; refusals removed,
 measured less accurate). The model menu shows each one's size, whether it fits in free memory, and a one-line note.
 While an uncensored model is active a warning strip shows above the chat and its replies are labelled. **Load** /

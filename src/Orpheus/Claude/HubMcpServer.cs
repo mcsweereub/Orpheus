@@ -21,7 +21,12 @@ namespace Orpheus.Claude;
 public static class HubMcpServer
 {
     static readonly string UserTag = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
+#if DEBUG
+    // A test copy (with its own data folder) mustn't answer for the Orpheus you're using, or the other way round.
+    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } ? ".Test" : "");
+#else
     public static string PipeName => $"Orpheus.Mcp.{UserTag}";
+#endif
 
     const int MaxBody = 4 * 1024 * 1024;       // a few years of CSV statements
     const int MaxResponseChars = 200_000;      // keep tool results within Claude's context
@@ -68,11 +73,16 @@ public static class HubMcpServer
             var writer = new StreamWriter(pipe, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
             try
             {
-                string? line;
+                string? line, session = null; // the conversation these tools were started for
                 while ((line = await reader.ReadLineAsync()) != null)
                 {
                     if (line.Length == 0 || line.Length > MaxBody * 2) continue;
-                    var reply = await Handle(line);
+                    if (session == null && line.StartsWith("{\"orpheus_session\":", StringComparison.Ordinal))
+                    {
+                        session = JsonNode.Parse(line)?["orpheus_session"]?.GetValue<string>();
+                        continue;
+                    }
+                    var reply = await Handle(line, session);
                     if (reply != null) await writer.WriteLineAsync(reply.ToJsonString());
                 }
             }
@@ -80,7 +90,7 @@ public static class HubMcpServer
         }
     }
 
-    static async Task<JsonNode?> Handle(string line)
+    static async Task<JsonNode?> Handle(string line, string? session)
     {
         JsonNode? msg;
         try { msg = JsonNode.Parse(line); }
@@ -101,7 +111,8 @@ public static class HubMcpServer
                         ["protocolVersion"] = o["params"]?["protocolVersion"]?.GetValue<string>() ?? "2025-06-18",
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                         ["serverInfo"] = new JsonObject { ["name"] = "orpheus", ["version"] = "1.0" },
-                        ["instructions"] = "Tools for the user's Orpheus desktop hub and its local app modules.",
+                        ["instructions"] = "Tools for the user's Orpheus desktop hub and its local app modules." +
+                            await OnUi(() => Task.FromResult(Sessions.ProjectTools.Intro(session))),
                     });
                 case "ping":
                     return Result(id, new JsonObject());
@@ -110,7 +121,7 @@ public static class HubMcpServer
                 case "tools/call":
                     var name = o["params"]?["name"]?.GetValue<string>() ?? "";
                     var args = o["params"]?["arguments"] as JsonObject ?? new JsonObject();
-                    var (text, isError) = await OnUi(() => CallTool(name, args));
+                    var (text, isError) = await OnUi(() => CallTool(name, args, session));
                     return Result(id, new JsonObject
                     {
                         ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }),
@@ -185,6 +196,13 @@ public static class HubMcpServer
                    ("markdown", "string", "The note's text, in Markdown.", true),
                    ("folder", "string", "Folder, e.g. \"Trips\", \"Ideas\" or \"Topics\" (empty = top level).", false),
                    ("tags", "string", "Comma-separated tags.", false))),
+        Tool("project_sessions", "List the other conversations in this conversation's project (a group of the user's Claude and Local AI chats about the same work), and what the project is about.",
+            Schema()),
+        Tool("project_session_read", "Read another conversation in this project: what the user and the assistant said, without tool output. Long ones come in parts; you get the last part unless you ask for another.",
+            Schema(("session", "string", "Its key from project_sessions, or its exact title.", true),
+                   ("part", "string", "Part number, e.g. \"1\" for the start (default: the last part).", false))),
+        Tool("project_search", "Search the other conversations in this project for words. Returns matching passages with their conversation.",
+            Schema(("query", "string", "Words to find.", true))),
         Tool("list_apps", "List the apps on the user's Orpheus app launcher (name and category).", Schema()),
         Tool("launch_app", "Launch one of the user's Orpheus apps by its exact name from list_apps.",
             Schema(("name", "string", "App name.", true))),
@@ -197,7 +215,7 @@ public static class HubMcpServer
 
     static string Arg(JsonObject a, string k) => a[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 
-    static async Task<(string, bool)> CallTool(string name, JsonObject a)
+    static async Task<(string, bool)> CallTool(string name, JsonObject a, string? session)
     {
         var owner = Application.Current.MainWindow;
         switch (name)
@@ -315,6 +333,10 @@ public static class HubMcpServer
                 var path = Services.Notes.NotesStore.Create(Arg(a, "title"), Arg(a, "folder"), md, SplitTags(Arg(a, "tags")), "claude");
                 return ($"Created {path}.", false);
             }
+
+            case "project_sessions": return (Sessions.ProjectTools.List(session), false);
+            case "project_session_read": return await Sessions.ProjectTools.Read(session, Arg(a, "session"), Arg(a, "part"));
+            case "project_search": return await Sessions.ProjectTools.Search(session, Arg(a, "query"));
 
             case "list_apps":
                 return (new JsonArray(ConfigService.Current.Apps

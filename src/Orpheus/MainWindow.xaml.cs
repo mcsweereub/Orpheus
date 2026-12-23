@@ -206,6 +206,27 @@ public partial class MainWindow : Window
         _claude?.Ask(text);
     }
 
+    public static MainWindow? Current => Application.Current.MainWindow as MainWindow;
+
+    /// <summary>The conversations open on the Claude and Local AI pages.</summary>
+    public string? ClaudeSession => _claude?.SessionKey;
+    public string? LocalSession => _localAi?.SessionKey;
+
+    /// <summary>Opens a saved conversation on the page it belongs to.</summary>
+    public async void OpenSession(string key)
+    {
+        if (!Sessions.SessionIndex.IsClaude(key))
+        {
+            LocalAiPage.OpenChat(Sessions.SessionIndex.IdOf(key));
+            Navigate("LocalAI");
+            return;
+        }
+        var found = await Task.Run(() => Sessions.SessionIndex.Find(key));
+        if (_claude == null) { _claude = new ClaudeView { Visibility = Visibility.Collapsed }; ModuleLayer.Children.Add(_claude); }
+        if (found != null) _claude.OpenChat(found.Id, found.Folder);
+        Navigate("Claude");
+    }
+
     /// <summary>The Claude chat lives in the module layer too, so its session and scrollback survive page changes.</summary>
     void ShowClaude()
     {

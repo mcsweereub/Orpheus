@@ -18,6 +18,7 @@ public class HubConfig
     public BackupSettings Backup { get; set; } = new();
     public NotesSettings Notes { get; set; } = new();
     public LocalAiSettings LocalAi { get; set; } = new();
+    public SessionSettings Sessions { get; set; } = new();
     public DashSettings Dash { get; set; } = new();
     public VoiceSettings Voice { get; set; } = new();
     /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with Orpheus are kept running.</summary>
@@ -107,6 +108,17 @@ public class ClaudeSettings
     public Dictionary<string, string> ModuleModels { get; set; } = new();
     /// <summary>Your own one-click prompts on the Claude page; null = the starter set.</summary>
     public List<SavedPrompt>? SavedPrompts { get; set; }
+}
+
+/// <summary>The Sessions tab beside the Claude and Local AI chats.</summary>
+public class SessionSettings
+{
+    public bool ClaudeOpen { get; set; } = true;
+    public bool LocalOpen { get; set; } = true;
+    /// <summary>Also list Night Shift's jobs and other programs' runs.</summary>
+    public bool ShowBackground { get; set; }
+    /// <summary>The Claude session last open on the Claude page, to carry on with next time.</summary>
+    public string LastClaude { get; set; } = "";
 }
 
 public class SavedPrompt

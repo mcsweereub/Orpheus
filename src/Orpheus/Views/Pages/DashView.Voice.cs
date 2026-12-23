@@ -72,7 +72,8 @@ public sealed partial class DashView
             case "askopen":
                 _ask.Stop();
                 // Claude Code picks up the same conversation there, with its usual permission questions.
-                Main?.AskClaude(_ask.Session is { } s ? "/resume " + s : S(m, "text", 4000).Trim());
+                if (_ask.Session is { } s) Main?.OpenSession(Orpheus.Sessions.SessionIndex.ClaudeKey(s));
+                else Main?.AskClaude(S(m, "text", 4000).Trim());
                 return true;
         }
         return false;

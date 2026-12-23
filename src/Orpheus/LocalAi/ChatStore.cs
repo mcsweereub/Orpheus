@@ -26,6 +26,8 @@ public sealed class Conversation
     public string Title { get; set; } = "";
     public DateTime Updated { get; set; } = DateTime.Now;
     public List<ChatMessage> Messages { get; set; } = new();
+    /// <summary>Other sessions in its project that the model is shown before this chat.</summary>
+    public List<string> References { get; set; } = new();
 
     public string DisplayTitle => Title.Length > 0 ? Title
         : Messages.FirstOrDefault(m => m.Role == "user")?.Content is { Length: > 0 } first ? Shorten(first, 60) : "New chat";
@@ -74,25 +76,12 @@ public static class ChatStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
 
-    /// <summary>Saved chats, newest first (id, title, when).</summary>
-    public static List<(string Id, string Title, DateTime Updated)> List(int max = 30)
+    public static string? LatestId()
     {
-        if (InMemory || !Directory.Exists(Folder)) return new();
-        var result = new List<(string, string, DateTime)>();
-        foreach (var f in new DirectoryInfo(Folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Take(max))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(File.ReadAllText(f.FullName));
-                var c = doc.Deserialize<Conversation>();
-                if (c != null) result.Add((c.Id, c.DisplayTitle, c.Updated));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        }
-        return result;
+        if (InMemory || !Directory.Exists(Folder)) return null;
+        var newest = new DirectoryInfo(Folder).GetFiles("*.json").MaxBy(f => f.LastWriteTimeUtc);
+        return newest == null ? null : Path.GetFileNameWithoutExtension(newest.Name);
     }
-
-    public static string? LatestId() => List(1).Select(x => x.Id).FirstOrDefault();
 
     public static void Delete(string id)
     {
@@ -101,7 +90,8 @@ public static class ChatStore
 
     static void Trim()
     {
-        foreach (var f in new DirectoryInfo(Folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(Keep))
+        foreach (var f in new DirectoryInfo(Folder).GetFiles("*.json").OrderByDescending(f => f.LastWriteTimeUtc).Skip(Keep)
+                     .Where(f => Sessions.WorkProjects.Of("local:" + Path.GetFileNameWithoutExtension(f.Name)) == null)) // work you grouped is kept
             try { f.Delete(); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }

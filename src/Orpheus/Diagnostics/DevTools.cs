@@ -289,10 +289,10 @@ public static class DevTools
             Render(w, Path.Combine(dir, page + ".png"));
         }
 
-        // "1" = panels and their menus, "looks" = every theme and font set, "voice" = speaking, dictation and answers.
+        // "1" = panels and their menus, "looks" = every theme and font set, "sessions" = the Sessions tab and projects, "voice" = speaking, dictation and answers.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
         {
-            if (part == "voice") await VoiceTest(w, dir); else await DashTest(w, dir, looks: part == "looks");
+            if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else await DashTest(w, dir, looks: part == "looks");
             Application.Current.Shutdown();
             return;
         }
@@ -848,6 +848,142 @@ public static class DevTools
             }
         }
         log.Add("page errors: " + await v.TestScript("__errs.join(' | ')"));
+    }
+
+    /// <summary>
+    /// The Sessions tab and projects. Reading and permissions are checked on made-up files; then a real Claude conversation is
+    /// started with a code word, reopened on the Claude page, and a second one in the same project is asked for the word.
+    /// </summary>
+    static async Task SessionsTest(MainWindow w, string dir)
+    {
+        var log = new List<string>();
+        void Check(bool ok, string what) { log.Add((ok ? "pass  " : "FAIL  ") + what); File.WriteAllLines(Path.Combine(dir, "sessions.txt"), log); }
+        var root = Path.Combine(dir, "projects");
+        Orpheus.Sessions.SessionIndex.TestRoot = root;
+        string Make(string folder, string entry, string title, params (string Role, string Text)[] said)
+        {
+            var id = Guid.NewGuid().ToString();
+            var d = Path.Combine(root, new string(folder.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray()));
+            Directory.CreateDirectory(d);
+            string Js(object o) => System.Text.Json.JsonSerializer.Serialize(o);
+            var lines = new List<string> { Js(new { type = "mode", sessionId = id }) };
+            lines.Add(Js(new { type = "user", isMeta = true, cwd = folder, entrypoint = entry, message = new { role = "user", content = "hidden caveat" } }));
+            foreach (var (role, text) in said)
+                lines.Add(Js(new { type = role, cwd = folder, entrypoint = entry, message = new { role, content = new object[] { new { type = "text", text }, new { type = "tool_use", name = "secret tool output" } } } }));
+            if (title.Length > 0) lines.Add(Js(new { type = "ai-title", aiTitle = title, sessionId = id }));
+            File.WriteAllText(Path.Combine(d, id + ".jsonl"), string.Join("\n", lines) + "\n");
+            return "claude:" + id;
+        }
+        var code = Orpheus.Claude.ClaudeCode.WorkingFolder;
+        var a = Make(code, "cli", "Plan the garden", ("user", "<system-reminder>noise</system-reminder>Where should the shed go?"), ("assistant", "By the north fence. " + new string('x', 60_000)), ("user", "And the pond?"), ("assistant", "Beside the apple tree."));
+        var b = Make(@"C:\Code\Orpheus", "claude-vscode", "", ("user", "Second one, untitled"), ("assistant", "ok"));
+        var shift = Make(@"C:\Code\_nightshift-worktrees\x-1", "sdk-cli", "Job", ("user", "do it"));
+        Make(code, "cli", ""); // opened, never used
+        var chat = new LocalAi.Conversation { Messages = { new() { Role = "user", Content = "Private local question" }, new() { Role = "assistant", Content = "Private answer", Model = "qwen3.5:4b" } } };
+        LocalAi.ChatStore.Save(chat);
+        var local = "local:" + chat.Id;
+        var all = Orpheus.Sessions.SessionIndex.List(true, true);
+        Check(all.Count == 4 && all.Single(s => s.Key == a).Title == "Plan the garden" && all.Single(s => s.Key == b) is { Title: "Second one, untitled", Source: "VS Code" }
+              && all.Single(s => s.Key == shift).Background, "lists sessions with titles and where they came from, and skips unused ones");
+        Check(Orpheus.Sessions.SessionIndex.ClaudeFile("..\\..\\x") == null, "ids that aren't ids are refused");
+
+        var (me, p) = (Make(code, "cli", "Me", ("user", "hi")), new Orpheus.Sessions.WorkProject { Name = "Garden \"A\" & more", About = "Make it low effort." });
+        Check(Orpheus.Sessions.ProjectTools.List(me).Contains("isn't in a project"), "no project, nothing to read");
+        Orpheus.Sessions.WorkProjects.Add(p);
+        foreach (var k in new[] { me, a, local }) Orpheus.Sessions.WorkProjects.Move(k, p, Orpheus.Sessions.SessionIndex.Find(k));
+        var list = Orpheus.Sessions.ProjectTools.List(me);
+        Check(list.Contains(a) && !list.Contains(b) && !list.Contains("Private") && list.Contains("1 Local AI chat"), "Claude sees its project only, and not the local chats");
+        Check(Orpheus.Sessions.ProjectTools.Intro(me) is var intro && intro.Contains("low effort") && intro.Contains("Plan the garden") && !intro.Contains("Private"), "the project is introduced to Claude");
+        var (end, _) = await Orpheus.Sessions.ProjectTools.Read(me, a, "");
+        var (start, _) = await Orpheus.Sessions.ProjectTools.Read(me, "plan the garden", "1");
+        Check(end.Contains("apple tree") && start.Contains("Where should the shed go?") && !(end + start).Contains("noise") && !(end + start).Contains("hidden caveat") && !(end + start).Contains("secret tool"), "reads a long session in parts, without the noise");
+        Check((await Orpheus.Sessions.ProjectTools.Read(me, b, "")).Item2 && (await Orpheus.Sessions.ProjectTools.Read(me, local, "")).Item2 && (await Orpheus.Sessions.ProjectTools.Read(b, a, "")).Item2, "sessions outside the project, and private local chats, are refused");
+        Check((await Orpheus.Sessions.ProjectTools.Search(me, "pond apple")).Item1 is var hit && hit.Contains("apple tree") && !hit.Contains("Private"), "search finds passages");
+        p.ShareLocal = true;
+        Check((await Orpheus.Sessions.ProjectTools.Read(me, local, "")).Item1.Contains("Private answer"), "local chats can be read once you allow it");
+        p.ShareLocal = false;
+        var told = await Orpheus.Sessions.ProjectTools.ForLocal(local, [a, b], 8192);
+        Check(told != null && told.Contains("low effort") && told.Contains("apple tree") && told.Contains("shed go") && !told.Contains("Second one") && told.Length < 11_000, $"a local model is shown the referenced session, shortened ({told?.Length} characters)");
+        Orpheus.Sessions.WorkProjects.Rename(a, "Garden plan");
+        Check(File.ReadAllText(Path.Combine(ConfigService.DataDir, "projects.json")).Contains("Garden plan"), "projects and names are saved");
+
+        // The Local AI page with its tab.
+        LocalAi.Ollama.Offline = true;
+        var local2 = w.LocalAiPage;
+        local2.OpenChat(chat.Id);
+        w.Navigate("LocalAI");
+        await Task.Delay(2500);
+        var panel = FindAll<Controls.SessionPanel>(local2).Single();
+        Check(FindAll<System.Windows.Controls.Button>(panel).Any(x => (x.ToolTip as string)?.StartsWith("Garden plan") == true), "the renamed session is in the tab");
+        Render(w, Path.Combine(dir, "Sessions-local.png"));
+
+        // A real local model, if Ollama is running: does it use the session it was pointed at?
+        LocalAi.Ollama.Offline = false;
+        try
+        {
+            var model = LocalAi.LocalModels.DefaultFor(false, await LocalAi.Ollama.Tags());
+            if (model != null)
+            {
+                var sb = new StringBuilder();
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                double first = 0;
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(110));
+                await LocalAi.Ollama.Chat(model, [new("system", told!), new("user", "Where did we decide the pond should go? One short sentence.")],
+                    t => { if (first == 0) first = clock.Elapsed.TotalSeconds; sb.Append(t); }, _ => { }, stop.Token);
+                Check(sb.ToString().Contains("apple", StringComparison.OrdinalIgnoreCase), $"{model} used the referenced session (first word after {first:F0} s): {sb}");
+            }
+        }
+        catch (Exception ex) { log.Add("no local model test: " + ex.Message); }
+        LocalAi.Ollama.Offline = true;
+
+        // Real conversations from here on.
+        Orpheus.Sessions.SessionIndex.TestRoot = null;
+        Orpheus.Claude.HubMcpServer.Start();
+        var word = "marmalade-" + Random.Shared.Next(1000, 9999);
+        var made = new List<string>();
+        async Task<string> Run(string id, string ask, params string[] more)
+        {
+            made.Add(id);
+            var psi = new System.Diagnostics.ProcessStartInfo(Orpheus.Claude.ClaudeCode.FindExe()!) { WorkingDirectory = code, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
+            foreach (var x in new[] { "-p", ask, "--session-id", id, "--model", "haiku" }.Concat(more)) psi.ArgumentList.Add(x);
+            foreach (var (k, v) in Orpheus.Claude.ClaudeCode.CleanEnvironment()) if (v == null) psi.Environment.Remove(k);
+            using var proc = System.Diagnostics.Process.Start(psi)!;
+            proc.StandardInput.Close();
+            var text = await proc.StandardOutput.ReadToEndAsync();
+            await proc.WaitForExitAsync();
+            return text.Trim();
+        }
+        string one = Guid.NewGuid().ToString(), two = Guid.NewGuid().ToString();
+        var said1 = await Run(one, $"We picked the code word {word} for the shed door. Reply with just: noted.");
+        var info = Orpheus.Sessions.SessionIndex.Find("claude:" + one);
+        Check(info != null && Orpheus.Sessions.SessionIndex.SameFolder(info.Folder, code), $"a real session is found: \"{info?.Title}\" ({said1})");
+        Orpheus.Sessions.WorkProjects.Move("claude:" + one, p, info);
+        Orpheus.Sessions.WorkProjects.Move("claude:" + two, p);
+        var launch = Orpheus.Claude.ClaudeCode.BuildLaunch(two)!.Value.Args;
+        var cfg = launch[launch.IndexOf("--mcp-config") + 1];
+        var answer = await Run(two, "What code word did we pick for the shed door? Use the orpheus project tools to look it up. Reply with just the word.", "--mcp-config", cfg, "--strict-mcp-config",
+            "--allowedTools", "mcp__orpheus__project_sessions,mcp__orpheus__project_session_read,mcp__orpheus__project_search");
+        Check(answer.Contains(word), $"a second session looked the word up in the first: \"{answer}\"");
+
+        // The page picks the first one up.
+        w.OpenSession("claude:" + one);
+        await Task.Delay(9000);
+        CaptureScreen(w, Path.Combine(dir, "Sessions-claude.png"));
+        var shown = await FindAll<Views.Pages.ClaudeView>(w).Single().TestScreen();
+        Check(shown.Contains(word), "and shows what was said: " + shown);
+        Check(w.ClaudeSession == "claude:" + one && ConfigService.Current.Sessions.LastClaude == one, "the Claude page opened it");
+        var tab = FindAll<Controls.SessionPanel>(FindAll<Views.Pages.ClaudeView>(w).Single()).Single();
+        FindAll<System.Windows.Controls.Button>(tab).First(x => (x.ToolTip as string)?.StartsWith("New chat in Garden") == true)
+            .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await Task.Delay(7000);
+        shown = await FindAll<Views.Pages.ClaudeView>(w).Single().TestScreen();
+        Check(w.ClaudeSession is { } fresh && fresh != "claude:" + one && Orpheus.Sessions.WorkProjects.Of(fresh) == p && shown.Contains("Claude Code v") && !shown.Contains(word), "a new chat starts in the project: " + shown.Length);
+        Check(p.Collapsed == false, "the new-chat button doesn't fold the project");
+        w.WindowState = WindowState.Normal;
+        w.Width = 1000;
+        await Task.Delay(1500);
+        CaptureScreen(w, Path.Combine(dir, "Sessions-narrow.png"));
+        File.WriteAllLines(Path.Combine(dir, "made.txt"), made);
     }
 
     static async Task CaptureLocalAi(MainWindow w, string dir)

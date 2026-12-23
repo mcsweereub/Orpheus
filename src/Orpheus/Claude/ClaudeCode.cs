@@ -76,8 +76,8 @@ public static class ClaudeCode
 
     static string Dir => Path.Combine(ConfigService.LocalDataDir, "claude");
 
-    /// <summary>MCP config that starts "Orpheus.exe --mcp-bridge", which relays to this running Orpheus.</summary>
-    static string WriteMcpConfig()
+    /// <summary>MCP config that starts "Orpheus.exe --mcp-bridge", which relays to this running Orpheus, for one conversation.</summary>
+    static string WriteMcpConfig(string sessionId)
     {
         Directory.CreateDirectory(Dir);
         var path = Path.Combine(Dir, "mcp.json");
@@ -85,7 +85,7 @@ public static class ClaudeCode
         {
             mcpServers = new Dictionary<string, object>
             {
-                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge" } },
+                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge", "--session", Sessions.SessionIndex.ClaudeKey(sessionId) } },
             },
         }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(path, json);
@@ -124,32 +124,19 @@ public static class ClaudeCode
         return env;
     }
 
-    /// <summary>Whether Claude Code has a saved conversation for this folder (~/.claude/projects/&lt;folder&gt;/*.jsonl).</summary>
-    static bool HasConversation(string folder)
-    {
-        try
-        {
-            var configDir = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
-            if (string.IsNullOrWhiteSpace(configDir))
-                configDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-            // Claude Code names the folder after the path with every non-alphanumeric character as '-'.
-            var name = new string(Path.GetFullPath(folder).TrimEnd('\\').Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
-            var dir = Path.Combine(configDir, "projects", name);
-            return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.jsonl").Any();
-        }
-        catch { return false; }
-    }
-
-    /// <summary>Executable and arguments for a chat session.</summary>
-    public static (string Exe, List<string> Args)? BuildLaunch(bool continueLast, string? model = null)
+    /// <summary>
+    /// Executable and arguments for a chat. <paramref name="session"/> is carried on if it's saved, otherwise it's the id a new
+    /// one gets; <paramref name="copyOf"/> starts it as a copy of another, leaving that one alone.
+    /// </summary>
+    public static (string Exe, List<string> Args)? BuildLaunch(string session, string? copyOf = null, string? model = null)
     {
         if (FindExe() is not { } exe) return null;
         // No --add-dir for module folders: Claude Code asks to trust each one again on every start.
         // module_info tells Claude where a module's source is, and it asks before reading there.
-        var args = new List<string> { "--mcp-config", WriteMcpConfig(), "--append-system-prompt", SystemNote };
+        var args = new List<string> { "--mcp-config", WriteMcpConfig(session), "--append-system-prompt", SystemNote };
         if (ClaudeModels.IsValid(model)) { args.Add("--model"); args.Add(model!); }
-        // --continue with nothing to continue makes Claude Code exit with an error.
-        if (continueLast && HasConversation(WorkingFolder)) args.Add("--continue");
+        if (copyOf != null) args.AddRange(["--resume", copyOf, "--fork-session", "--session-id", session]);
+        else args.AddRange([Sessions.SessionIndex.ClaudeFile(session) != null ? "--resume" : "--session-id", session]);
 
         // .cmd shims (npm installs) need cmd.exe to run.
         if (exe.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
