@@ -641,7 +641,8 @@ public static class DevTools
             }
             await v.TestScript("opt('pc','size','');opt('pc','tall','');opt('pc','by','');scrollTo(0,0)");
             await Task.Delay(500);
-            Check(await v.TestScript("document.querySelector('.fact.tl').innerText.replace(/\\s+/g,' ')") is var used && used.Contains("56%") && used.Contains("8%"), "the Swarm shows how much of the plan is used: " + used);
+            Check(await v.TestScript("document.querySelector('.focus .use').innerText.replace(/\\s+/g,' ')") is var used && used.Contains("56%") && used.Contains("8%"), "the Needs you card shows how much of the plan is used: " + used);
+            Check(await v.TestScript("!document.querySelector('.hero .fu')&&(()=>{const b=cards.focus.querySelector('.body'),c=cards.focus.getBoundingClientRect(),u=cards.focus.querySelector('.use').getBoundingClientRect();return b.scrollHeight<=b.clientHeight+1&&u.bottom<=c.bottom&&u.top>c.top})()") == "true", "and not on the Swarm, with nothing cut off");
             await v.TestPicture(Path.Combine(dir, "Figures.png"));
             await v.TestScript("setHero('classic:left')");
             await Task.Delay(900);

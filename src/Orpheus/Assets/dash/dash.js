@@ -67,8 +67,8 @@ const P = {
   hero: { n: 'The Swarm', cls: 'hero', raw: 1 },
   focus: { n: 'Needs you', cls: 'focus', has: () => !classic(), draw() {
     const all = focusList(), v = all.filter((x) => !st.later.has(x.a)), x = v[0];
-    if (!x) return { b: `<div class="fh" style="--n:18">${all.length ? 'That can all wait.' : 'Nothing needs you.'}</div><p>${all.length ? `${plural(all.length, 'thing')} put off for now` : esc(calm())}</p><div class="acts">${all.length ? '<button data-ui="unlater">Show them again</button>' : act({ t: 'open', page: 'Today' }, 'See today')}</div>` };
-    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="clip">${esc(x.b)}</p><div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>` };
+    if (!x) return { b: `<div class="fh" style="--n:18">${all.length ? 'That can all wait.' : 'Nothing needs you.'}</div><p>${all.length ? `${plural(all.length, 'thing')} put off for now` : esc(calm())}</p><div class="acts">${all.length ? '<button data-ui="unlater">Show them again</button>' : act({ t: 'open', page: 'Today' }, 'See today')}</div>${useHtml()}` };
+    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="clip">${esc(x.b)}</p><div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>${useHtml()}` };
   } },
   weather: { n: 'Weather', tall: 1, draw(q) {
     const k = q.src[0] || 'weather', w = get(k), place = q.place;
@@ -267,17 +267,22 @@ function heroHtml() {
   }
   return `<div class="word">${st.voice === 'listening' ? askBox() : (answering() ? qaBox() : '') + pill()}</div>${st.voice === 'listening' || answering() ? '' : facts()}`;
 }
-/** Small figures in the Swarm's corners: how much of your Claude plan is used, Night Shift, your to-dos. */
+/** How much of your Claude plan is used, as Night Shift last saw it. */
 function planUse() {
   const u = get('nightstate')?.usage, now = Date.now() / 1000; if (!u?.at) return [];
   return [['This week', u.seven_day, u.seven_day_resets_at, 1], ['5 hours', u.five_hour, u.five_hour_resets_at, 0]].filter((x) => typeof x[1] === 'number')
     .map(([n, v, t, wk]) => ({ n, wk, v: t && t <= now ? 0 : Math.round(v * 100), t: t > now ? (wk ? new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' : '') + hm(t * 1000) : '', at: u.at }));
 }
+/** The same, along the foot of the Needs you card. */
+function useHtml() {
+  const use = pan('focus').s?.facts === '0' ? [] : planUse(); if (!use.length) return '';
+  return `<button class="use" data-do="${esc('{"t":"open","page":"module:nightshift"}')}" aria-label="Claude used: ${use.map((x) => `${x.n.toLowerCase()} ${x.v}%${x.t ? ', resets ' + x.t : ''}`).join('; ')}" title="How much of your Claude plan's limits is used, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => x.t).map((x) => ` ${x.n}: resets ${x.t}.`).join('')}"><span class="ul">Claude used</span>${use.map((x) => `<span class="fu"><span>${x.n}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b>${x.t ? `<small>resets ${x.t}</small>` : ''}</span>`).join('')}</button>`;
+}
+/** Small figures in the Swarm's corners: Night Shift and your to-dos. */
 function facts() {
   if (pan('hero').s?.facts === '0') return '';
-  const use = planUse(), go = (page) => esc(JSON.stringify({ t: 'open', page })), j = running(), m = toMerge().length, q = jobs().filter((x) => x.status === 'queued').length, left = loc.todo.filter((x) => !x.done).length;
-  return (use.length ? `<button class="fact tl" data-do="${go('module:nightshift')}" title="Of your Claude plan's limits, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => !x.wk && x.t).map((x) => ` The 5 hours reset at ${x.t}.`).join('')}"><small class="fh1"><span>Claude used</span>${use[0].t && use[0].wk ? `<span>resets ${use[0].t}</span>` : ''}</small>${use.map((x) => `<span class="fu"><span>${x.n}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b></span>`).join('')}</button>` : '') +
-    (get('jobs') ? `<button class="fact bl" data-do="${go('module:nightshift')}"><small>Night Shift</small><b>${j ? `#${esc(j.id)} running` : m ? `${m} to merge` : q ? `${q} queued` : 'Nothing waiting'}</b></button>` : '') +
+  const go = (page) => esc(JSON.stringify({ t: 'open', page })), j = running(), m = toMerge().length, q = jobs().filter((x) => x.status === 'queued').length, left = loc.todo.filter((x) => !x.done).length;
+  return (get('jobs') ? `<button class="fact bl" data-do="${go('module:nightshift')}"><small>Night Shift</small><b>${j ? `#${esc(j.id)} running` : m ? `${m} to merge` : q ? `${q} queued` : 'Nothing waiting'}</b></button>` : '') +
     (loc.todo.length ? `<button class="fact br" data-do="${go('Today')}"><small>To do</small><b>${left ? `${left} left` : 'All done'}</b></button>` : '');
 }
 /** The one thing under the Swarm: what it's doing, or that you can talk to it. It does the same as clicking the Swarm. */

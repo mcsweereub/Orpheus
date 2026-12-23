@@ -52,7 +52,7 @@ select option { background: var(--panel); font-family: var(--hub-font); }
 
 .grid { display: grid; gap: var(--gap); grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .x .grid { grid-template-columns: repeat(24, minmax(0, 1fr)); }
-.xs #dashboard { grid-auto-rows: auto; } .xs #dashboard .card { grid-column: 1 / -1; min-height: 17em; } .xs #dashboard .hero { min-height: 26em; } .xs #dashboard .focus { min-height: 11em; }
+.xs #dashboard { grid-auto-rows: auto; } .xs #dashboard .card { grid-column: 1 / -1; min-height: 17em; } .xs #dashboard .hero { min-height: 26em; } .xs #dashboard .focus { min-height: 13em; }
 .card { position: relative; min-width: 0; min-height: 0; padding: .95em 1.15em; border-radius: var(--r); border: 1px solid var(--edge); background: var(--glass); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--shine), 0 14px 34px rgba(0, 0, 0, .3); display: flex; flex-direction: column; gap: .55em; overflow: hidden; transition: translate .18s var(--out), border-color .18s; }
 .card { --sub: color-mix(in srgb, var(--hub-text, #fff) 30%, var(--hub-subtext, #aca5a1)); --faint: color-mix(in srgb, var(--hub-text, #fff) 14%, var(--hub-subtext, #aca5a1)); --track: color-mix(in srgb, var(--hub-text, #fff) 12%, transparent); }
 [data-hub-theme=light] .card { --up: color-mix(in srgb, var(--hub-text, #000) 18%, var(--hub-success, #0e7a3e)); --down: color-mix(in srgb, var(--hub-text, #000) 12%, var(--hub-danger, #c42b1c)); box-shadow: inset 0 1px 0 var(--shine), 0 10px 28px rgba(40, 30, 20, .12); }
@@ -94,10 +94,10 @@ select option { background: var(--panel); font-family: var(--hub-font); }
 .tools button:not(.go), .word .acts button:not(.go), .word .st { background-color: var(--glass); backdrop-filter: var(--blur); } .word .st { padding: .25em 1em; border-radius: 2em; }
 .core .word { background: radial-gradient(50% 60% at 50% 50%, color-mix(in srgb, var(--bg) 90%, transparent) 45%, transparent 100%); padding-top: 1em; padding-bottom: 1em; }
 .hero .asking .word { left: 3%; right: 3%; bottom: .5em; padding: .9em 1.2em; max-height: 62%; background: var(--glass); backdrop-filter: var(--blur); border: 1px solid var(--edge); border-radius: var(--r); } .hero .asking .ans { min-height: 1.6em; }
-/* Small figures in the corners; the top right one is the options button's. */
+/* Small figures in the bottom corners. */
 .fact { position: absolute; padding: .5em .85em; border-radius: var(--rs); border-color: var(--edge); background-color: var(--glass); backdrop-filter: var(--blur); text-align: left; line-height: 1.35; font-size: .93em; }
-.fact small { display: block; color: var(--sub); font-size: .9em; } .fact b { color: var(--text); font-weight: 600; } .tl.fact { left: 0; top: 0; min-width: 13em; } .bl.fact { left: 0; bottom: .3em; } .br.fact { right: 0; bottom: .3em; }
-.fh1 { display: flex !important; justify-content: space-between; gap: 1em; } .fu { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 2.7em; gap: .5em; align-items: center; } .fu > b { text-align: right; } .fu i { height: .4em; border-radius: 1em; background: var(--track); overflow: hidden; } .fu i b { display: block; height: 100%; border-radius: 1em; background: var(--c1); } .fc { font-size: .8em; }
+.fact small { display: block; color: var(--sub); font-size: .9em; } .fact b { color: var(--text); font-weight: 600; } .bl.fact { left: 0; bottom: .3em; } .br.fact { right: 0; bottom: .3em; }
+.fc { font-size: .8em; }
 /* The original look: the Swarm and what's new side by side in one panel. */
 .hero.classic { border-color: var(--edge); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--shine), 0 14px 34px rgba(0, 0, 0, .3) !important; background: radial-gradient(70% 100% at 25% 45%, var(--glow), transparent 70%), radial-gradient(60% 90% at 95% 100%, var(--glow2), transparent 65%), var(--glass); }
 .classic .say { display: contents; } .classic .st { position: absolute; left: 1.1em; top: .9em; }
@@ -114,6 +114,15 @@ button.soft { color: var(--text); border-color: color-mix(in srgb, var(--a3) 55%
 .fr1 ul { display: none; list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; } .fr1 li { border-top: 1px solid color-mix(in srgb, var(--a3) 24%, transparent); padding: .55em .4em; } .fr1 li .plain { max-width: 100%; } .more { margin-left: auto !important; color: var(--sub) !important; }
 @container (height > 235px) { .fr1 { align-items: flex-end; } .fr1 ul { display: block; } .fr1:has(ul) .more { display: none; } }
 @container (width < 380px) { .fr1 ul { display: none; } }
+/* What's used of the Claude plan, along the card's foot. */
+.use { display: flex; align-items: baseline; gap: 1.6em; width: 100%; margin-top: .8em; padding: .7em 0 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--a3) 24%, transparent); border-radius: 0; background: none !important; text-align: left; font-size: .93em; color: var(--text-2); flex: none; }
+.ul { color: var(--sub); white-space: nowrap; } .fu { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .6em; align-items: center; white-space: nowrap; } .fu > b { color: var(--text); font-weight: 600; } .fu small { display: none; grid-column: 1 / -1; color: var(--sub); }
+.fu i { height: .4em; border-radius: 1em; background: var(--track); overflow: hidden; } .fu i b { display: block; height: 100%; border-radius: 1em; background: var(--a3); } .use:hover .fu > span { color: var(--text); }
+.focus:has(.use) .fh { font-size: clamp(1.3em, min(calc(92cqw / var(--n) / .57), 22cqh), 3.3em); }
+@container (width < 520px) { .ul { display: none; } } @container (width < 340px) { .use { flex-direction: column; gap: .2em; } .fu { width: 100%; } }
+@container (height > 215px) { .fu small { display: block; } }
+@container (235px < height < 305px) { .body:has(.use) .fr1 ul { display: none; } .body:has(.use) .fr1 .more { display: inline-block; } }
+@container (height < 205px) { .focus .body:has(.use) { gap: .1em; } .body:has(.use) .fh { font-size: clamp(1.2em, min(calc(92cqw / var(--n) / .57), 16cqh), 2em); -webkit-line-clamp: 1; } .body:has(.use) .fr1 { margin-top: .3em; } .use { margin-top: .5em; padding-top: .45em; } }
 /* Coming up: times down a line */
 .tl { gap: 0; } .tr { display: grid; grid-template-columns: 3.7em 1.1em minmax(0, 1fr); padding-bottom: .75em; position: relative; flex: none; } .tr > .v { color: var(--sub); font-size: .92em; padding-top: .1em; } .tr b { font-weight: 600; display: block; } .tr small { display: block; color: var(--sub); font-size: .92em; }
 .tr i { width: .55em; height: .55em; border-radius: 50%; border: 2px solid var(--a1); margin-top: .45em; box-sizing: content-box; margin-left: -.15em; } .tr.on i { background: var(--a1); } .tr:not(:last-child)::before { content: ''; position: absolute; left: calc(3.7em + .22em); top: 1.35em; bottom: -.3em; width: 1px; background: var(--edge); }

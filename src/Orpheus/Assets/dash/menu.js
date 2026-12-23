@@ -51,6 +51,7 @@ const flag = (q, key, t, dflt = '0') => { const on = (q.s[key] || dflt) === '1';
 const periodRow = (q, key) => ({ n: 'Period', chips: PERIODS.map((p) => [p, p]), cur: q.s[key], f: (v) => opt(q.id, key, v) });
 const placeRow = (q) => [{ t: q.place ? `Change location (${q.place})…` : 'Set location…', f: () => send({ t: 'location', id: q.id }) }];
 const OPTS = {
+  focus: (q) => [{ t: 'Show Claude used', on: q.s.facts !== '0', f: () => opt(q.id, 'facts', q.s.facts === '0' ? '' : '0') }],
   weather: placeRow, air: placeRow, sun: placeRow,
   market: (q) => [{ h: 'Show' }, ...(loc.setup.markets || []).map((m) => ({ t: m.name, on: m.symbol === q.s.symbol, f: () => opt(q.id, 'symbol', m.symbol) })), ...((loc.setup.markets || []).some((m) => m.symbol === q.s.symbol) ? [] : [{ t: q.s.name || q.s.symbol, on: true, f() {} }]), { t: 'Find another…', f: () => findDialog(q) }, periodRow(q, 'mp')],
   fx: (q) => [{ t: 'Choose currencies…', f: () => pairsDialog(q) }, { t: 'Swap direction', f: () => opt(q.id, 'pairs', q.s.pairs.split(',').map((p) => p.slice(3) + p.slice(0, 3)).join()) }, flag(q, 'conv', 'Show a converter'), periodRow(q, 'fp')],
