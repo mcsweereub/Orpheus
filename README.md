@@ -61,7 +61,8 @@ src/Orpheus/
 **Dashboard** (Ctrl+1): graphs of what's going on, on frosted glass over a slow helix. It has one layout for laptop windows and
 another for ultrawides. **Needs you** is the card that stands out, and the swarm is the moving core that stands for Orpheus. Panels: weather, a
 market, the pound, Night Shift, this month's spending, this PC, to-dos, flight deals, habits, Claude spend, home and away,
-internet speed, local model tokens (your chats and Night Shift apart) and budgets. Hover a graph for exact values. **Right-click a panel** (or use its ⋯) for its
+internet speed, local model tokens (your chats and Night Shift apart) and budgets. Hover a graph for exact values. This PC also lists the busiest programs, by processor or memory. Round the swarm are small figures: how much of your
+Claude plan is used, Night Shift and to-dos (right-click it to hide them). Everything else is under **Options**, top right. **Right-click a panel** (or use its ⋯) for its
 options: what it shows, width and height, name, position, removing. **Add widget** lists every panel, including
 clock, calendar, quick note, countdown, quick launch, web search, daylight, air and pollen, key numbers, lights, security,
 modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** lets you drag any
@@ -78,8 +79,9 @@ the time, and a Start button. The last data is kept in
 `%LOCALAPPDATA%\Orpheus\dash-cache.json`, unencrypted and on this PC only; it includes Finigan's totals and budgets.
 
 **Voice**: click the swarm on either page and talk (or type). Your words appear as you speak, the question is sent when you
-stop, and Claude's answer is written there and read aloud while the swarm moves with the sound. **Read it out** speaks the
-summary. Right-click the swarm to pick one of 15 voices and to choose whether questions send themselves, are read out, or go to the
+stop, and Claude's answer is written there and read aloud while the swarm moves with the sound. Click it again to
+stop. Once you've heard the answer it's put away and the swarm is ready for the next question; right-click for the last answer, to
+have what's new read out, to pick one of 15 voices, and to choose whether questions send themselves, are read out, or go to the
 Claude page instead. Speech is made and recognised on this PC. The models are downloaded once, when you ask for them
 (about 65 MB for speaking, 653 MB for dictation), into `%LOCALAPPDATA%\Orpheus\voice`. The engine closes after three
 quiet minutes to free its memory. Speaking uses [Phonon](https://huggingface.co/gradium/phonon-31m-en) (Gradium, Apache 2.0) and
@@ -98,8 +100,8 @@ Speed Test (Cloudflare's public speed servers: a speedometer dial during the tes
 and a chart of every result over time; optional automatic tests and CSV export), System Monitor (CPU, memory and disk, each with the programs using the most), Notes, To-Do, Countdown, Smart Lights (Calex / Smart Life bulbs on your Wi-Fi: on/off, brightness, whites and colours, controlled directly over the network; setup fetches each bulb's key once from your Tuya developer project, and keys are stored encrypted for your Windows account), Markets (S&P 500 and gold by default, or any Yahoo Finance symbol; delayed prices, no key), NZ ↔ UK Time (both clocks, the gap, and a 24-hour strip of when you're both awake, with the next good time to call), Daylight (sunrise, sunset and daylight left, calculated on your PC), Air & Pollen (European AQI, pollutants and today's pollen peak from Open-Meteo), Flight Deals (the best current deals from your Dealer module; click to open Dealer), Security (overall state and anything needing attention from the Guardian module), Module Status (each module's state and port, with start and stop), and Docker & Ports (running containers and the ports programs are listening on, with Orpheus's modules labelled). Air & Pollen and Daylight use the Weather widget's location unless you set one. The page keeps a fixed number of columns (Settings → General, default 5): resizing the window scales every widget instead of rearranging them. Widgets also shrink to fit the window's height and stop growing at the **Widget size** limit (Settings → General: Compact, Medium, Large or Fill the screen), so wide screens such as ultrawides centre the widgets instead of blowing it up. Downloaded data (forecasts, rates, photos) is cached in `%LOCALAPPDATA%\Orpheus\widget-cache` so widgets show their last data immediately, even offline. Drag a widget's top edge to move it. Use ⋯ to resize it
 (1×1, 2×1, 1×2, 2×2, 3×1), rename it or remove it.
 
-**Layouts**: arrange the dashboard, then **Layouts → Save this layout…** (also in Settings → Dashboard) keeps it under a name: which
-panels are shown, where and how big on each size of screen, and how the swarm is shown. Pick one to switch to it, with Undo.
+**Layouts**: laptop and ultrawide screens each keep their own panels, places and swarm. **Options → Layouts → Save this layout…** (also in
+Settings → Dashboard) keeps the current one under a name, for that size of screen only; the other size has its own list. Pick one to switch to it, with Undo.
 
 **Themes**: 13 presets built on two accent colours (Ember is the default), every colour editable (with the Windows colour
 picker), and any look can be saved as your own theme. Graph colours are worked out from the accents so lines stay easy to

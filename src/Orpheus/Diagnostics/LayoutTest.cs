@@ -25,7 +25,7 @@ static class LayoutTest
             const string look = "JSON.stringify([sorted(now1),visible().sort(),heroKey()])";
             async Task Save(string name, bool twice = false)
             {
-                await v.TestClick("[data-ui=layouts]");
+                await v.TestScript("openMenu(300,90,layoutRows())");
                 await Task.Delay(200);
                 await v.TestScript("[...document.querySelectorAll('#menu .mi')].find(b=>b.textContent.startsWith('Save this')).click()");
                 await v.TestScript($"document.querySelector('dialog input').value={JsonSerializer.Serialize(name)}");
@@ -35,7 +35,7 @@ static class LayoutTest
             }
             async Task Use(string name)
             {
-                await v.TestClick("[data-ui=layouts]");
+                await v.TestScript("openMenu(300,90,layoutRows())");
                 await Task.Delay(200);
                 await v.TestScript($"[...document.querySelectorAll('#menu .mi')].find(b=>b.textContent==={JsonSerializer.Serialize(name)}).click()");
                 await Task.Delay(900);
@@ -58,7 +58,7 @@ static class LayoutTest
             var work = await v.TestScript(look);
             var extra = JsonSerializer.Deserialize<string>(await v.TestScript("__new"))!;
             Check(work != usual && set.Layouts.Count == 2 && set.Layouts[1].Panels.Any(p => p.Id == extra && p.Settings["symbol"] == "GC=F"), "a second, with its added panel");
-            await v.TestClick("[data-ui=layouts]");
+            await v.TestScript("openMenu(300,90,layoutRows())");
             await Task.Delay(300);
             Check(await v.TestScript("[...document.querySelectorAll('#menu .on')].map(b=>b.textContent).join()") == "\"Work <b>\"" || (await v.TestScript("[...document.querySelectorAll('#menu .on')].map(b=>b.textContent).join()")).Contains("Work"), "the one in use is ticked: " + await v.TestScript("$('menu').innerText"));
             await v.TestPicture(Path.Combine(dir, "Layouts-menu.png"));
@@ -110,6 +110,38 @@ static class LayoutTest
             await v.TestScript("document.querySelector('dialog').close()");
             await Use("Home");
             Check(await v.TestScript(look) == usual, "the renamed one still works");
+
+            // ---- an ultrawide has its own panels and its own saved layouts (the page is told it's on one)
+            await v.TestClick("[data-ui=options]");
+            await Task.Delay(300);
+            Check(await v.TestScript("['Add a widget','Arrange','Layouts','Refresh','Settings'].every(t=>[...document.querySelectorAll('#menu .mi')].some(b=>b.textContent.startsWith(t)))&&document.querySelectorAll('#tools button').length===1") == "true", "everything is under Options");
+            await v.TestPicture(Path.Combine(dir, "Options.png"));
+            await v.TestScript("closeMenu();window.__iw=Object.getOwnPropertyDescriptor(window,'innerWidth');Object.defineProperty(window,'innerWidth',{value:2600,configurable:true});layout()");
+            await Task.Delay(700);
+            Check(await v.TestScript("st.tier+JSON.stringify(loc.setup.hiddens.x)===`x${JSON.stringify(loc.setup.hiddens.m)}`") == "true" && set.WideHidden != null, "a first ultrawide starts with the laptop's panels");
+            Check(await v.TestScript("layoutRows()[1].t") == "\"None yet\"", "the laptop's layouts aren't offered on it");
+            await v.TestScript("window.__w=addPanel('market');removePanel('fx')");
+            await Task.Delay(700);
+            var wide = JsonSerializer.Deserialize<string>(await v.TestScript("__w"))!;
+            Check(set.WideHidden!.Contains("fx") && !set.Hidden.Contains("fx") && set.Hidden.Contains(wide) && !set.WideHidden.Contains(wide), "changes there stay there");
+            await Save("Home");
+            Check(set.Layouts.Count == 2 && set.Layouts[1].Screen == "x" && set.Layouts[1].Spots.Keys.SequenceEqual(["x"]) && set.Layouts[0].Screen != "x", "saved for the ultrawide only, though the laptop has one of the same name");
+            var there = await v.TestScript(look);
+            await v.TestScript("Object.defineProperty(window,'innerWidth',__iw);layout()");
+            await Task.Delay(700);
+            Check(await v.TestScript(look) == usual, "back on the laptop nothing has changed");
+            Check(await v.TestScript("layoutRows().filter(r=>r&&r.on!==undefined).map(r=>r.t+r.on).join()") == "\"Hometrue\"", "and only its own layout is offered");
+            DashPanels.UseLayout(set.Layouts[1].Id); // as Settings does for the other size
+            await Task.Delay(500);
+            Check(await v.TestScript(look) == usual, "using the ultrawide's from here leaves the laptop alone");
+            await v.TestScript("Object.defineProperty(window,'innerWidth',{value:2600,configurable:true});layout()");
+            await Task.Delay(700);
+            Check(await v.TestScript(look) == there, "the ultrawide is as it was left");
+            await v.TestScript("Object.defineProperty(window,'innerWidth',__iw);layout()");
+            await Task.Delay(500);
+            await v.TestScript($"gallery()");
+            Check(await v.TestScript($"!!document.querySelector('[data-back={wide}]')") == "true", "a panel added there can be added here");
+            await v.TestScript("document.querySelector('dialog').close()");
 
             // ---- local chats in the tokens panel, with a pretend Ollama
             var today = DateTime.Now.ToString("yyyy-MM-dd");

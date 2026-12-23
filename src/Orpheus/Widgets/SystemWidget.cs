@@ -245,7 +245,7 @@ public class SystemWidget : WidgetBase
     }
 
     /// <summary>The program's description from its exe (e.g. "Google Chrome"), falling back to the process name.</summary>
-    static string Friendly(string processName, int pid)
+    internal static string Friendly(string processName, int pid)
     {
         if (FriendlyNames.TryGetValue(processName, out var cached)) return cached;
         string result = processName;

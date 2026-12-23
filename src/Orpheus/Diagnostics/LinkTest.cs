@@ -436,6 +436,23 @@ public static class LinkTest
         check((await Call(HttpMethod.Get, "/api/tags").ConfigureAwait(false)).Item1 == 200, "sharing on: model list");
         var chat = await Call(HttpMethod.Post, "/api/chat", "{\"model\":\"m\"}").ConfigureAwait(false);
         check(chat is (200, "{\"n\":1}\n{\"done\":true}\n") && seen[^1] == "POST /api/chat {\"model\":\"m\"}", "sharing on: a chat goes through and streams back");
+        // Night Shift sends its key as a bearer token, and that key opens nothing but the models.
+        var (nsAddress, nsKey) = b.Node.ForNightShift(b.Peer)!.Value;
+        async Task<int> Bearer(string url)
+        {
+            using var r = new HttpRequestMessage(HttpMethod.Get, url);
+            r.Headers.TryAddWithoutValidation("Authorization", "Bearer " + nsKey);
+            using var resp = await http.SendAsync(r).ConfigureAwait(false);
+            return (int)resp.StatusCode;
+        }
+        var root = nsAddress[..^"/link/ollama".Length];
+        check(nsKey != key && await Bearer(nsAddress + "/api/tags").ConfigureAwait(false) == 200, "Night Shift's key: model list");
+        foreach (var path in new[] { "/link/hello", "/link/state", "/link/data/alpha", "/link/ollamax/api/tags" })
+            check(await Bearer(root + path).ConfigureAwait(false) == 401, $"Night Shift's key: {path} refused");
+        a.Node.Update(s => s.ShareOllama = false);
+        check(await Bearer(nsAddress + "/api/tags").ConfigureAwait(false) == 403, "Night Shift's key: nothing once sharing is off");
+        a.Node.Update(s => s.ShareOllama = true);
+
         int before = seen.Count;
         foreach (var (m, path) in new[] { (HttpMethod.Delete, "/api/delete"), (HttpMethod.Post, "/api/pull"), (HttpMethod.Post, "/api/push"), (HttpMethod.Post, "/api/create"), (HttpMethod.Post, "/api/copy"), (HttpMethod.Get, "/api/../x"), (HttpMethod.Post, "/v1/chat/completions"), (HttpMethod.Post, "/api/tags") })
             check((await Call(m, path, m == HttpMethod.Get ? null : "{}").ConfigureAwait(false)).Item1 is 403 or 404, $"sharing on: {m} {path} refused");

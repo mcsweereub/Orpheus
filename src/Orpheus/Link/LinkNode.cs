@@ -251,14 +251,16 @@ public sealed partial class LinkNode : IDisposable
     async Task<LinkResponse> Handle(LinkRequest r, CancellationToken ct)
     {
         if (r.Method == "POST" && r.Path == "/link/pair") return await AcceptPair(r, ct).ConfigureAwait(false);
-        var peer = PeerFor(r.Header(KeyHeader)) ?? throw new LinkHttpException(401, "This PC isn't paired with yours.");
+        // Night Shift, which can't send our header, may use the models (nothing else) with a key made for that.
+        bool models = r.Path.StartsWith("/link/ollama/", StringComparison.Ordinal);
+        var peer = PeerFor(r.Header(KeyHeader)) ?? (models ? ModelsPeer(r.Header("Authorization")) : null) ?? throw new LinkHttpException(401, "This PC isn't paired with yours.");
         var from = r.From.ToString();
         if (peer.Address != from || peer.LastSeen is not { } seen || DateTime.UtcNow - seen > TimeSpan.FromMinutes(1))
             Update(_ => { peer.Address = from; peer.LastSeen = DateTime.UtcNow; });
 
         if (r.Method == "GET" && r.Path == "/link/hello") return LinkResponse.Json(await Hello().ConfigureAwait(false));
         if (r.Method == "GET" && r.Path.StartsWith("/link/data/", StringComparison.Ordinal)) return await SendData(r.Path["/link/data/".Length..], peer).ConfigureAwait(false);
-        if (r.Path.StartsWith("/link/ollama/", StringComparison.Ordinal)) return await ForwardOllama(r, ct).ConfigureAwait(false);
+        if (models) return await ForwardOllama(r, ct).ConfigureAwait(false);
         throw new LinkHttpException(404, "There's nothing at that address.");
     }
 
@@ -271,6 +273,32 @@ public sealed partial class LinkNode : IDisposable
         foreach (var p in Peers)
             if (CryptographicOperations.FixedTimeEquals(hash, Encoding.ASCII.GetBytes(p.TheirKeyHash))) found = p;
         return found;
+    }
+
+    /// <summary>
+    /// The key that only opens the other PC's models: worked out from the hash that PC stores, so it needs no
+    /// setting up there and can't be turned back into the real key.
+    /// </summary>
+    static string ModelsKey(string keyHash) => Hash("orpheus-link-models:" + keyHash);
+
+    LinkPeer? ModelsPeer(string? authorization)
+    {
+        if (authorization?.StartsWith("Bearer ", StringComparison.Ordinal) != true || authorization[7..] is not { } key || !Key().IsMatch(key)) return null;
+        LinkPeer? found = null;
+        foreach (var p in Peers)
+            if (CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(key), Encoding.ASCII.GetBytes(ModelsKey(p.TheirKeyHash)))) found = p;
+        return found;
+    }
+
+    /// <summary>What Night Shift needs to run local jobs on a paired PC, or null if the key can't be read.</summary>
+    public (string Address, string Key)? ForNightShift(LinkPeer peer)
+    {
+        try
+        {
+            var (origin, key) = Target(peer);
+            return (origin + "/link/ollama", ModelsKey(Hash(key)));
+        }
+        catch (HttpRequestException) { return null; }
     }
 
     static string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
@@ -298,7 +326,10 @@ public sealed partial class LinkNode : IDisposable
 
     async Task<LinkResponse> AcceptPair(LinkRequest r, CancellationToken ct)
     {
-        var m = JsonSerializer.Deserialize<PairMessage>(await r.ReadBody(4096, ct).ConfigureAwait(false), LinkData.Json) ?? throw new InvalidDataException();
+        // Anyone on the tailnet can get this far, so a caller that never finishes sending mustn't hold a place.
+        using var soon = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        soon.CancelAfter(TimeSpan.FromSeconds(10));
+        var m = JsonSerializer.Deserialize<PairMessage>(await r.ReadBody(4096, soon.Token).ConfigureAwait(false), LinkData.Json) ?? throw new InvalidDataException();
         lock (_lock)
         {
             if (_code is not { } c) throw new LinkHttpException(403, "No pairing code is active on that PC. Make one there first.");

@@ -1,4 +1,4 @@
-/* hub-kit 1 (design version 2): the shared look for Orpheus module pages.
+/* hub-kit 2 (design version 3): the shared look for Orpheus module pages.
  *
  * Copy this file into a module and load it BEFORE the module's own CSS. Don't edit the copy: change it in the
  * Orpheus repo (hub-kit/) and copy it again. How to use it, and the module shell rules: hub-kit/README.md.
@@ -14,21 +14,29 @@
   color-scheme: dark;
 
   /* Colour (Graphite) */
-  --hub-bg: #000000;
-  --hub-surface: #0A0A0A;
-  --hub-surface-alt: #141414;
-  --hub-hover-solid: #141414;
-  --hub-track: #1C1C1C;
-  --hub-line: #2A2A2A;
-  --hub-line-strong: #5E5E5E;
+  --hub-bg: #050505;
+  --hub-surface: #0E0F11;
+  --hub-surface-alt: #16181B;
+  --hub-hover-solid: #16181B;
+  --hub-track: #1C1F23;
+  --hub-line: #23262B;
+  --hub-line-strong: #5F646C;
   --hub-text: #F2F4F7;
   --hub-text-2: #C9CFD8;
   --hub-subtext: #A3ABB8;
   --hub-faint: #8A93A1;
-  --hub-accent: #FFFFFF;
-  --hub-accent-soft: rgba(255,255,255,0.188);
-  --hub-accent-glow: rgba(255,255,255,0.18);
-  --hub-on-accent: #000000;
+  --hub-accent: #4CC2FF;
+  --hub-accent-2: #FF6FA3;
+  --hub-accent-3: #BEF04C; /* the one thing to look at first */
+  --hub-accent-gradient: linear-gradient(135deg, var(--hub-accent), var(--hub-accent-2));
+  --hub-accent-soft: rgba(76,194,255,0.188);
+  --hub-accent-glow: rgba(76,194,255,0.18);
+  --hub-on-accent: #0B0705;
+  --hub-chart-1: #2E9BE6;
+  --hub-chart-2: #E8457E;
+  --hub-chart-3: #72AA17;
+  --hub-bg-effect: none;
+  --hub-bg-strength: 0.6;
   --hub-danger: #FF7A7A;
   --hub-success: #3DDC97;
   --hub-warning: #FFB547;
@@ -36,16 +44,16 @@
   /* States */
   --hub-hover: rgba(242,244,247,0.07);
   --hub-pressed: rgba(242,244,247,0.13);
-  --hub-focus-ring: 0 0 0 2px #000000, 0 0 0 4px #FFFFFF;
+  --hub-focus-ring: 0 0 0 2px #050505, 0 0 0 4px #4CC2FF;
 
   /* Radius and depth */
-  --hub-radius: 12px;
-  --hub-radius-small: 7px;
-  --hub-radius-large: 16px;
+  --hub-radius: 14px;
+  --hub-radius-small: 8px;
+  --hub-radius-large: 19px;
   --hub-highlight: rgba(255,255,255,0.06);
   --hub-shadow-overlay: 0 8px 24px rgba(0,0,0,0.45);
   --hub-scrim: rgba(0,0,0,0.55);
-  --hub-glass: rgba(10,10,10,0.72);
+  --hub-glass: rgba(14,15,17,0.72);
 
   /* Spacing (4px scale) and control sizes */
   --hub-space-3xs: 2px;
@@ -61,16 +69,17 @@
   --hub-target-min: 24px;
 
   /* Type: use as `font: var(--hub-type-ui)` */
-  --hub-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --hub-font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --hub-font: "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --hub-font-heading: "Oxanium", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --hub-font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
   --hub-type-caption: 400 12px/16px var(--hub-font);
   --hub-type-ui-dense: 400 13px/18px var(--hub-font);
   --hub-type-ui: 400 14px/20px var(--hub-font);
   --hub-type-reading: 400 16px/24px var(--hub-font);
-  --hub-type-subtitle: 600 20px/28px var(--hub-font);
-  --hub-type-title: 600 24px/32px var(--hub-font);
-  --hub-type-headline: 600 32px/40px var(--hub-font);
-  --hub-type-display: 600 40px/48px var(--hub-font);
+  --hub-type-subtitle: 600 20px/28px var(--hub-font-heading);
+  --hub-type-title: 600 24px/32px var(--hub-font-heading);
+  --hub-type-headline: 600 32px/40px var(--hub-font-heading);
+  --hub-type-display: 600 40px/48px var(--hub-font-heading);
   --hub-measure: 70ch;
   --hub-label-tracking: 0.08em;
 
@@ -90,6 +99,8 @@
   --hk-warning-text: color-mix(in srgb, var(--hub-warning) 85%, var(--hub-text));
   --hk-accent-hover: color-mix(in srgb, var(--hub-accent) 92%, var(--hub-bg));
   --hk-accent-pressed: color-mix(in srgb, var(--hub-accent) 84%, var(--hub-bg));
+  --hk-accent-2-hover: color-mix(in srgb, var(--hub-accent-2) 92%, var(--hub-bg));
+  --hk-accent-2-pressed: color-mix(in srgb, var(--hub-accent-2) 84%, var(--hub-bg));
 }
 
 /* Paper */
@@ -108,9 +119,14 @@
   --hub-subtext: #4A515C;
   --hub-faint: #5B6370;
   --hub-accent: #0062E6;
+  --hub-accent-2: #C2337E;
+  --hub-accent-3: #316105;
   --hub-accent-soft: rgba(0,98,230,0.188);
   --hub-accent-glow: rgba(0,98,230,0.18);
   --hub-on-accent: #FFFFFF;
+  --hub-chart-1: #2E6DD3;
+  --hub-chart-2: #B73C7A;
+  --hub-chart-3: #93690D;
   --hub-danger: #C8283C;
   --hub-success: #0C7F4E;
   --hub-warning: #A35500;
@@ -127,6 +143,8 @@
   /* On light, hover goes darker, so white text on the accent keeps its contrast. */
   --hk-accent-hover: color-mix(in srgb, var(--hub-accent) 88%, var(--hub-text));
   --hk-accent-pressed: color-mix(in srgb, var(--hub-accent) 78%, var(--hub-text));
+  --hk-accent-2-hover: color-mix(in srgb, var(--hub-accent-2) 88%, var(--hub-text));
+  --hk-accent-2-pressed: color-mix(in srgb, var(--hub-accent-2) 78%, var(--hub-text));
 }
 
 /* ---- Page ---------------------------------------------------------------------------------------------------- */
@@ -239,12 +257,12 @@ a { color: var(--hub-accent); text-underline-offset: 2px; }
 
 .hk-btn.hk-primary {
   border-color: transparent;
-  background: var(--hub-accent);
+  background: var(--hub-accent) linear-gradient(120deg, var(--hub-accent), var(--hub-accent-2)) border-box;
   color: var(--hub-on-accent);
   font-weight: 600;
 }
-.hk-btn.hk-primary:hover { background: var(--hk-accent-hover); }
-.hk-btn.hk-primary:active { background: var(--hk-accent-pressed); }
+.hk-btn.hk-primary:hover { background: var(--hk-accent-hover) linear-gradient(120deg, var(--hk-accent-hover), var(--hk-accent-2-hover)) border-box; }
+.hk-btn.hk-primary:active { background: var(--hk-accent-pressed) linear-gradient(120deg, var(--hk-accent-pressed), var(--hk-accent-2-pressed)) border-box; }
 
 /* Deletes or stops something. Say what in the label ("Delete note"). */
 .hk-btn.hk-danger { border-color: var(--hub-danger); color: var(--hk-danger-text); }

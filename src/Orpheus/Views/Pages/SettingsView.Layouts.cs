@@ -7,7 +7,7 @@ using Orpheus.Services;
 
 namespace Orpheus.Views.Pages;
 
-/// <summary>Settings, Dashboard: layouts saved under a name, each with a small picture.</summary>
+/// <summary>Settings, Dashboard: layouts saved under a name for one size of screen, each with a small picture.</summary>
 public partial class SettingsView
 {
     void ShowLayouts()
@@ -26,7 +26,7 @@ public partial class SettingsView
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.Margin = new Thickness(0, 8, 0, 2);
             s.Children.Add(name);
-            s.Children.Add(Ui.Text(on ? "On the dashboard now" : "Click to use it", 12, "SubTextBrush"));
+            s.Children.Add(Ui.Text((DashPanels.SideOf(l.Screen) == "x" ? "Ultrawide" : "Laptop") + (on ? ", in use" : ", click to use"), 12, "SubTextBrush"));
             var card = new Border { Child = s, Padding = new Thickness(10), CornerRadius = new CornerRadius(10) };
             card.SetResourceReference(Border.BackgroundProperty, "BgBrush");
             var use = new Button { Content = card, Padding = new Thickness(0), BorderThickness = new Thickness(on ? 2 : 1) };
@@ -55,7 +55,7 @@ public partial class SettingsView
         var save = new Button { Content = "Save the current layout…", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 14) };
         save.Click += (_, _) =>
         {
-            if (HubDialog.Prompt(Window.GetWindow(this), "Save the current layout", "Keeps which panels are on the dashboard, where they are and how big, and how the Swarm is shown.", "", "e.g. Work") is not { } n || n.Trim().Length == 0) return;
+            if (HubDialog.Prompt(Window.GetWindow(this), "Save the current layout", $"Keeps which panels are on the dashboard, where they are and how big, and how the Swarm is shown, for {(DashPanels.Side == "x" ? "an ultrawide" : "a laptop")} screen. The other size keeps its own.", "", "e.g. Work") is not { } n || n.Trim().Length == 0) return;
             if (DashPanels.FindLayout(n) is { } old && !HubDialog.Confirm(Window.GetWindow(this), "Replace layout", $"You already have “{old.Name}”. Replace it with the dashboard as it is now?", "Replace")) return;
             Tell(DashPanels.SaveLayoutAs(n));
         };

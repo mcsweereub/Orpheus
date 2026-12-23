@@ -157,6 +157,9 @@ public class DashSettings
     /// <summary>Panel ids in order; ones missing here go at the end, so new panels appear by themselves.</summary>
     public List<string> Order { get; set; } = new();
     public List<string> Hidden { get; set; } = new();
+    /// <summary>The same two for an ultrawide, once one has been used; until then it shows what the laptop does.</summary>
+    public List<string>? WideOrder { get; set; }
+    public List<string>? WideHidden { get; set; }
     /// <summary>
     /// Where panels are, for each screen size ("m" a laptop, "x" an ultrawide, "s" a small window): panel id to column, row,
     /// width and height in grid steps. The page works them out (layout.js). Column -1 asks it to place the panel by its order
@@ -185,7 +188,7 @@ public class DashSettings
     public List<SavedLayout> Layouts { get; set; } = new();
 }
 
-/// <summary>A dashboard layout saved under a name: the same parts as in DashSettings, and the panels you'd added.</summary>
+/// <summary>A dashboard layout saved under a name, for one size of screen: the same parts as in DashSettings, and the panels you'd added.</summary>
 public class SavedLayout
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -196,7 +199,7 @@ public class SavedLayout
     public Dictionary<string, string> Hero { get; set; } = new();
     public Dictionary<string, string> Placed { get; set; } = new();
     public List<WidgetConfig> Panels { get; set; } = new();
-    /// <summary>The size of screen it was saved on, for its small picture.</summary>
+    /// <summary>The size of screen it was saved on: "x" makes it an ultrawide layout, anything else a laptop one.</summary>
     public string Screen { get; set; } = "";
 }
 

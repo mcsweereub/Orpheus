@@ -62,12 +62,14 @@ const OPTS = {
   countdown: (q) => [{ t: q.s.date ? 'Change the event…' : 'Set the event…', f: () => eventDialog(q) }],
   todo: (q) => [flag(q, 'hidedone', 'Hide finished items'), { t: 'Clear finished items', off: !loc.todo.some((x) => x.done), f: () => loc.todo.map((x, i) => [x, i]).filter(([x]) => x.done).reverse().forEach(([x, i]) => send({ t: 'todo', op: 'remove', i, text: x.text })) }],
   ports: (q) => [flag(q, 'system', 'Show Windows services')],
+  pc: (q) => [{ h: 'Programs by' }, ...[['cpu', 'Processor'], ['mem', 'Memory']].map(([v, t]) => ({ t, on: (q.s.by || 'cpu') === v, f: () => opt(q.id, 'by', v) }))],
   net: () => [{ t: 'Run a speed test', off: loc.speed.running, f: () => send({ t: 'speed' }) }],
   lights: () => [...(loc.lights?.lights.length ? [{ t: 'All on', f: () => send({ t: 'light', light: '', op: 'power', value: 1 }) }, { t: 'All off', f: () => send({ t: 'light', light: '', op: 'power', value: 0 }) }, { t: 'Look for them again', f: () => send({ t: 'light', op: 'poll' }) }] : []), { t: loc.lights?.lights.length ? 'Set up again…' : 'Set up…', f: () => send({ t: 'light', op: 'setup' }) }, { t: 'Add a light by hand…', f: () => send({ t: 'light', op: 'add' }) }],
   modules: () => [{ t: 'Add a module…', f: () => send({ t: 'addmodule' }) }],
 };
 const swarmRows = () => [
   { t: st.voice === 'listening' ? 'Stop listening' : 'Ask Claude', off: !loc.setup.claude, f: talk }, { t: 'Read out what’s new', off: !canRead(), f: read },
+  ...(st.qa || st.last ? [{ t: 'Show the last answer', off: !st.last || !!st.qa, f: showLast }, { t: 'Open it on the Claude page', f: openAsked }, { t: 'Start a new conversation', f: newTalk }] : []),
   null, { h: 'Voice' },
   { t: `Voice and dictation…`, hint: loc.voice.say ? loc.voice.voice : '', f: voiceDialog },
   { t: 'Train it to my voice…', off: !loc.voice.included, f: () => send({ t: 'train', op: 'open' }) },
@@ -76,14 +78,18 @@ const swarmRows = () => [
   { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },
   null, { t: 'What Claude changed, and undo…', f: () => send({ t: 'changes' }) },
 ];
+const factsRow = (q) => ({ t: 'Show the small figures', on: q.s.facts !== '0', f: () => opt(q.id, 'facts', q.s.facts === '0' ? '' : '0') });
 const heroRows = () => { const [k, side] = heroKey().split(':'); return st.tier === 'xs' ? [] : [null, { h: st.tier === 'x' ? 'On this ultrawide' : 'On this screen' },
   { n: 'Swarm', chips: [['beside', 'Card beside'], ['under', 'Card under'], ['classic', 'One panel']], cur: k, f: (v) => setHero(v + ':' + (side === 'own' ? SIDE[v] : side)) },
   { n: 'Where', chips: [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']], cur: side, f: (v) => setHero(k + ':' + v) }]; };
-const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Layouts…', f: () => { const m = $('dashboard').getBoundingClientRect(); openMenu(menuAt[0] || m.left + 20, menuAt[1] || m.top + 20, layoutRows()); } }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
+const refreshRow = { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }, settingsRow = { t: 'Settings…', f: () => send({ t: 'open', page: 'Settings' }) };
+/** The Options button at the top, and the end of every panel's own menu. */
+const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Layouts…', f: () => { const m = $('dashboard').getBoundingClientRect(); openMenu(menuAt[0] || m.left + 20, menuAt[1] || m.top + 20, layoutRows()); } }, null, refreshRow, settingsRow];
+const optionRows = () => st.page === 'today' ? [refreshRow, settingsRow] : pageRows();
 function menuFor(id) {
   if (st.page === 'today') return id === 'core' ? swarmRows() : [{ t: 'Refresh', f: () => send({ t: 'refresh' }) }, { t: 'Open the dashboard', f: () => send({ t: 'open', page: 'Dashboard' }) }];
   if (!id) return [...pageRows(), { t: 'Put everything back', f: resetPanels }];
-  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? [...swarmRows(), ...heroRows()] : OPTS[q.type]?.(q) || [], r = now1[id], t = st.tier, grid = t !== 'xs' && r, same = (o, v) => Object.keys(o).find((k) => o[k][t] === v);
+  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? [...swarmRows(), factsRow(q), ...heroRows()] : OPTS[q.type]?.(q) || [], r = now1[id], t = st.tier, grid = t !== 'xs' && r, same = (o, v) => Object.keys(o).find((k) => o[k][t] === v);
   return [{ h: nameOf(id) }, ...own, ...(p.open ? [{ t: 'Open ' + ({ Apps: 'Apps', Notes: 'Notes', LocalAI: 'Local AI' }[p.open] || mod(p.open.slice(7))?.name || 'it'), f: () => send({ t: 'open', page: p.open }) }] : []), null,
     ...(grid ? [{ n: 'Width', chips: [['s', 'S'], ['m', 'M'], ['l', 'L'], ['f', 'Full']], cur: same(SIZES, r[2]), f: (v) => resize(id, SIZES[v][t], 0) },
       { n: 'Height', chips: [['s', 'Short'], ['n', 'Normal'], ['t', 'Tall']], cur: same(TALLS, r[3]), f: (v) => resize(id, 0, TALLS[v][t]) }] : []),
@@ -95,10 +101,10 @@ function menuFor(id) {
 
 // ------------------------------------------------------------ adding and removing
 const ABOUT = [
-  ['Everyday', { hero: 'The Swarm: ask Claude, or have the news read out', focus: 'The one thing that needs you most', ahead: 'Rain, jobs, events and good times to call', clock: 'A big clock with the date', calendar: 'This month, with your countdowns marked', todo: 'A checklist', notes: 'A scratchpad that saves as you type', countdown: 'Days until something', apps: 'Your pinned, recent or most used apps', search: 'Search the web' }],
+  ['Everyday', { hero: 'The Swarm: click it and talk to Claude', focus: 'The one thing that needs you most', ahead: 'Rain, jobs, events and good times to call', clock: 'A big clock with the date', calendar: 'This month, with your countdowns marked', todo: 'A checklist', notes: 'A scratchpad that saves as you type', countdown: 'Days until something', apps: 'Your pinned, recent or most used apps', search: 'Search the web' }],
   ['Outside', { weather: 'Now, rain and the next seven days', sun: 'Sunrise, sunset and daylight left', air: 'Air quality and today’s pollen', time: 'Two places and when both are up' }],
   ['Money and markets', { market: 'Any share, index, fund or coin', fx: 'Up to three rates, with a converter', numbers: 'A strip of the numbers you follow', money: 'This month against a usual one, from Finigan', budgets: 'Each budget and its limit, from Finigan', fares: 'Fares below their usual price, from Dealer' }],
-  ['This PC and home', { pc: 'Processor, memory and disk', net: 'Speed tests over time', ports: 'Containers, and what programs are serving', security: 'What Guardian has found', modules: 'Start, stop and open your modules', lights: 'Calex and Smart Life bulbs' }],
+  ['This PC and home', { pc: 'Processor, memory, disk and the busiest programs', net: 'Speed tests over time', ports: 'Containers, and what programs are serving', security: 'What Guardian has found', modules: 'Start, stop and open your modules', lights: 'Calex and Smart Life bulbs' }],
   ['Claude and habits', { night: 'What Night Shift is doing', claude: 'What Night Shift spends', local: 'Tokens used by local models', habits: 'Streaks from Momentum' }],
 ];
 const MANY = new Set(['weather', 'market', 'fx', 'time', 'clock', 'apps', 'search', 'calendar', 'sun', 'air', 'notes', 'countdown', 'numbers']);
@@ -125,27 +131,28 @@ function removePanel(id) {
   });
 }
 // ------------------------------------------------------------ layouts saved under a name
-const layoutRows = () => [{ h: 'Saved layouts' }, ...(loc.layouts.length ? loc.layouts.map((l) => ({ t: l.name, on: l.on, f: () => useLayout(l) })) : [{ t: 'None yet', off: true, f() {} }]), null,
-  { t: 'Save this layout…', f: saveLayout }, ...(loc.layouts.length ? [{ t: 'Rename or delete…', f: layoutsDialog }] : [])];
+const layoutsHere = () => loc.layouts.filter((l) => l.side === side());
+const layoutRows = () => [{ h: `Saved for ${st.tier === 'x' ? 'an ultrawide' : 'a laptop'} screen` }, ...(layoutsHere().length ? layoutsHere().map((l) => ({ t: l.name, on: l.on, f: () => useLayout(l) })) : [{ t: 'None yet', off: true, f() {} }]), null,
+  { t: 'Save this layout…', f: saveLayout }, ...(layoutsHere().length ? [{ t: 'Rename or delete…', f: layoutsDialog }] : [])];
 function useLayout(l) { past.length = 0; if (st.arrange) tray(); send({ t: 'saved', op: 'use', id: l.id }); toast(`Now showing “${l.name}”.`, 'Undo', () => send({ t: 'saved', op: 'undo' })); }
 function saveLayout() {
   let sure = '';
-  const d = dialog('Save this layout', field('Name', '<input name="n" maxlength="40" required placeholder="e.g. Work">') + '<p class="faint" id="lynote" role="status">Keeps which panels are shown, where they are and how big, and how the Swarm is shown, on every size of screen.</p>', 'Save', () => {
-    const n = val(d, 'n'), old = loc.layouts.find((l) => l.name.toLowerCase() === n.toLowerCase()); if (!n) return false;
+  const d = dialog('Save this layout', field('Name', '<input name="n" maxlength="40" required placeholder="e.g. Work">') + '<p class="faint" id="lynote" role="status">Keeps which panels are shown, where they are and how big, and how the Swarm is shown, for ' + (st.tier === 'x' ? 'an ultrawide' : 'a laptop') + ' screen. The other size keeps its own.</p>', 'Save', () => {
+    const n = val(d, 'n'), old = layoutsHere().find((l) => l.name.toLowerCase() === n.toLowerCase()); if (!n) return false;
     if (old && sure !== n) { sure = n; $('lynote').textContent = `You already have “${old.name}”. Save again to replace it.`; $('lynote').className = 'warn'; return false; }
     if (st.tier !== 'xs' && Object.keys(now1).length) loc.setup.spots[st.tier] = { ...loc.setup.spots[st.tier], ...now1 };
     tell(true); send({ t: 'saved', op: 'save', name: n }); toast(`Saved as “${n}”.`);
   });
 }
 function layoutsDialog() {
-  const d = dialog('Saved layouts', '', '', null);
-  const fill = () => { d.querySelector('.db').innerHTML = loc.layouts.map((l) => `<div class="ly"><input maxlength="40" value="${esc(l.name)}" data-id="${esc(l.id)}" aria-label="Name of ${esc(l.name)}"><button type="button" data-del="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('') || '<p>No saved layouts left.</p>'; };
+  const d = dialog(`Saved layouts for ${st.tier === 'x' ? 'an ultrawide' : 'a laptop'}`, '', '', null);
+  const fill = () => { d.querySelector('.db').innerHTML = layoutsHere().map((l) => `<div class="ly"><input maxlength="40" value="${esc(l.name)}" data-id="${esc(l.id)}" aria-label="Name of ${esc(l.name)}"><button type="button" data-del="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('') || '<p>No saved layouts left.</p>'; };
   fill();
-  d.addEventListener('change', (e) => { const n = e.target.value.trim(), l = loc.layouts.find((x) => x.id === e.target.dataset.id); if (!l) return; if (!n || loc.layouts.some((x) => x !== l && x.name.toLowerCase() === n.toLowerCase())) { e.target.value = l.name; return n && toast(`You already have a layout called “${n}”.`); } send({ t: 'saved', op: 'rename', id: l.id, name: n }); });
+  d.addEventListener('change', (e) => { const n = e.target.value.trim(), l = loc.layouts.find((x) => x.id === e.target.dataset.id); if (!l) return; if (!n || layoutsHere().some((x) => x !== l && x.name.toLowerCase() === n.toLowerCase())) { e.target.value = l.name; return n && toast(`You already have a layout called “${n}”.`); } send({ t: 'saved', op: 'rename', id: l.id, name: n }); });
   d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
   d.addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really delete?'; return; } send({ t: 'saved', op: 'delete', id: b.dataset.del }); loc.layouts = loc.layouts.filter((l) => l.id !== b.dataset.del); fill(); d.querySelector('button, input')?.focus(); });
 }
-function resetPanels() { const was = snap(); past.push(was); loc.setup.spots = {}; loc.setup.hero = {}; loc.setup.placed = {}; save([], new Set()); soon(); toast('The usual panels are back in their usual places. Any you added are still here.', 'Undo', () => restore(was)); }
+function resetPanels() { const was = snap(); past.push(was); for (const t of side() === 'x' ? ['x'] : ['m', 's']) { delete loc.setup.spots[t]; delete loc.setup.placed[t]; } delete loc.setup.hero[side()]; save([], new Set()); soon(); toast('The usual panels are back in their usual places. Any you added are still here.', 'Undo', () => restore(was)); }
 function toast(text, label, f) {
   $('toast')?.remove(); const t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.append(text);
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = (e) => { e.stopPropagation(); t.remove(); f(); }; t.append(b); }
@@ -192,6 +199,8 @@ function gallery() {
     const p = P[type], miss = p.mod && !mod(p.mod), on = !off.has(type) && !miss, more = on && MANY.has(type);
     return `<button type="button" data-add="${type}" ${on && !more ? 'disabled' : ''}><b>${p.n}</b><small>${esc(about)}</small><em>${miss ? `Needs ${NEEDS[p.mod] || p.mod}` : more ? 'Add another' : on ? 'On your dashboard' : 'Add'}</em></button>`;
   };
-  const d = dialog('Add a widget', ABOUT.map(([g, v]) => `<h3>${g}</h3><div class="gg">${Object.entries(v).map(([t, a]) => card1(t, a)).join('')}</div>`).join('') + '<p class="faint">Right-click any panel on the dashboard to change what it shows.</p>', '', null, 'gal');
+  const spare = Object.keys(loc.setup.panels).filter((id) => !P[id] && P[typeOf(id)] && off.has(id));
+  const d = dialog('Add a widget', (spare.length ? `<h3>Added before</h3><div class="gg">${spare.map((id) => `<button type="button" data-back="${id}"><b>${esc(nameOf(id))}</b><small>${P[typeOf(id)].n}, with the options it had</small><em>Add</em></button>`).join('')}</div>` : '') + ABOUT.map(([g, v]) => `<h3>${g}</h3><div class="gg">${Object.entries(v).map(([t, a]) => card1(t, a)).join('')}</div>`).join('') + '<p class="faint">Right-click any panel on the dashboard to change what it shows.</p>', '', null, 'gal');
+  d.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { d.close(); const h = hidden(); h.delete(b.dataset.back); save(full(), h); cards[b.dataset.back]?.scrollIntoView({ block: 'center' }); }; });
   d.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => { const p = P[b.dataset.add]; d.close(); if (p.mod && !mod(p.mod)) return send({ t: 'addmodule' }); const id = addPanel(b.dataset.add); if (id && typeOf(id) === 'countdown' && !pan(id).s.date) eventDialog(pan(id)); }; });
 }

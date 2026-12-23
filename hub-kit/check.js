@@ -91,6 +91,9 @@
       "a hovered menu item": [over(hover, alt), ["--hub-text", "--hub-subtext", "--hk-danger-text"]],
       "a hovered primary button": [token("--hk-accent-hover"), ["--hub-on-accent"]],
       "a pressed primary button": [token("--hk-accent-pressed"), ["--hub-on-accent"]],
+      "the far end of a primary button": [token("--hub-accent-2"), ["--hub-on-accent"]],
+      "the far end of a hovered primary button": [token("--hk-accent-2-hover"), ["--hub-on-accent"]],
+      "the far end of a pressed primary button": [token("--hk-accent-2-pressed"), ["--hub-on-accent"]],
     };
     for (const [where, [back, texts]] of Object.entries(grounds)) {
       for (const t of texts) need(contrast(over(token(t), back), back), 4.5, `${t} on ${where}`);

@@ -39,6 +39,7 @@ public sealed partial class DashView
         {
             case "shown":
                 DashData.Shown = Ids(m, "ids").Where(i => DashPanels.TypeOf(i) != null).ToList();
+                UpdatePrograms();
                 foreach (var k in DashPanels.Ids.Intersect(DashData.Shown).SelectMany(DashPanels.Sources).Distinct()) PostSource(k);
                 if (DashData.Shown.Any(i => DashPanels.TypeOf(i) == "apps")) PostLocal("apps");
                 UpdateLights();

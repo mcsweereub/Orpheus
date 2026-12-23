@@ -21,7 +21,7 @@ namespace Orpheus.Diagnostics;
 public static class HubKitCheck
 {
     const string Page = "https://hub-kit.example/demo.html";
-    static readonly string[] Schemes = ["Graphite", "Ice", "Ember", "Acid", "Violet", "Rose", "Paper"];
+    static readonly string[] Schemes = ThemePresets.All.Select(t => t.Name).ToArray();
 
     /// <summary>Returns true if everything passed.</summary>
     public static async Task<bool> RunAsync(string kitFolder, string dir)
@@ -80,7 +80,7 @@ public static class HubKitCheck
             // 3. A narrow window.
             window.Width = 480;
             await Task.Delay(500);
-            await Problems(core, checkScript, "Paper, 480px wide");
+            await Problems(core, checkScript, Schemes[^1] + ", 480px wide");
             await Screenshot(core, Path.Combine(dir, "hub-kit-narrow.png"));
         }
         catch (Exception ex) { Check(false, ex.ToString()); }

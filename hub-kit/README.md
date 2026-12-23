@@ -97,7 +97,7 @@ dotnet run -- --hubkit ../../hub-kit $env:TEMP\hub-kit   # hubkit.txt, and pictu
 ```
 
 This opens the demo in the browser modules use and checks that the values in `hub-kit.css` are exactly what Orpheus
-sends, then runs `check.js` in all seven schemes and in a narrow window. It exits with 1 if anything fails. It doesn't
+sends, then runs `check.js` in every scheme and in a narrow window. It exits with 1 if anything fails. It doesn't
 touch your settings. If you change a token in `DesignTokens.cs`, or the Graphite or Paper scheme, change `hub-kit.css`
 too; this check tells you which value is wrong.
 

@@ -1,4 +1,4 @@
-// hub-kit 1: the few parts of the kit that need behaviour, for React modules. Copy it next to hub-kit.css.
+// hub-kit 2: the few parts of the kit that need behaviour, for React modules. Copy it next to hub-kit.css.
 // Everything else is just a class name: <button className="hk-btn hk-primary">, <div className="hk-card">.
 // No dependencies besides React 18 or 19.
 

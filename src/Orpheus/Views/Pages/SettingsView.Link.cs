@@ -17,7 +17,7 @@ public partial class SettingsView
     TextBlock _linkStatus = null!;
     TextBox _linkName = null!;
     Button _linkShowCode = null!, _linkEnterCode = null!;
-    StackPanel _linkBody = null!, _linkPeers = null!, _linkModules = null!, _linkLog = null!;
+    StackPanel _linkBody = null!, _linkPeers = null!, _linkModules = null!, _linkLog = null!, _linkNight = null!;
     Controls.ChoiceButton _linkOllamaFrom = null!;
     bool _linkRefreshQueued, _linkLogAll;
 
@@ -90,6 +90,9 @@ public partial class SettingsView
         _linkBody.Children.Add(SettingRow("Local AI uses models on", _linkOllamaFrom, 6));
         _linkBody.Children.Add(Hint("Choosing the other PC runs the models there, so your chats are sent to it over Tailscale. It has to be sharing its models, with Ollama running."));
 
+        _linkNight = new StackPanel();
+        _linkBody.Children.Add(_linkNight);
+
         _linkBody.Children.Add(SubHeading("Transfers"));
         _linkLog = new StackPanel();
         _linkBody.Children.Add(_linkLog);
@@ -133,6 +136,28 @@ public partial class SettingsView
         _linkPeers.Children.Clear();
         if (peers.Count == 0) _linkPeers.Children.Add(Hint("No paired PCs yet. Pair another PC shows a code here; Enter a code uses one shown on your other PC."));
         foreach (var peer in peers) _linkPeers.Children.Add(PeerRow(peer));
+
+        _linkNight.Children.Clear();
+        if (peers.Count > 0 && ConfigService.Current.Modules.Any(e => e.Id == "nightshift"))
+        {
+            _linkNight.Children.Add(Hint("Night Shift can run its local jobs on a paired PC too. In its Settings, under Other PCs, add that PC with this address and key. The key only opens the models there, never its data."));
+            foreach (var peer in peers)
+            {
+                var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 2) };
+                foreach (var (label, address) in new[] { ("Copy address", true), ("Copy key", false) })
+                {
+                    var b = new Button { Content = $"{label} for {peer.Name}", Margin = new Thickness(0, 0, 8, 6) };
+                    b.Click += (_, _) =>
+                    {
+                        if (node.ForNightShift(peer) is not { } x) { HubDialog.Alert(Window.GetWindow(this), "Night Shift", $"The key for {peer.Name} can't be read. Pair the two PCs again."); return; }
+                        try { Clipboard.SetText(address ? x.Address : x.Key); b.Content = "Copied"; }
+                        catch (System.Runtime.InteropServices.COMException) { b.Content = "The clipboard is busy. Try again"; }
+                    };
+                    row.Children.Add(b);
+                }
+                _linkNight.Children.Add(row);
+            }
+        }
 
         _linkModules.Children.Clear();
         foreach (var e in ConfigService.Current.Modules) _linkModules.Children.Add(LinkModuleRow(e, peers));

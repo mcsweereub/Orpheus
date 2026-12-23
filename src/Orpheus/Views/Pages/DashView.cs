@@ -26,6 +26,7 @@ public sealed partial class DashView : UserControl
     readonly Grid _body = new();
     readonly TextBlock _message;
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(10) };
+    readonly DispatcherTimer _programs = new();
     WebView2? _web;
     bool _initialising, _ready, _today, _testing;
     string? _themeScriptId;
@@ -62,6 +63,7 @@ public sealed partial class DashView : UserControl
         Agent.AgentJournal.Changed += () => PostLocal("changes");
         Hook();
         _tick.Tick += (_, _) => { if (Showing) DashData.Refresh(); };
+        _programs.Tick += (_, _) => ReadPrograms();
         IsVisibleChanged += (_, _) => UpdateShowing();
         Loaded += (_, _) => { if (Main is { } w) { w.StateChanged -= OnWindowState; w.StateChanged += OnWindowState; } };
     }
@@ -75,7 +77,24 @@ public sealed partial class DashView : UserControl
         Post(new { t = "showing", on = Showing }); // the core stops drawing while nobody can see it
         if (Showing && _ready) { DashData.Refresh(); PostLocals(); }
         UpdateLights();
+        UpdatePrograms();
         if (!Showing) { Quieten(); RefreshWidgets(); }
+    }
+
+    /// <summary>The busiest programs are only looked up while their panel is on screen: once a second in, then every four.</summary>
+    void UpdatePrograms()
+    {
+        bool on = Showing && _ready && !_today && DashData.Shown.Contains("pc");
+        if (on == _programs.IsEnabled) return;
+        _programs.Interval = TimeSpan.FromSeconds(1);
+        _programs.IsEnabled = on;
+        if (on) Task.Run(() => Programs.Read(restart: true));
+    }
+
+    async void ReadPrograms()
+    {
+        _programs.Interval = TimeSpan.FromSeconds(4);
+        if (await Task.Run(() => Programs.Read()) is { } r && _programs.IsEnabled) Post(new { t = "local", key = "programs", data = r });
     }
 
     readonly HashSet<ModuleHost> _hooked = new();
@@ -99,6 +118,7 @@ public sealed partial class DashView : UserControl
             return;
         }
         Post(new { t = "page", page = today ? "today" : "dashboard" });
+        UpdatePrograms();
     }
 
     /// <summary>Settings were replaced (a backup was restored): send everything again.</summary>
@@ -193,7 +213,7 @@ public sealed partial class DashView : UserControl
         {
             "setup" => new
             {
-                name = ConfigService.Current.DisplayName, order = Settings.Order, hidden = Settings.Hidden, spots = Settings.Spots, hero = Settings.Hero, placed = Settings.Placed,
+                name = ConfigService.Current.DisplayName, orders = new { m = Settings.Order, x = Settings.WideOrder ?? Settings.Order }, hiddens = new { m = Settings.Hidden, x = Settings.WideHidden ?? Settings.Hidden }, wide = Settings.WideHidden != null, spots = Settings.Spots, hero = Settings.Hero, placed = Settings.Placed,
                 panels = DashPanels.Ids.Select(DashPanels.Describe),
                 cities = WorldTimeWidget.Cities.Select(c => new { id = c.Id, city = c.City }),
                 engines = SearchWidget.Engines.Select(e => new { e.Key, e.Name }),
@@ -203,7 +223,7 @@ public sealed partial class DashView : UserControl
             "modules" => ModuleManager.All.Select(h => new { id = h.Entry.Id, name = h.Entry.Name, state = MainWindow.ModuleStateWord(h.State) }),
             "todo" => DashPanels.Todos(),
             "changes" => Changes(),
-            "layouts" => DashPanels.Layouts.Select(l => new { l.Id, l.Name, on = DashPanels.IsNow(l) }),
+            "layouts" => DashPanels.Layouts.Select(l => new { l.Id, l.Name, side = DashPanels.SideOf(l.Screen), on = DashPanels.IsNow(l) }),
             "events" => ConfigService.Current.Widgets.Where(w => w.Type == "countdown").Select(w => w.Settings)
                 .Concat(DashPanels.Ids.Where(i => DashPanels.TypeOf(i) == "countdown").Select(i => new Dictionary<string, string> { ["title"] = DashPanels.Get(i, "title"), ["date"] = DashPanels.Get(i, "date") }))
                 .Select(s => new { title = s.GetValueOrDefault("title", ""), date = s.GetValueOrDefault("date", "") }).Where(e => e.date.Length > 0).Distinct(),
@@ -240,6 +260,7 @@ public sealed partial class DashView : UserControl
             case "ready":
                 _ready = true;
                 PostAll();
+                UpdatePrograms();
                 if (_openTraining) { _openTraining = false; OpenTraining(); }
                 Orpheus.Voice.VoiceEngine.Prepare();
                 DashData.Refresh();
@@ -255,7 +276,7 @@ public sealed partial class DashView : UserControl
                 break;
             case "refresh": DashData.Refresh(now: true); break;
             case "layout":
-                DashPanels.SaveLayout(Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True,
+                DashPanels.SaveLayout(S(m, "side"), Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True,
                     m.TryGetProperty("hero", out var he) ? he : default, m.TryGetProperty("placed", out var pl) ? pl : default);
                 PostLocal("layouts");
                 break;

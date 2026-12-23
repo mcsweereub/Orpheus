@@ -113,14 +113,16 @@ function makeSwarm() {
     }
     g.globalCompositeOperation = 'source-over';
     for (const [ry, rad, sp, c, a] of [[-1, .8, .3, c1, .5], [1.02, 1.12, -.22, c2, .55], [.12, 1.5, .15, c1, .25]]) { // orbits
-      const y = cy + ry * R, rx = rad * R, rz = rx * .16;
+      const y = cy + ry * R, rx = Math.min(rad * R, Math.max(R, Math.min(cx, w - cx) - 4)), // kept inside the panel
+        rz = rx * .16;
       g.lineWidth = 1; g.strokeStyle = col(c, a * .35); g.beginPath(); g.ellipse(cx, y, rx, rz, 0, 0, TAU); g.stroke();
       g.lineWidth = 1.8; g.strokeStyle = col(c, a);
       for (let k = 0; k < 3; k++) { const q = t * sp + k * 2.1; g.beginPath(); g.ellipse(cx, y, rx, rz, 0, q, q + .5 + .2 * k); g.stroke(); }
     }
+    const ring = Math.max(R * 1.12, Math.min(R * 1.36, Math.min(cx, w - cx, cy, h - cy) / 1.07 - 2));
     if (e > .02) for (let L = 0; L < 2; L++) { // listening ring
       g.strokeStyle = col(L ? c2 : c1, .7 * e); g.lineWidth = 1.5; g.beginPath();
-      for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, v = Math.sin(a * 7 + t * 2.2 + L) * Math.sin(a * 3 - t * 1.5), q = R * (1.36 + .06 * v * e + L * .025); g.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+      for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, v = Math.sin(a * 7 + t * 2.2 + L) * Math.sin(a * 3 - t * 1.5), q = ring * (1 + .045 * v * e + L * .018); g.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
       g.stroke();
     }
   }

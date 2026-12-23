@@ -6,8 +6,8 @@ const host = window.chrome && window.chrome.webview;
 const send = (m) => host && host.postMessage(m);
 const $ = (id) => document.getElementById(id);
 
-const src = {}, loc = { setup: { spots: {} }, modules: [], todo: [], events: [], notes: [], places: [], speed: {}, apps: null, lights: null, voice: {}, layouts: [] };
-const st = { page: 'dashboard', showing: true, voice: 'idle', arrange: false, trial: null, tier: 'm', qa: null, cal: {}, later: new Set() };
+const src = {}, loc = { setup: { spots: {} }, modules: [], todo: [], events: [], notes: [], places: [], speed: {}, apps: null, lights: null, voice: {}, layouts: [], programs: null };
+const st = { page: 'dashboard', showing: true, voice: 'idle', arrange: false, trial: null, tier: 'm', qa: null, last: null, cal: {}, later: new Set() };
 const get = (k) => src[k]?.data ?? null;
 const DAY = 864e5, HOUR = 36e5;
 
@@ -110,12 +110,15 @@ const P = {
     return { r: d.days_old > 7 ? `<span>data to ${dm(d.last_date)}</span>` : '', b: `<div class="line1"><span class="big v">${gbp((d.kpis?.spend || 0) / 100)}</span><span class="sub clip">by day ${d.day}${left !== null && left !== undefined ? (left >= 0 ? `, ${gbp(left / 100)} left` : `, ${gbp(-left / 100)} over`) : ''}</span></div>` + ch('p', 'Spending so far this month against a usual month'),
       c: { p: me.length < 2 ? null : { k: 'line', s: [{ n: 'Now', v: me, c: 'var(--c1)', len: d.pace.length, w: 2.6, solid: 1 }].concat(typ ? [{ n: 'Usual', v: typ, c: 'var(--sub)', w: 1.6 }] : []), area: 1, min: 0, f: gbp, x: ['1st', '10th', '20th', d.pace.length === 31 ? '31st' : d.pace.length + 'th'], xt: (i) => 'Day ' + (i + 1) } } };
   }) },
-  pc: { n: 'This PC', draw() {
-    const from = Date.now() / 1000 - 3600, v = (get('pc') || []).filter((p) => p[0] > from);
+  pc: { n: 'This PC', draw(q) {
+    let v = (get('pc') || []).filter((p) => p[0] > Date.now() / 1000 - 3600);
+    for (let i = v.length - 1; i > 0; i--) if (v[i][0] - v[i - 1][0] > 200) { v = v.slice(i); break; } // asleep, or Orpheus was closed: only since then
     if (!v.length) return { b: none('Taking the first readings…') };
-    const last = v[v.length - 1], row = (n, i) => `<div class="pcrow"><span class="sub">${n}</span><b class="v">${last[i]}%</b>${ch('p' + i, `${n} over the last hour`)}</div>`;
-    const c = {}; if (v.length > 1) [1, 2, 3].forEach((i) => { c['p' + i] = { k: 'spark', n: ['', 'Processor', 'Memory', 'Disk'][i], min: 0, max: 100, v: v.map((p) => p[i]), c: `var(--c${i})`, f: (x) => int(x) + '%' }; });
-    return { r: '<span>last hour</span>', b: row('CPU', 1) + row('Memory', 2) + row('Disk', 3), c };
+    const last = v[v.length - 1], ago = Math.round((last[0] - v[0][0]) / 60), of = (i) => v.map((p) => p[i]);
+    const one = (n, i, x) => `<div><span class="key"><i style="background:${i < 3 ? `var(--c${i})` : 'var(--faint)'}"></i>${n}</span><b class="v" data-pc="${i}">${last[i]}%</b>${x || ''}</div>`;
+    return { r: `<span>${v.length > 1 ? `last ${ago > 55 ? 'hour' : plural(Math.max(1, ago), 'minute')}` : ''}</span>`,
+      b: `<div class="pcs">${one('CPU', 1)}${one('Memory', 2)}${one('Disk', 3, '<small class="faint">full</small>')}</div><div class="pcb">${v.length > 1 ? ch('pc', 'Processor and memory over the last hour') : ''}<div class="prs" data-by="${q.s.by === 'mem' ? 'mem' : 'cpu'}"></div></div>`, after: programs,
+      c: v.length > 1 ? { pc: { k: 'line', area: 1, ends: false, min: 0, max: 100, f: (x) => int(x) + '%', x: [ago > 55 ? '1 hour ago' : `${Math.max(1, ago)} min ago`, 'now'], at: (k) => hm(v[Math.round(k * (v.length - 1))][0] * 1000), s: [{ n: 'CPU', v: of(1), c: 'var(--c1)', solid: 1 }, { n: 'Memory', v: of(2), c: 'var(--c2)' }] } } : {} };
   } },
   todo: { n: 'To do', draw(q) {
     const items = loc.todo.map((x, i) => ({ ...x, i })).filter((x) => q.s.hidedone !== '1' || !x.done).sort((a, b) => a.done - b.done);
@@ -243,6 +246,15 @@ const brief = (share) => { // share: only what may be passed to Claude with a qu
   return o.slice(0, 4);
 };
 
+/** The busiest programs, every few seconds. Filled in on their own, so the rest of the page isn't redrawn for them. */
+function programs() {
+  const m = loc.programs, el = document.querySelector('.prs'); if (!el || !m) return;
+  const mem = el.dataset.by === 'mem', rows = mem ? m.byMem : m.byCpu, size = (x) => x >= 1000 ? (x / 1024).toFixed(1) + ' GB' : int(x) + ' MB', part = (x) => (x < 9.95 ? x.toFixed(1) : int(x)) + '%';
+  const top = Math.max(mem ? 1 : 5, ...rows.map((r) => mem ? r.mb : r.cpu));
+  el.innerHTML = `<div class="prh"><span>${mem ? 'Most memory' : 'Busiest programs'}</span><span>${mem ? 'Memory' : 'CPU'}</span></div>` + (rows.map((r) => `<div class="pr" title="${esc(r.name)}: ${part(r.cpu)} CPU, ${size(r.mb)}"><span class="clip">${esc(r.name)}</span><i><b style="width:${Math.max(2, 100 * (mem ? r.mb : r.cpu) / top)}%"></b></i><span class="v">${mem ? size(r.mb) : part(r.cpu)}</span></div>`).join('') || '<span class="faint">Nothing is busy.</span>');
+  for (const [i, x] of [[1, m.cpu], [2, m.mem]]) { const n = document.querySelector(`[data-pc="${i}"]`); if (n) n.textContent = x + '%'; }
+}
+
 // ------------------------------------------------------------ the core
 const swarm = makeSwarm();
 const view = {}; // where the Swarm sits in its panel, easing over when there's text under it
@@ -250,16 +262,29 @@ window.orpheusCore = { setState: (s) => voice(['listening', 'talking'].includes(
 let look = { c1: [255, 138, 61], c2: [255, 92, 147], light: false };
 function heroHtml() {
   if (classic()) {
-    const b = brief(), m = toMerge().length, label = { idle: loc.setup.claude ? 'Click to talk' : '', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' }[st.voice];
-    const say = st.voice === 'listening' ? askBox() : st.qa ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}${readBtn()}</div>`;
-    return `<div class="brief">${say}</div>${label ? `<div class="st"><i></i>${label}</div>` : ''}`;
+    const b = brief(), m = toMerge().length, say = st.voice === 'listening' ? askBox() : answering() ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}</div>${pan('hero').s?.facts === '0' || !planUse().length ? '' : `<p class="fc">Claude used: ${planUse().map((x) => `<b>${x.v}%</b> ${x.wk ? 'this week' : 'these 5 hours'}`).join(', ')}</p>`}`;
+    return `<div class="brief">${say}</div>${pill()}`;
   }
-  const label = { idle: loc.setup.claude ? 'Click to talk' : '', listening: '', thinking: 'Thinking', talking: 'Talking' }[st.voice];
-  if (st.voice === 'listening') return `<div class="word">${askBox()}</div>`;
-  if (st.qa) return `<div class="word">${qaBox()}</div>`;
-  return `<div class="word">${label ? `<div class="st"><i></i>${label}</div>` : ''}<div class="acts">${readBtn()}</div></div>`;
+  return `<div class="word">${st.voice === 'listening' ? askBox() : (answering() ? qaBox() : '') + pill()}</div>${st.voice === 'listening' || answering() ? '' : facts()}`;
 }
-const readBtn = () => st.voice === 'talking' ? '<button data-ui="hush">Stop</button>' : canRead() ? '<button data-ui="read">Read it out</button>' : '';
+/** Small figures in the Swarm's corners: how much of your Claude plan is used, Night Shift, your to-dos. */
+function planUse() {
+  const u = get('nightstate')?.usage, now = Date.now() / 1000; if (!u?.at) return [];
+  return [['This week', u.seven_day, u.seven_day_resets_at, 1], ['5 hours', u.five_hour, u.five_hour_resets_at, 0]].filter((x) => typeof x[1] === 'number')
+    .map(([n, v, t, wk]) => ({ n, wk, v: t && t <= now ? 0 : Math.round(v * 100), t: t > now ? (wk ? new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' : '') + hm(t * 1000) : '', at: u.at }));
+}
+function facts() {
+  if (pan('hero').s?.facts === '0') return '';
+  const use = planUse(), go = (page) => esc(JSON.stringify({ t: 'open', page })), j = running(), m = toMerge().length, q = jobs().filter((x) => x.status === 'queued').length, left = loc.todo.filter((x) => !x.done).length;
+  return (use.length ? `<button class="fact tl" data-do="${go('module:nightshift')}" title="Of your Claude plan's limits, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => !x.wk && x.t).map((x) => ` The 5 hours reset at ${x.t}.`).join('')}"><small class="fh1"><span>Claude used</span>${use[0].t && use[0].wk ? `<span>resets ${use[0].t}</span>` : ''}</small>${use.map((x) => `<span class="fu"><span>${x.n}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b></span>`).join('')}</button>` : '') +
+    (get('jobs') ? `<button class="fact bl" data-do="${go('module:nightshift')}"><small>Night Shift</small><b>${j ? `#${esc(j.id)} running` : m ? `${m} to merge` : q ? `${q} queued` : 'Nothing waiting'}</b></button>` : '') +
+    (loc.todo.length ? `<button class="fact br" data-do="${go('Today')}"><small>To do</small><b>${left ? `${left} left` : 'All done'}</b></button>` : '');
+}
+/** The one thing under the Swarm: what it's doing, or that you can talk to it. It does the same as clicking the Swarm. */
+function pill() {
+  const t = { idle: loc.setup.claude ? 'Click to talk' : '', thinking: 'Thinking', talking: 'Talking' }[st.voice];
+  return t ? `<button class="st" data-ui="talk" ${st.voice === 'idle' ? '' : 'title="Click to stop"'}><i></i>${t}</button>` : '';
+}
 function coreHtml() {
   const n = needs().length, money = get('money'), cards = get('cards')?.cards, m = toMerge().length, j = running(), S = [];
   const sat = (id, v) => { const x = mod(id); if (x) S.push([id, x.name, v ?? x.state]); };
@@ -270,20 +295,20 @@ function coreHtml() {
   sat('dealer', get('deals') ? plural(get('deals').length, 'deal') : null);
   for (const x of loc.modules) { if (S.length >= 5) break; if (!S.some((s) => s[0] === x.id)) S.push([x.id, x.name, x.state]); }
   const at = [[14, 22], [86, 13], [12, 60], [90, 42], [86, 72]];
-  const say = st.voice === 'listening' ? askBox() : st.qa ? qaBox() : `<div class="greet">${greeting()}. ${n ? `${count(n)} ${n === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'}</div><p>${loc.setup.claude ? 'Click me to ask Claude something.' : ''}</p>${readBtn() ? `<div class="acts">${readBtn()}</div>` : ''}`;
-  return `<svg class="wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${S.map((_, i) => `<path d="M50 38Q${(50 + at[i][0]) / 2} ${at[i][1]} ${at[i][0]} ${at[i][1]}" fill="none" stroke="var(--line-strong)" stroke-opacity=".7" vector-effect="non-scaling-stroke"/>`).join('')}</svg>` +
+  const say = st.voice === 'listening' ? askBox() : (answering() ? qaBox() : `<div class="greet">${greeting()}. ${n ? `${count(n)} ${n === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'}</div>`) + pill();
+  return `<svg class="wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${S.map((_, i) => `<path d="M50 40Q${(50 + at[i][0]) / 2} ${at[i][1]} ${at[i][0]} ${at[i][1]}" fill="none" stroke="var(--line-strong)" stroke-opacity=".7" vector-effect="non-scaling-stroke"/>`).join('')}</svg>` +
     S.map(([id, nm, v], i) => `<button class="sat ${at[i][0] < 50 ? 'l' : 'r'}" style="top:${at[i][1]}%" data-do="${esc(JSON.stringify({ t: 'open', page: 'module:' + id }))}"><small>${esc(nm)}</small><b>${esc(v)}</b></button>`).join('') + `<div class="word">${say}</div>`;
 }
 function voice(v) {
   if (st.voice === v) return;
-  st.voice = v; cores();
+  st.voice = v; cores(); if (v === 'idle') rested();
 }
 function cores() {
   for (const id of ['hero', 'core']) {
     const el = document.querySelector(`.w-${id} .say`); if (!el) continue;
     const box = $('ask'); if (box && el.contains(box) && st.voice === 'listening') continue; // you're typing in it
     const h = id === 'hero' ? heroHtml() : coreHtml();
-    el.classList.toggle('asking', st.voice === 'listening' || !!st.qa);
+    el.classList.toggle('asking', st.voice === 'listening' || !!answering());
     if (el.__h !== h) { const y = el.querySelector('.ans')?.scrollTop; el.__h = h; el.innerHTML = h; const a = el.querySelector('.ans'); if (a && y) a.scrollTop = y; }
   }
 }
@@ -297,12 +322,13 @@ function frame(now) {
   if (still.matches && drew > 3 && st.voice === 'idle') return; // hold still unless it's telling you something
   const id = st.page === 'today' ? 'core' : 'hero', cv = document.querySelector(`.w-${id} canvas`), b = cv?.getBoundingClientRect();
   if (!b || !b.width || b.bottom <= 0 || b.top >= innerHeight) return;
-  if (id === 'hero') {
-    const one = classic(), to = one ? [.47, .31] : cv.parentElement.querySelector('.asking') ? [.27, .185] : [.45, .285];
-    if (view.one !== one) { view.one = one; view.y = 0; Object.assign(cv.dataset, one ? { cx: .23, rw: .15, floor: 1 } : { cx: .5, rw: .3, floor: 0 }); }
-    const k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
-    view.y = (view.y || 0) + (to[0] - (view.y || 0)) * k; view.r = (view.r || 0) + (to[1] - (view.r || 0)) * k; cv.dataset.cy = view.y; cv.dataset.rh = view.r;
-  }
+  // It fills the room it has: all of the panel, or what the words under it leave.
+  const kind = id === 'core' ? 'core' : classic() ? 'one' : 'open', words = kind === 'one' ? null : cv.parentElement.querySelector('.asking .word');
+  let to = { core: [.4, .265], one: [.47, .35], open: [.45, .355] }[kind];
+  if (words) { const room = Math.max(.25, 1 - (words.offsetHeight + 14) / cv.clientHeight); to = [Math.min(to[0], room * .5), Math.min(kind === 'core' ? .3 : to[1], room * .38)]; }
+  if (view.kind !== kind) { view.kind = kind; view.y = 0; Object.assign(cv.dataset, { core: { cx: .5, rw: .22, floor: 0 }, one: { cx: .235, rw: .17, floor: 1 }, open: { cx: .5, rw: .42, floor: 0 } }[kind]); }
+  const k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
+  view.y = (view.y || 0) + (to[0] - (view.y || 0)) * k; view.r = (view.r || 0) + (to[1] - (view.r || 0)) * k; cv.dataset.cy = view.y; cv.dataset.rh = view.r;
   hearSelf(); swarm.draw(cv, dt, st.voice, look); drew++;
 }
 
@@ -313,7 +339,7 @@ const DOTS = '<button class="dots" data-menu aria-haspopup="menu" aria-label="Op
 function card(id, p, into) {
   const el = document.createElement('section');
   el.className = `card w-${typeOf(id)} ${p.cls || ''}`; el.setAttribute('aria-label', p.n); el.dataset.id = id;
-  if (p.raw) el.innerHTML = `<canvas data-floor="0" data-cx=".5" ${id === 'hero' ? 'data-cy=".45" data-rh=".285" data-rw=".3"' : 'data-cy=".38" data-rh=".235" data-rw=".165"'} role="button" tabindex="0" aria-label="Talk to Orpheus"></canvas><div class="say"></div>` + DOTS;
+  if (p.raw) el.innerHTML = `<canvas data-floor="0" data-cx=".5" ${id === 'hero' ? 'data-cy=".45" data-rh=".355" data-rw=".42"' : 'data-cy=".4" data-rh=".265" data-rw=".22"'} role="button" tabindex="0" aria-label="Talk to Orpheus"></canvas><div class="say"></div>` + DOTS;
   else el.innerHTML = `<div class="head"><span class="h"></span><span class="r"></span>${p.today ? '' : DOTS}</div><div class="body"></div>`;
   into.append(el); cards[id] = el; box.observe(el);
 }
@@ -372,7 +398,7 @@ function topBar() {
   $('hi').hidden = st.page === 'dashboard' && classic() && !hidden().has('hero'); // the panel says it instead
   $('hi').textContent = greeting() + (loc.setup.name ? ', ' + loc.setup.name : '');
   $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); $('clock').textContent = hm(Date.now());
-  const h = (st.page === 'dashboard' ? `<button data-ui="gallery">Add widget</button><button data-ui="arrange" class="${st.arrange ? 'go' : ''}">${st.arrange ? 'Done' : 'Arrange'}</button><button data-ui="layouts" aria-haspopup="menu">Layouts</button>` : '') + '<button data-do=\'{"t":"refresh"}\'>Refresh</button>';
+  const h = (st.arrange ? '<button class="go" data-ui="arrange">Done</button>' : '') + '<button data-ui="options" aria-haspopup="menu">Options <span aria-hidden="true">▾</span></button>';
   if ($('tools').__h !== h) { $('tools').__h = h; $('tools').innerHTML = h; }
 }
 const full = () => { const o = order(); return o.concat(allIds().filter((id) => !o.includes(id) && !(P[id]?.off))); };
@@ -404,13 +430,12 @@ document.addEventListener('click', (e) => {
   if (d.call) return CALL[d.call]?.(b);
   if (d.ui === 'arrange') return arranging(!st.arrange);
   if (d.ui === 'reset') return resetPanels();
-  if (d.ui === 'gallery') return gallery();
-  if (d.ui === 'layouts') { const r = b.getBoundingClientRect(); return openMenu(r.left, r.bottom + 6, layoutRows(), b); }
+  if (d.ui === 'options') { const r = b.getBoundingClientRect(); return openMenu(r.left, r.bottom + 6, optionRows(), b); }
   voiceUi(d.ui);
 });
 document.addEventListener('keydown', (e) => {
   const el = e.target;
-  if (e.key === 'Escape' && !$('menu') && !document.querySelector('dialog[open]')) quiet();
+  if (e.key === 'Escape' && !$('menu') && !document.querySelector('dialog[open]')) quiet(true);
   if (e.key === 'Enter' && el.id === 'ask' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
   if (e.key === 'Enter' && el.id === 'newtodo' && el.value.trim()) { send({ t: 'todo', op: 'add', text: el.value.trim() }); el.value = ''; }
   if ((e.key === 'Enter' || e.key === ' ') && el.matches('canvas')) { e.preventDefault(); talk(); }
@@ -420,7 +445,8 @@ function onMessage(m) {
   if (m.t === 'data') { const had = usableKey(); src[m.key] = m.value; if (had !== usableKey()) place(); soon(); }
   else if (m.t === 'local') {
     if (m.key === 'setup' && Array.isArray(m.data?.panels)) m.data.panels = Object.fromEntries(m.data.panels.map((q) => [q.id, q]));
-    loc[m.key] = m.data ?? loc[m.key]; if (m.key === 'voice') voiceState(); if (m.key === 'changes') changed(loc.changes); if (['setup', 'modules', 'places'].includes(m.key)) place(); soon(); }
+    if (m.key === 'setup' && m.data?.orders) bySide(m.data);
+    loc[m.key] = m.data ?? loc[m.key]; if (m.key === 'programs') return programs(); if (m.key === 'voice') voiceState(); if (m.key === 'changes') changed(loc.changes); if (['setup', 'modules', 'places'].includes(m.key)) place(); soon(); }
   else if (m.t === 'page') {
     const was = st.page; st.page = m.page === 'today' ? 'today' : 'dashboard'; if (st.arrange && st.page === 'today') st.arrange = false;
     $('dashboard').hidden = st.page === 'today'; $('today').hidden = st.page !== 'today'; quiet(); drew = 0; scrollTo(0, 0); arrange(); layout(); draw(); cores();

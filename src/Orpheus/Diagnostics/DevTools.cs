@@ -171,6 +171,17 @@ public static class DevTools
                 if (icon is BitmapSource bs) SavePng(bs, Path.Combine(dir, $"icon-shell-{Safe(store.Name)}.png"));
             }
 
+            Services.Programs.Read(restart: true);
+            var spin = System.Diagnostics.Stopwatch.StartNew();
+            while (spin.ElapsedMilliseconds < 1000) { } // one core flat out, so this program must show up with about 1/cores
+            spin.Restart();
+            var busy = Services.Programs.Read();
+            long took = spin.ElapsedMilliseconds;
+            var me = busy?.ByCpu.FirstOrDefault(r => r.Name.Contains("Orpheus", StringComparison.OrdinalIgnoreCase));
+            Log($"Programs ({took} ms, expect Orpheus near {100.0 / Environment.ProcessorCount:F1}%): total {busy?.Cpu}%, memory {busy?.Mem}%, Orpheus {me?.Cpu}% {me?.Mb} MB");
+            foreach (var r in busy?.ByCpu ?? []) Log($"  {r.Name}: {r.Cpu}% {r.Mb} MB");
+            foreach (var r in busy?.ByMem ?? []) Log($"  by memory, {r.Name}: {r.Mb} MB");
+
             Native.GetSystemTimes(out var idle, out var k, out var u);
             var m = new Native.MEMORYSTATUSEX { dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Native.MEMORYSTATUSEX>() };
             Native.GlobalMemoryStatusEx(ref m);
@@ -689,7 +700,27 @@ public static class DevTools
             await v.TestScript("document.querySelector('.w-todo .td input').click()");
             await Task.Delay(700);
             Check(await v.TestScript("document.querySelector('.w-todo .td input').checked") == "true", "a to-do can be ticked");
-            await v.TestScript(click + "('#tools button','Arrange')");
+            // Figures round the Swarm, and This PC at each size, with an hour of made-up readings.
+            await v.TestScript("(()=>{const n=Date.now()/1000;src.nightstate={data:{usage:{at:n-600,five_hour:.08,five_hour_resets_at:n+9000,seven_day:.56,seven_day_resets_at:n+260000}}};src.pc={data:Array.from({length:60},(_,i)=>[n-3570+i*60,Math.max(2,Math.round(28+18*Math.sin(i/5)+14*Math.sin(i*1.7))),Math.round(52+6*Math.sin(i/14)),63])};draw()})()");
+            foreach (var (name, size, tall, by) in new[] { ("small", "s", "0", "cpu"), ("normal", "", "", "cpu"), ("tall", "m", "1", "mem"), ("wide", "f", "0", "cpu") })
+            {
+                await v.TestScript($"opt('pc','size','{size}');opt('pc','tall','{tall}');opt('pc','by','{by}')");
+                await Task.Delay(800);
+                await v.TestScript("$('toast')?.remove();cards.pc.scrollIntoView({block:'center'})");
+                await Task.Delay(400);
+                await v.TestPicture(Path.Combine(dir, $"Pc-{name}.png"));
+                Check(await v.TestScript("(()=>{const r=[...cards.pc.querySelectorAll('.pr')].filter(x=>x.offsetHeight),b=cards.pc.querySelector('.body');return r.length>1&&b.scrollHeight<=b.clientHeight+1})()") == "true", $"This PC, {name}: programs listed and nothing cut off: " + await v.TestScript("(()=>{const b=cards.pc.querySelector('.body'),c=b.querySelector('.c');return `${b.clientWidth}x${b.clientHeight}, chart ${c?.clientHeight}, needs ${b.scrollHeight}`})()"));
+            }
+            await v.TestScript("opt('pc','size','');opt('pc','tall','');opt('pc','by','');scrollTo(0,0)");
+            await Task.Delay(500);
+            Check(await v.TestScript("document.querySelector('.fact.tl').innerText.replace(/\\s+/g,' ')") is var used && used.Contains("56%") && used.Contains("8%"), "the Swarm shows how much of the plan is used: " + used);
+            await v.TestPicture(Path.Combine(dir, "Figures.png"));
+            await v.TestScript("setHero('classic:left')");
+            await Task.Delay(900);
+            await v.TestPicture(Path.Combine(dir, "Figures-classic.png"));
+            await v.TestScript("resetPanels()");
+            await Task.Delay(700);
+            await v.TestScript("arranging(true)");
             await Task.Delay(400);
             CaptureScreen(w, Path.Combine(dir, "Dashboard-arrange.png"));
             await v.TestScript("document.querySelector('[data-hide=net]').click()");
@@ -842,9 +873,10 @@ public static class DevTools
         await Task.Delay(700);
         Render(w, Path.Combine(dir, "Settings-hero.png"));
         w.Navigate("Dashboard");
+        await Task.Delay(500);
         await v.TestScript("resetPanels();$('toast')?.remove()");
         await Task.Delay(600);
-        Check(await v.TestScript("JSON.stringify(sorted(now1))") == first && set.Hero.Count == 0, "Put everything back also puts the Swarm back");
+        Check(await v.TestScript("JSON.stringify(sorted(now1))") == first && set.Hero.Count == 0, "Put everything back also puts the Swarm back: " + string.Join(",", set.Hero) + " " + await v.TestScript("JSON.stringify(sorted(now1))"));
     }
 
     const string CutOff = "[...document.querySelectorAll('.card:not([hidden]) svg')].flatMap(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].filter(t=>{const b=t.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(t=>s.closest('.card').dataset.id+':'+t.textContent)}).join(', ')";
@@ -890,13 +922,14 @@ public static class DevTools
             await Task.Delay(6000);
             var v = FindAll<Views.Pages.DashView>(w).First();
             await v.TestScript("window.__errs=[];window.__lv=0;addEventListener('error',e=>__errs.push(e.message));{const c=console.error;console.error=(...a)=>{__errs.push(a.join(' '));c(...a)}};{const l=swarm.level;swarm.level=x=>{if(st.voice==='talking')__lv=Math.max(__lv,x);l(x)}}");
-            await v.TestClick("[data-ui=read]");
-            await Task.Delay(2500);
-            Check(await v.TestScript("st.voice==='talking'&&__lv>.1") == "true", "Read it out talks, and the Swarm moves with the sound: " + await v.TestScript("st.voice+' '+__lv.toFixed(2)"));
+            Check(await v.TestScript("document.querySelectorAll('.w-hero .word button').length===1&&document.querySelector('.w-hero .st').textContent==='Click to talk'") == "true", "at rest there is only Click to talk");
+            await v.TestScript("read()");
+            for (int i = 0; i < 40 && await v.TestScript("__lv>.1") != "true"; i++) await Task.Delay(250); // the engine may be starting
+            Check(await v.TestScript("st.voice==='talking'&&__lv>.1") == "true", "reading out what's new talks, and the Swarm moves with the sound: " + await v.TestScript("st.voice+' '+__lv.toFixed(2)"));
             await v.TestPicture(Path.Combine(dir, "Voice-talking.png"));
-            await v.TestClick("[data-ui=hush]");
+            await v.TestClick(".w-hero canvas");
             await Task.Delay(300);
-            Check(await v.TestScript("st.voice") == "\"idle\"", "Stop stops it");
+            Check(await v.TestScript("st.voice") == "\"idle\"", "clicking the Swarm stops it");
             await v.TestScript("voiceDialog()");
             await Task.Delay(500);
             await v.TestPicture(Path.Combine(dir, "Voice-options.png"));
@@ -918,6 +951,15 @@ public static class DevTools
             long talks = 0;
             for (int i = 0; i < 160 && await v.TestScript("st.voice==='idle'") != "true"; i++) { await Task.Delay(250); if (talks == 0 && await v.TestScript("st.voice==='talking'") == "true") { talks = sw.ElapsedMilliseconds; await v.TestPicture(Path.Combine(dir, "Voice-answer.png")); } }
             Check(await v.TestScript("!!st.qa?.a&&!st.qa.err&&__lv>.1") == "true", $"Claude answered aloud (first sound after {talks / 1000.0:F1} s): " + await v.TestScript("st.qa?.a+' '+(st.qa?.err||'')"));
+            await v.TestPicture(Path.Combine(dir, "Voice-heard.png"));
+            await Task.Delay(3200);
+            Check(await v.TestScript("!st.qa&&!!st.last?.a&&document.querySelector('.w-hero .st')?.textContent==='Click to talk'&&!document.querySelector('.w-hero .ans')") == "true", "a heard answer goes, and it says Click to talk again");
+            await v.TestPicture(Path.Combine(dir, "Voice-after.png"));
+            await v.TestScript("showLast()");
+            await Task.Delay(3200);
+            Check(await v.TestScript("!!document.querySelector('.w-hero .ans')?.textContent") == "true", "the last answer can be shown again, and stays");
+            await v.TestPicture(Path.Combine(dir, "Voice-last.png"));
+            await v.TestScript("quiet(true)");
             Check(await v.TestScript("mic.on===false&&mic.stream===null") == "true", "the microphone is off again");
             Voice.VoiceEngine.Stop();
             await Task.Delay(500);

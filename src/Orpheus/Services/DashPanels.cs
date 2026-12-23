@@ -60,6 +60,8 @@ public static partial class DashPanels
         ["date"] = v => DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
         ["items"] = v => v.Split(',') is { Length: <= 6 } a && a.All(IsSymbol),
         ["system"] = v => OneOf(v, "0", "1"),
+        ["by"] = v => OneOf(v, "cpu", "mem"),
+        ["facts"] = v => OneOf(v, "0", "1"),
         ["secs"] = v => OneOf(v, "0", "1"),
         ["h12"] = v => OneOf(v, "0", "1"),
         ["hidedone"] = v => OneOf(v, "0", "1"),
@@ -116,10 +118,9 @@ public static partial class DashPanels
     static bool SpotOk(string id, int[]? r) => IdRx().IsMatch(id) && r is { Length: 4 } && r[0] is >= -1 and < 24 && r[1] is >= -1 and < 1000 && r[2] is >= 0 and <= 24 && r[3] is >= 0 and <= 40;
 
     /// <summary>Keeps the arrangement the page sent. Anything that isn't a panel and four sensible numbers is left out.</summary>
-    public static void SaveLayout(List<string> order, List<string> hidden, JsonElement spots, bool auto, JsonElement hero = default, JsonElement placed = default)
+    public static void SaveLayout(string side, List<string> order, List<string> hidden, JsonElement spots, bool auto, JsonElement hero = default, JsonElement placed = default)
     {
-        Settings.Order = order;
-        Settings.Hidden = hidden;
+        On(side, () => (Order, Hidden) = (order, hidden));
         if (hero.ValueKind == JsonValueKind.Object) Settings.Hero = Heroes(hero, "m", "x");
         if (placed.ValueKind == JsonValueKind.Object) Settings.Placed = Heroes(placed, Tiers);
         if (spots.ValueKind == JsonValueKind.Object)
@@ -170,8 +171,7 @@ public static partial class DashPanels
         var key = style + ":" + (side == "own" ? UsualSide(screen, style) : side);
         if (screen is not ("m" or "x") || !HeroRx().IsMatch(key)) return;
         Settings.Hero[screen] = key;
-        Settings.Hidden.Remove("hero");
-        if (style != "classic") Settings.Hidden.Remove("focus");
+        On(screen, () => Hidden.Remove("hero") | (style != "classic" && Hidden.Remove("focus")));
         ConfigService.SaveSoon();
         Outside?.Invoke();
     }
@@ -212,17 +212,24 @@ public static partial class DashPanels
         if (!Types.Contains(type) || Single.Contains(type) || !IdRx().IsMatch(id) || !id.StartsWith(type, StringComparison.Ordinal) ||
             TypeOf(id) != null || Settings.Panels.Count(p => !Types.Contains(p.Id)) >= MaxExtra) return false;
         Settings.Panels.Add(new WidgetConfig { Id = id, Type = type });
+        NotElsewhere(id);
         ConfigService.SaveSoon();
         return true;
     }
 
-    /// <summary>Removes an extra panel and its options. The built-in ones are only ever hidden.</summary>
+    /// <summary>Removes an extra panel and its options, or only hides it here while the other size of screen shows it. The built-in ones are only ever hidden.</summary>
     public static void Remove(string id)
     {
         if (Types.Contains(id)) return;
+        if (Elsewhere is { } there && TypeOf(id) != null && !there.Contains(id))
+        {
+            if (!Hidden.Contains(id)) Hidden.Add(id);
+            Settings.Moves++;
+            ConfigService.SaveSoon();
+            return;
+        }
         if (Settings.Panels.RemoveAll(p => p.Id == id) == 0) return;
-        Settings.Order.Remove(id);
-        Settings.Hidden.Remove(id);
+        foreach (var l in new[] { Settings.Order, Settings.Hidden, Settings.WideOrder, Settings.WideHidden }) l?.Remove(id);
         foreach (var t in Settings.Spots.Values) t.Remove(id);
         Settings.Moves++;
         ConfigService.SaveSoon();
@@ -315,12 +322,12 @@ public static partial class DashPanels
     public static event Action? Outside;
 
     public static bool OnlyOne(string type) => Single.Contains(type);
-    public static bool Shown(string id) => TypeOf(id) != null && !Settings.Hidden.Contains(id) && (!Extras.Contains(id) || Settings.Order.Contains(id));
+    public static bool Shown(string id) => TypeOf(id) != null && !Hidden.Contains(id) && (!Extras.Contains(id) || Order.Contains(id));
 
     /// <summary>Every panel's place, including built-in ones that were never moved (as the page works it out).</summary>
     public static List<string> FullOrder()
     {
-        var o = Settings.Order.Where(i => TypeOf(i) != null).Distinct().ToList();
+        var o = Order.Where(i => TypeOf(i) != null).Distinct().ToList();
         o.AddRange(Ids.Where(i => !o.Contains(i) && !Extras.Contains(i)).ToList());
         return o;
     }
@@ -333,7 +340,7 @@ public static partial class DashPanels
         int at = order.IndexOf(id);
         return new JsonObject
         {
-            ["type"] = type, ["shown"] = Shown(id), ["next"] = at >= 0 && at + 1 < order.Count ? order[at + 1] : null, ["last"] = at >= 0 && at + 1 == order.Count,
+            ["side"] = Side, ["type"] = type, ["shown"] = Shown(id), ["next"] = at >= 0 && at + 1 < order.Count ? order[at + 1] : null, ["last"] = at >= 0 && at + 1 == order.Count,
             ["own"] = JsonSerializer.SerializeToNode(Own(id)?.Settings ?? new()),
             ["shared"] = JsonSerializer.SerializeToNode(id is "notes" or "countdown" ? Store(id).Settings : new()),
             ["text"] = Text(id),
@@ -344,12 +351,14 @@ public static partial class DashPanels
     public static string? Text(string id) => TypeOf(id) == "notes" ? Get(id, "text") : null;
 
     /// <summary>Takes a panel from one captured state to another, touching only what differs between them.</summary>
-    public static void Put(string id, JsonNode? from, JsonNode? to)
+    public static void Put(string id, JsonNode? from, JsonNode? to) => On((string?)(to ?? from)?["side"] ?? Side, () => { PutHere(id, from, to); return true; });
+
+    static void PutHere(string id, JsonNode? from, JsonNode? to)
     {
         // Nothing has been moved since the change: every panel goes back exactly where it was.
         var spots = from?["moves"] is { } m && (int)m == Settings.Moves && to?["spots"] is { } sp ? sp.Deserialize<Dictionary<string, Dictionary<string, int[]>>>() : null;
         if (to == null) { Remove(id); Outside?.Invoke(); return; }
-        if (TypeOf(id) == null && (string?)to["type"] is { } type && Types.Contains(type)) Settings.Panels.Add(new WidgetConfig { Id = id, Type = type });
+        if (TypeOf(id) == null && (string?)to["type"] is { } type && Types.Contains(type)) { Settings.Panels.Add(new WidgetConfig { Id = id, Type = type }); NotElsewhere(id); }
         void Each(string part, Func<Dictionary<string, string>> where)
         {
             var a = from?[part] as JsonObject ?? new();
@@ -369,9 +378,9 @@ public static partial class DashPanels
             o.Remove(id);
             int at = (string?)to["next"] is { } next ? o.IndexOf(next) : -1;
             if ((bool)to["shown"]! || !Extras.Contains(id)) o.Insert(at < 0 ? o.Count : at, id);
-            Settings.Order = o;
-            Settings.Hidden.Remove(id);
-            if (!(bool)to["shown"]! && !Extras.Contains(id)) Settings.Hidden.Add(id);
+            Order = o;
+            Hidden.Remove(id);
+            if (!(bool)to["shown"]! && !Extras.Contains(id)) Hidden.Add(id);
             Unplace(id);
         }
         if (spots != null) (Settings.Spots, Settings.Moves) = (spots, (int)to["moves"]!);
@@ -384,17 +393,17 @@ public static partial class DashPanels
     public static void Place(string id, bool show, int place = 0)
     {
         var o = FullOrder();
-        Settings.Hidden.Remove(id);
-        if (!show) { if (Extras.Contains(id)) o.Remove(id); else Settings.Hidden.Add(id); }
+        Hidden.Remove(id);
+        if (!show) { if (Extras.Contains(id)) o.Remove(id); else Hidden.Add(id); }
         else if (place > 0)
         {
             o.Remove(id);
-            var before = o.Where(i => !Settings.Hidden.Contains(i)).ElementAtOrDefault(place - 1);
+            var before = o.Where(i => !Hidden.Contains(i)).ElementAtOrDefault(place - 1);
             o.Insert(before == null ? o.Count : o.IndexOf(before), id);
         }
         else if (!o.Contains(id)) o.Add(id);
         if (place > 0) Unplace(id); else Settings.Moves++;
-        Settings.Order = o;
+        Order = o;
         ConfigService.Save();
         Outside?.Invoke();
     }
@@ -430,6 +439,9 @@ public static partial class DashPanels
     {
         d.Panels = CleanPanels(d.Panels);
         (d.Hero, d.Placed, d.Spots) = (CleanHeroes(d.Hero, "m", "x"), CleanHeroes(d.Placed, Tiers), CleanSpots(d.Spots));
+        if (d.WideOrder == null || d.WideHidden == null) d.WideOrder = d.WideHidden = null;
+        d.WideOrder?.RemoveAll(i => i == null);
+        d.WideHidden?.RemoveAll(i => i == null);
         d.Layouts ??= new();
         d.Layouts.RemoveAll(l => l?.Id == null || LayoutName(l.Name ?? "").Length == 0);
         foreach (var l in d.Layouts)

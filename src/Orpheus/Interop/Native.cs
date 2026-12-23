@@ -29,6 +29,11 @@ internal static class Native
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
 
+    public const int SystemProcessInformation = 5, STATUS_INFO_LENGTH_MISMATCH = unchecked((int)0xC0000004);
+
+    [DllImport("ntdll.dll")]
+    public static extern int NtQuerySystemInformation(int infoClass, IntPtr buffer, int size, out int needed);
+
     // ---- Job object (module backends die with Orpheus, even if it crashes) ----
     public const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000, JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x800;
     public const int JobObjectExtendedLimitInformation = 9;

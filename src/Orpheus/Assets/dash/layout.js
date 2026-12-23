@@ -1,6 +1,9 @@
 // Where panels go. Each screen size keeps its own arrangement: { id: [column, row, width, height] } on a 12-column grid
 // (24 on an ultrawide). Moving or resizing one panel makes room by swapping or pushing the others, then closes the gaps.
 'use strict';
+// Which panels are shown, and their order, is kept for a laptop ("m", and any smaller window) and an ultrawide ("x") separately.
+const side = () => st.tier === 'x' ? 'x' : 'm', SCREEN = { m: 'laptop', x: 'ultrawide' };
+const bySide = (s) => { for (const [k, all] of [['order', 'orders'], ['hidden', 'hiddens']]) Object.defineProperty(s, k, { configurable: true, get: () => s[all][side()], set: (v) => { s[all][side()] = v; } }); return s; };
 const COLS = { x: 24, m: 12, s: 12 };
 // Which way the Swarm is shown on each screen size: "style:side" (see heroes.js), or "style:own" once it's been moved by hand.
 const USUAL = { m: 'beside:right', x: 'under:centre' }, SIDE = { beside: 'right', under: 'centre', classic: 'centre' };
@@ -119,7 +122,8 @@ function layout() {
   st.tier = t; for (const k of ['x', 'm', 's', 'xs']) document.body.classList.toggle(k, k === t);
   document.body.style.setProperty('--gap', gap() + 'px');
   if (st.page === 'today' || !loc.setup.panels) return;
-  if (look1 !== classic()) { look1 = classic(); return place(); } // the card comes and goes with the style
+  if (side() === 'x' && !loc.setup.wide) { loc.setup.wide = true; loc.setup.orders.x = [...loc.setup.orders.m]; loc.setup.hiddens.x = [...loc.setup.hiddens.m]; tell(true); } // a first ultrawide starts as the laptop is
+  const now2 = side() + classic(); if (look1 !== now2) { if (look1 && look1[0] !== now2[0]) past.length = 0; look1 = now2; return place(); } // the other size has its own panels; the card comes and goes with the style
   const g = $('dashboard'), ids = visible();
   cards.hero?.classList.toggle('classic', classic());
   if (t === 'xs') { now1 = {}; for (const id of ids) { cards[id].style.gridArea = ''; cards[id].style.order = ''; } g.style.gridAutoRows = ''; return; }
@@ -144,7 +148,7 @@ function glide(f, skip) {
   for (const [id, [x, y]] of was) { const c = cards[id]; if (!c || c.hidden || id === skip) continue; const dx = x - c.offsetLeft, dy = y - c.offsetTop; if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' }); }
 }
 /** Sends the arrangement to Orpheus. auto: Orpheus or the page worked it out, you didn't choose it. */
-function tell(auto) { send({ t: 'layout', order: loc.setup.order, hidden: loc.setup.hidden, spots: loc.setup.spots, hero: loc.setup.hero, placed: loc.setup.placed, auto: !!auto }); }
+function tell(auto) { send({ t: 'layout', side: side(), order: loc.setup.order, hidden: loc.setup.hidden, spots: loc.setup.spots, hero: loc.setup.hero, placed: loc.setup.placed, auto: !!auto }); }
 
 // ------------------------------------------------------------ changing it
 const past = [];

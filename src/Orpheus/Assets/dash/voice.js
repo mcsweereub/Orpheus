@@ -29,12 +29,12 @@ function say(text) {
   const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices().filter((x) => x.localService);
   u.voice = v.find((x) => x.lang === 'en-GB') || v.find((x) => /^en/i.test(x.lang)) || null;
   u.onstart = () => voice('talking'); u.onboundary = (e) => { if (e.name === 'word') swarm.word(text.substr(e.charIndex, e.charLength || 6)); };
-  u.onend = u.onerror = () => { spk.open.delete(n); saidAll(); };
+  u.onend = () => { spk.open.delete(n); saidAll(); }; u.onerror = () => { unheard(); u.onend(); };
   speechSynthesis.speak(u);
 }
 function heardBack(m) { // a piece of speech from Orpheus
   if (m.n <= spk.cut) return;
-  if (m.done) { spk.open.delete(m.n); if (m.error) toast(m.error); return saidAll(); }
+  if (m.done) { spk.open.delete(m.n); if (m.error) { unheard(); toast(m.error); } return saidAll(); }
   const i16 = new Int16Array(bytes(m.pcm).buffer), c = speaker(), b = c.createBuffer(1, i16.length, m.rate), f = b.getChannelData(0);
   for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
   const s = c.createBufferSource(); s.buffer = b; s.connect(spk.an);
@@ -83,15 +83,15 @@ function micOff(how) {
   send({ t: 'micend', how });
 }
 function talk() {
-  if (st.voice === 'talking' || st.voice === 'thinking') return quiet();
-  if (st.voice === 'listening') return $('ask')?.value.trim() ? ask() : quiet();
+  if (st.voice === 'talking' || st.voice === 'thinking') return quiet(true);
+  if (st.voice === 'listening') return $('ask')?.value.trim() ? ask() : quiet(true);
   if (!loc.setup.claude) return;
-  hush(); Object.assign(mic, { base: '', text: '', edited: false, sending: 0, note: '' }); st.draft = '';
+  hush(); putAway(); Object.assign(mic, { base: '', text: '', edited: false, sending: 0, note: '' }); st.draft = '';
   voice('listening'); $('ask')?.focus();
   if (V().hear) send({ t: 'listen' }); else send({ t: 'dictate' }); // Windows' own voice typing until the better one is downloaded
   askInfo();
 }
-const askBox = () => `<form class="ask"><div class="greet">${st.qa ? 'What else?' : 'I’m listening'}</div><textarea id="ask" placeholder="Say it or type it" aria-label="Ask Claude" maxlength="4000">${esc(st.draft || '')}</textarea><div id="askinfo" class="faint"></div><div class="acts"><button class="go" type="submit">Ask Claude</button><button type="button" data-ui="cancel">Cancel</button></div></form>`;
+const askBox = () => `<form class="ask"><textarea id="ask" placeholder="Say it or type it" aria-label="Ask Claude" maxlength="4000">${esc(st.draft || '')}</textarea><div id="askinfo" class="faint"></div><div class="acts"><button class="go" type="submit">Ask Claude</button><button type="button" data-ui="cancel">Cancel</button></div></form>`;
 function askInfo() {
   const e = $('askinfo'); if (!e) return; const v = V();
   const h = v.hear ? esc(mic.note || 'Getting the microphone ready…') : !v.included ? 'Using Windows voice typing.' : v.downloading === 'hear' ? `Downloading dictation: ${Math.round(v.progress * 100)}%` : `${v.error ? esc(v.error) + ' ' : ''}Better dictation runs on this PC, after a ${v.hearMb} MB download. <button type="button" class="plain act1" data-ui="get-hear">Download it</button>`;
@@ -117,7 +117,7 @@ function submit(text) {
   clearTimeout(mic.sending); mic.sending = 0; if (st.voice !== 'listening') return;
   if (!text) { mic.note = 'I didn’t catch that. Click me to try again, or type it.'; return askInfo(); }
   if (!V().here) { st.voice = 'idle'; cores(); return send({ t: 'ask', text }); }
-  st.qa = { q: text, a: '', said: 0, done: false }; st.voice = 'thinking'; spk.more = !!V().speak && canRead(); cores();
+  spk.more = !!V().speak && canRead(); st.qa = { q: text, a: '', said: 0, done: false, loud: spk.more }; st.voice = 'thinking'; cores();
   send({ t: 'ask', text, spoken: !!mic.text, context: brief(true).map((b) => b.filter(Boolean).join(' ')).join(' ') });
 }
 function answered(m) {
@@ -126,34 +126,50 @@ function answered(m) {
   if (m.done) { q.done = true; q.err = m.error; }
   if (spk.more) { const [s, at] = sentences(q.a.slice(q.said), q.done); q.said += at; s.forEach(say); }
   if (q.done) { spk.more = false; if (!spk.open.size && !spk.live.size && st.voice !== 'listening') voice('idle'); }
-  cores();
+  cores(); rested();
 }
 const plain = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+/g, '<br>');
+const openAsked = () => { const q = (st.qa || st.last)?.q || ''; quiet(true); send({ t: 'askopen', text: q }); };
+const newTalk = () => { quiet(true); st.last = null; send({ t: 'askforget' }); toast('Claude will start afresh.'); };
 /** What Claude changed for this question, each with its own way back. */
 const didRows = () => (loc.changes || []).filter((c) => c.here).map((c) => `<div class="did${c.undone ? ' off' : ''}"><span>${esc(c.what)}</span>${c.can ? `<button type="button" data-undo="${c.id}" aria-label="${c.undone ? 'Put back' : 'Undo'}: ${esc(c.what)}">${c.undone ? 'Put back' : 'Undo'}</button>` : `<small title="${esc(c.why)}">Can’t be undone</small>`}</div>`).join('');
 /** Changes from elsewhere (the Claude page, another program) get a passing message with Undo. */
 let known = null;
 function changed(list) {
   const fresh = known ? list.filter((c) => !known.has(c.id)) : []; known = new Set(list.map((c) => c.id));
-  const c = fresh.filter((x) => !x.here && !x.undone).pop(); if (c) toast(`Claude: ${c.what}.`, c.can ? 'Undo' : '', () => send({ t: 'undo', id: c.id }));
+  const c = fresh.filter((x) => (!x.here || !st.qa) && !x.undone).pop(); if (c) toast(`Claude: ${c.what}.`, c.can ? 'Undo' : '', () => send({ t: 'undo', id: c.id }));
   if (st.qa) cores();
 }
+const answering = () => st.qa && (st.qa.a || st.qa.err || didRows());
 function qaBox() {
-  const q = st.qa, busy = st.voice === 'talking' || !q.done;
-  return `<p class="qq clip">${esc(q.q)}</p><div class="ans" tabindex="0" aria-live="polite">${q.a ? plain(q.a) : q.err ? '' : '<span class="sub">Thinking…</span>'}${q.err ? `<span class="warn">${esc(q.err)}</span>` : ''}${didRows()}</div><div class="acts">${busy ? '<button data-ui="quiet">Stop</button>' : '<button class="go" data-ui="talk">Ask more</button>'}<button data-ui="askopen">Open in Claude</button><button data-ui="forget">Close</button></div>`;
+  const q = st.qa;
+  return `<div class="ans" tabindex="0" aria-live="polite">${plain(q.a)}${q.err ? `<span class="warn">${esc(q.err)}</span>` : ''}${didRows()}</div>`;
 }
-/** Stop whatever it's doing: listening, thinking or talking. An answer so far stays on screen. */
-function quiet() {
+/** An answer you've heard goes by itself soon after, unless you're pointing at it. One that was only written, or didn't work, stays until you're done with it. */
+let resting = 0;
+function rested() {
+  clearTimeout(resting); const q = st.qa;
+  if (q?.done && q.loud && !q.err && st.voice === 'idle') resting = setTimeout(() => { if (st.qa !== q || st.voice !== 'idle') return; if (document.querySelector('.ans:hover, .ans:focus-within')) rested(); else putAway(); }, 2500);
+}
+const unheard = () => { if (st.qa) st.qa.loud = false; };
+/** Back to "Click to talk". The answer can be brought back from the menu, and what Claude changed can still be undone. */
+function putAway() {
+  clearTimeout(resting); const q = st.qa; if (!q) return;
+  if (q.a || q.err) st.last = q; st.qa = null; cores();
+  const c = (loc.changes || []).filter((x) => x.here && !x.undone); if (!c.length || q.told) return; q.told = true;
+  if (c.length === 1) toast(`Claude: ${c[0].what}.`, c[0].can ? 'Undo' : '', () => send({ t: 'undo', id: c[0].id })); else toast(`Claude made ${c.length} changes.`, 'See them', () => send({ t: 'changes' }));
+}
+function showLast() { if (!st.last) return; quiet(true); st.qa = { ...st.last, done: true, loud: false }; cores(); }
+/** Stop whatever it's doing: listening, thinking or talking. When it was you who stopped it, the answer goes too. */
+function quiet(you) {
   clearTimeout(mic.sending); mic.sending = 0; micOff('drop');
   if (st.qa && !st.qa.done) { st.qa.done = true; send({ t: 'askstop' }); if (!st.qa.a) st.qa = null; }
   hush(); if (st.voice !== 'idle') { st.voice = 'idle'; cores(); }
+  if (you) putAway(); else rested();
 }
 function voiceUi(k) {
-  if (k === 'cancel' || k === 'quiet' || k === 'hush') return quiet();
-  if (k === 'read') return read();
+  if (k === 'cancel') return quiet(true);
   if (k === 'talk') return talk();
-  if (k === 'askopen') { const q = st.qa?.q || ''; quiet(); st.qa = null; cores(); return send({ t: 'askopen', text: q }); }
-  if (k === 'forget') { quiet(); st.qa = null; cores(); return send({ t: 'askforget' }); }
   if (k === 'get-hear') return send({ t: 'download', what: 'hear' });
 }
 document.addEventListener('submit', (e) => { if (e.target.matches('.ask')) { e.preventDefault(); ask(); } });
