@@ -56,13 +56,16 @@ src/Orpheus/
 - Right-click an app to pin it to Quick Launch, open its file location, edit or remove it.
 - The sidebar lists your recently launched apps.
 
-**Dashboard** (Ctrl+1): graphs of what's going on, arranged in rows that fill the window, from a small laptop window to an
-ultrawide. At the top is the swarm, the moving core that stands for Orpheus, beside a short summary. Panels: weather, a
+**Dashboard** (Ctrl+1): graphs of what's going on, on frosted glass over a slow helix. It has one layout for laptop windows and
+another for ultrawides. **Needs you** is the card that stands out, and the swarm is the moving core that stands for Orpheus. Panels: weather, a
 market, the pound, Night Shift, this month's spending, this PC, to-dos, flight deals, habits, Claude spend, home and away,
 internet speed, local model tokens and budgets. Hover a graph for exact values. **Right-click a panel** (or use its ⋯) for its
-options: what it shows, width and height, name, order, removing. **Add widget** lists every panel, including
+options: what it shows, width and height, name, position, removing. **Add widget** lists every panel, including
 clock, calendar, quick note, countdown, quick launch, web search, daylight, air and pollen, key numbers, lights, security,
-modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** moves and hides them by dragging.
+modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** lets you drag any
+panel, including the swarm, and resize it by its corner (or use the arrow keys, with Shift to resize). Ctrl+Z undoes. Laptop and
+ultrawide positions are saved separately. Tabs, panels and buttons move slightly as you use them, unless Windows'
+animation effects are off. Backgrounds other than the helix show on this page as a soft glow for now.
 
 **Today** (Ctrl+7): three lists around the swarm: what needs you, what's been done for you, and a timeline of today and
 tomorrow. Both pages only *read* from your modules and never start one; a panel for a stopped module shows its last data with
@@ -182,7 +185,7 @@ every minute with `?after=<last id>` and the module's token, expecting `{"notifi
 `--hub-on-accent`, `--hub-radius`, `--hub-radius-small`, `--hub-font`), sets `data-hub-theme="dark|light"`, and fires a
 `hubtheme` event when you change the theme. Only colours and sizes are passed. A module can use them with fallbacks,
 e.g. `background: var(--hub-bg, #15171c)`; Guardian and Privacy do. Pages also get the shared **design language**
-tokens (`data-hub-design="3"`): `--hub-accent-2`, `--hub-accent-gradient`, `--hub-chart-1` to `-3`, `--hub-font-heading`, `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
+tokens (`data-hub-design="3"`): `--hub-accent-2`, `--hub-accent-3`, `--hub-accent-gradient`, `--hub-chart-1` to `-3`, `--hub-font-heading`, `--hub-line-strong`, `--hub-danger`/`-success`/`-warning`, `--hub-hover`, `--hub-pressed`,
 `--hub-hover-solid`, `--hub-track`, `--hub-text-2`, `--hub-faint`, `--hub-accent-glow`, `--hub-label-tracking`,
 `--hub-focus-ring`, spacing (`--hub-space-3xs` … `--hub-space-3xl`), type (`--hub-type-caption` … `--hub-type-display`,
 `--hub-font-mono`, `--hub-measure`), depth (`--hub-radius-large`, `--hub-highlight`, `--hub-shadow-overlay`, `--hub-scrim`,

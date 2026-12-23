@@ -60,7 +60,7 @@ Roles, not colours: a module asks for "the text colour", Orpheus decides what th
 | Faint | `--hub-faint` | **new in v2** | scheme, else subtext toward bg (still ≥4.5:1) | Labels, units, timestamps |
 | Accent glow | `--hub-accent-glow` | **new in v2** | accent at low alpha | A soft halo around a live dot; never a fill |
 
-**New in v3** (`data-hub-design="3"`): `--hub-accent-2` (second accent), `--hub-accent-gradient` (both, as a fill), `--hub-chart-1`,
+**New in v3** (`data-hub-design="3"`): `--hub-accent-2` (second accent), `--hub-accent-3` (third accent, for a page's one focal point only), `--hub-accent-gradient` (both, as a fill), `--hub-chart-1`,
 `--hub-chart-2`, `--hub-chart-3` (graph colours) and `--hub-font-heading`. A bundled font is handed to pages as a web font, so
 modules get it without installing anything.
 
