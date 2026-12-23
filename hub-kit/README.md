@@ -39,9 +39,11 @@ and stop buttons. The page is only the inside.
    With only one view, no nav.
 4. **One primary button per view** (`hk-primary`), for the thing people came to do. Everything else is the plain outlined
    button. A view with no obvious main action has none.
-5. **Panels are a surface and a 1px line.** No shadows, gradients, glows or background pictures. Shadows are for menus and
-   dialogs.
+5. **Panels are a surface and a 1px line.** No shadows, gradients or background pictures. Shadows are for menus and
+   dialogs. Two exceptions: the page's faint corner glow (`hk-ambient` on `<body>`), and one tinted `hk-focal` card.
 6. **When opened outside Orpheus** the page looks the same (Graphite). If it needs its name there, put it in `<title>`.
+7. **The front page answers "what needs me?" first.** One `hk-focal` card at the top left, with a short `hk-headline` that
+   says it in words and the button that deals with it. Everything else on the page is quieter.
 
 ```html
 <link rel="stylesheet" href="hub-kit.css">
@@ -80,6 +82,7 @@ With a side nav, wrap both: `<div class="hk-split"><nav class="hk-tabs hk-tabs-s
 | Nav | `hk-tabs`, `hk-tabs-side`, `hk-tab`, `hk-count`; mark the current one with `aria-selected="true"` or `aria-current="page"` |
 | Menus | `hk-menu-anchor`, `hk-menu` (`data-open` shows it, `hk-menu-right` lines up the right edges), `hk-menu-item` |
 | Badges | `hk-badge`, plus `hk-success`, `hk-warning`, `hk-danger` or `hk-live` (working now) |
+| Front page | `hk-ambient` (on `<body>`), `hk-wide` (wide card + narrow card), `hk-two`, `hk-four`, `hk-focal` + `hk-headline` + `hk-foot`, `hk-bar`, `hk-list` (with `hk-grow`, `hk-clip`), `hk-count hk-hot` |
 | Nothing to show | `hk-empty`: a title, why it's empty, and one button |
 
 Good to know:

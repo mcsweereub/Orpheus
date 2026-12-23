@@ -1,4 +1,4 @@
-/* hub-kit 2 (design version 3): the shared look for Orpheus module pages.
+/* hub-kit 3 (design version 3): the shared look for Orpheus module pages.
  *
  * Copy this file into a module and load it BEFORE the module's own CSS. Don't edit the copy: change it in the
  * Orpheus repo (hub-kit/) and copy it again. How to use it, and the module shell rules: hub-kit/README.md.
@@ -541,6 +541,53 @@ select.hk-input option { background: var(--hub-surface-alt); color: var(--hub-te
 }
 .hk-empty > p { margin: 0; max-width: 45ch; color: var(--hub-subtext); }
 .hk-empty > .hk-btn { margin-top: var(--hub-space-xs); }
+
+/* ---- Front page: what needs you, in the dashboard's look ------------------------------------------------------- */
+
+/* On <body>: a faint glow of the two accents in opposite corners, as on the dashboard. */
+.hk-ambient {
+  min-height: 100vh;
+  background:
+    radial-gradient(60% 420px at 100% 0, color-mix(in srgb, var(--hub-accent-2) 13%, transparent), transparent 70%),
+    radial-gradient(55% 420px at 0 100%, color-mix(in srgb, var(--hub-accent) 10%, transparent), transparent 70%),
+    var(--hub-bg);
+  background-attachment: fixed;
+}
+
+/* Two cards side by side, the first wider; and rows of equal ones. */
+.hk-wide, .hk-two, .hk-four { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 860px) {
+  .hk-wide { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  .hk-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 560px) { .hk-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 980px) { .hk-four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* The one card to look at first. One per page, never two: it's the only place the third accent is used. */
+.hk-card.hk-focal {
+  border-color: color-mix(in srgb, var(--hub-accent-3) 50%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--hub-accent-3) 12%, transparent), color-mix(in srgb, var(--hub-accent-3) 2%, transparent) 60%), var(--hub-surface);
+}
+.hk-headline { margin: 0; font: 700 clamp(26px, 3.6vw, 38px)/1.12 var(--hub-font-heading); letter-spacing: -0.015em; color: var(--hub-accent-3); overflow-wrap: anywhere; }
+/* Its main button. The page colour as text, because the third accent always stands out from the page. */
+.hk-focal .hk-btn.hk-primary { background: var(--hub-accent-3); color: var(--hub-bg); }
+.hk-focal .hk-btn.hk-primary:hover { background: color-mix(in srgb, var(--hub-accent-3) 88%, var(--hub-text)); }
+.hk-focal .hk-btn, .hk-btn.hk-large { min-height: 40px; }
+/* Small facts along the bottom of the focal card. */
+.hk-foot { display: flex; flex-wrap: wrap; gap: var(--hub-space-xs) 28px; margin-top: var(--hub-space-xs); padding-top: var(--hub-space-sm); border-top: 1px solid color-mix(in srgb, var(--hub-accent-3) 24%, transparent); }
+
+/* A level from 0 to 100: <span class="hk-bar"><i style="width: 58%"></i></span>, with the number beside it. */
+.hk-bar { position: relative; display: block; height: 6px; border-radius: 6px; background: var(--hub-track); overflow: hidden; }
+.hk-bar > i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--hub-accent), var(--hub-accent-2)); }
+.hk-focal .hk-bar > i { background: var(--hub-accent-3); }
+
+/* Rows with a thin line between them. */
+.hk-list { margin: 0; padding: 0; list-style: none; }
+.hk-list > li { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 11px 0; border-top: 1px solid var(--hub-track); }
+.hk-list > li:first-child { border-top: 0; padding-top: 2px; }
+.hk-grow { flex: 1 1 0; min-width: 0; }
+.hk-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hk-count.hk-hot { padding: 1px 7px; border-radius: 9px; background: var(--hub-accent-3); color: var(--hub-bg); font-weight: 600; }
 
 /* ---- Small windows, reduced motion, high contrast ------------------------------------------------------------ */
 
