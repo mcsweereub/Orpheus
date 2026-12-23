@@ -238,6 +238,7 @@ public sealed partial class DashView : UserControl
             case "ready":
                 _ready = true;
                 PostAll();
+                if (_openTraining) { _openTraining = false; OpenTraining(); }
                 Orpheus.Voice.VoiceEngine.Prepare();
                 DashData.Refresh();
                 break;
@@ -305,6 +306,10 @@ public sealed partial class DashView : UserControl
     /// <summary>Capture and checks: runs a script in the page and returns its result as JSON.</summary>
     internal async Task<string> TestScript(string js) => _web?.CoreWebView2 is { } core ? await core.ExecuteScriptAsync(js) : "null";
     internal bool TestReady => _ready;
+
+    /// <summary>Checks play their own sound: the page's microphone is ignored.</summary>
+    internal bool TestSound;
+    internal void TestHear(byte[] pcm) => _dictation?.Add(pcm);
 
     /// <summary>A real mouse click in the page (scripts' clicks don't count as yours, so they can't start sound or the microphone).</summary>
     internal async Task TestClick(string selector, string button = "left")

@@ -61,7 +61,7 @@ function read() { hush(); const text = brief().map((b) => b.filter(Boolean).join
 // ------------------------------------------------------------ listening
 const mic = { on: false, stream: null, ctx: null, base: '', text: '', edited: false, sending: 0, note: '', out: [] };
 async function micOn() { // Orpheus is ready for sound
-  if (st.voice !== 'listening' || mic.on) return;
+  if ((st.voice !== 'listening' && !tr.on) || mic.on) return;
   mic.on = true;
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
@@ -69,13 +69,13 @@ async function micOn() { // Orpheus is ready for sound
     mic.stream = s; const c = mic.ctx = new AudioContext({ sampleRate: 16000 });
     await c.audioWorklet.addModule('mic.js'); if (mic.ctx !== c) return;
     const w = new AudioWorkletNode(c, 'mic'); c.createMediaStreamSource(s).connect(w);
-    w.port.onmessage = (e) => { if (!mic.on) return; swarm.level(Math.min(1, e.data.level * 7)); send({ t: 'mic', pcm: base64(new Uint8Array(e.data.pcm)) }); };
+    w.port.onmessage = (e) => { if (!mic.on) return; swarm.level(Math.min(1, e.data.level * 7)); trainLevel(e.data.level); send({ t: 'mic', pcm: base64(new Uint8Array(e.data.pcm)) }); };
     mic.note = 'Listening. Your voice stays on this PC.';
   } catch (e) {
     micOff('drop');
     mic.note = e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : e.name === 'NotAllowedError' ? 'Windows isn’t letting Orpheus use the microphone. Turn on “Let desktop apps access your microphone” in Windows Settings, Privacy & security, Microphone.' : 'The microphone didn’t start. You can type instead.';
   }
-  askInfo();
+  askInfo(); trainMic();
 }
 function micOff(how) {
   if (!mic.on) return; mic.on = false; swarm.level(0);
@@ -118,7 +118,7 @@ function submit(text) {
   if (!text) { mic.note = 'I didn’t catch that. Click me to try again, or type it.'; return askInfo(); }
   if (!V().here) { st.voice = 'idle'; cores(); return send({ t: 'ask', text }); }
   st.qa = { q: text, a: '', said: 0, done: false }; st.voice = 'thinking'; spk.more = !!V().speak && canRead(); cores();
-  send({ t: 'ask', text, context: brief(true).map((b) => b.filter(Boolean).join(' ')).join(' ') });
+  send({ t: 'ask', text, spoken: !!mic.text, context: brief(true).map((b) => b.filter(Boolean).join(' ')).join(' ') });
 }
 function answered(m) {
   const q = st.qa; if (!q || q.done) return;
@@ -159,7 +159,7 @@ function voiceUi(k) {
 document.addEventListener('submit', (e) => { if (e.target.matches('.ask')) { e.preventDefault(); ask(); } });
 
 function voiceMessage(m) {
-  if (m.t === 'told') toast(m.text); else if (m.t === 'pcm') heardBack(m); else if (m.t === 'heard') heard(m); else if (m.t === 'answer') answered(m); else if (m.t === 'listening') micOn();
+  if (m.t === 'told') toast(m.text); else if (m.t === 'pcm') heardBack(m); else if (m.t === 'heard') heard(m); else if (m.t === 'answer') answered(m); else if (m.t === 'listening') micOn(); else if (m.t.startsWith('train')) training(m);
   else if (m.t === 'sample' && V().say) { hush(); say(`Hello, I’m ${V().voice}. This is how I sound.`); }
 }
 
@@ -169,16 +169,17 @@ const about = { say: ['Speaking', 'Reads answers and summaries out in a natural 
 function voiceBody() {
   const v = V(), part = (k) => { const [n, a, by] = about[k], busy = v.downloading === k; return `<div class="vp"><div><b>${n}</b><small>${a} ${by}. ${v[k] ? '' : `${v[k + 'Mb']} MB to download from Hugging Face.`}</small>${busy ? `<div class="prog"><i style="width:${v.progress * 100}%"></i></div>` : ''}</div>${v[k] ? '<span class="up">Ready</span>' : busy ? '<button type="button" data-v="stop">Stop</button>' : `<button type="button" class="go" data-v="${k}" ${v.downloading ? 'disabled' : ''}>Download</button>`}</div>`; };
   if (!v.included) return '<p class="sub">This copy of Orpheus was built without its own voice, so it uses the Windows voice and Windows voice typing. scripts/build-voice.ps1 adds it.</p>';
-  return `${part('say')}${part('hear')}${v.error ? `<p class="warn">${esc(v.error)}</p>` : ''}<p class="faint">Both run on this PC. Your voice is never saved or sent anywhere; the words you ask go to Claude.</p>` +
+  return `${part('say')}${part('hear')}${v.error ? `<p class="warn">${esc(v.error)}</p>` : ''}<p class="faint">Both run on this PC. Your voice is never saved or sent anywhere; the words you ask go to Claude.</p>${v.hear ? `<div class="vp"><div><b>Voice training</b><small>Read a few lines aloud so it learns the words it mishears from you.${v.fixes ? ` ${v.fixes} learnt so far.` : ''}</small></div><button type="button" data-v="train">Start</button></div>` : ''}` +
     (v.say ? `<h3>Voice</h3><div class="vs">${v.voices.map((x) => `<button type="button" data-v="voice" data-n="${esc(x.name)}" class="${x.name === v.voice ? 'on' : ''}" aria-pressed="${x.name === v.voice}"><b>${esc(x.name)}</b><small>${esc(x.about)}</small></button>`).join('')}</div><div class="mc"><span>Speed</span>${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster'], [1.3, 'Fastest']].map(([s, n]) => `<button type="button" data-v="speed" data-n="${s}" class="${Math.abs(v.speed - s) < .01 ? 'on' : ''}">${n}</button>`).join('')}</div>` : '');
 }
 function voiceState() {
+  trainIntro();
   if (vd?.isConnected) { const b = vd.querySelector('.db'), h = voiceBody(); if (b.__h !== h) { b.__h = h; const y = b.scrollTop; b.innerHTML = h; b.scrollTop = y; } }
   askInfo();
   if (V().say && !spk.warm && st.voice === 'listening') { spk.warm = 1; send({ t: 'warm' }); }
 }
 function voiceDialog() {
   vd = dialog('Voice and dictation', voiceBody(), '', null, 'vox');
-  vd.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.dataset.v; if (k === 'stop') send({ t: 'nodownload' }); else if (k === 'voice' || k === 'speed') { speaker(); setVoice(k, b.dataset.n); } else send({ t: 'download', what: k }); });
+  vd.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.dataset.v; if (k === 'stop') send({ t: 'nodownload' }); else if (k === 'train') send({ t: 'train', op: 'open' }); else if (k === 'voice' || k === 'speed') { speaker(); setVoice(k, b.dataset.n); } else send({ t: 'download', what: k }); });
   vd.addEventListener('close', hush);
 }

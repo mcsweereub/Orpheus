@@ -88,6 +88,12 @@
                 </StackPanel>
             </Border>
 
+            <!-- Voice -->
+            <TextBlock x:Name="VoiceHeader" Text="Voice training" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel x:Name="VoicePanel"/>
+            </Border>
+
             <!-- General -->
             <TextBlock Text="General" Style="{StaticResource SectionHeader}"/>
             <Border Style="{StaticResource Card}">

@@ -40,7 +40,7 @@ public sealed class QuickAsk
     /// <summary>Whether that conversation's question is still being answered: after Stop, nothing more is done for it.</summary>
     public static bool Asking(string? key) => key != null && key == _asking;
 
-    static ProcessStartInfo Command(string exe, string session, bool follow, string context)
+    static ProcessStartInfo Command(string exe, string session, bool follow, string context, string hint)
     {
         var psi = new ProcessStartInfo
         {
@@ -58,7 +58,7 @@ public sealed class QuickAsk
             "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "default",
             "--tools", "Read,Grep,Glob", "--disallowedTools", "Read(**/.env*)",
             "--mcp-config", ClaudeCode.WriteMcpConfig(session, quick: true), "--strict-mcp-config", "--allowedTools", "mcp__orpheus",
-            "--append-system-prompt", context.Length > 0 ? Note + " The dashboard says right now: " + context : Note,
+            "--append-system-prompt", Note + hint + (context.Length > 0 ? " The dashboard says right now: " + context : ""),
         };
         if (ClaudeModels.Chat is { Length: > 0 } model) args.AddRange(["--model", model]);
         args.AddRange([follow ? "--resume" : "--session-id", session]);
@@ -68,7 +68,7 @@ public sealed class QuickAsk
     }
 
     /// <summary>Asks, reporting the whole answer so far each time it grows. Returns what went wrong, or null.</summary>
-    public async Task<string?> Ask(string question, string context, Action<string> onText)
+    public async Task<string?> Ask(string question, string context, string hint, Action<string> onText)
     {
         Stop();
         int turn = ++_turn;
@@ -79,8 +79,8 @@ public sealed class QuickAsk
         _saved = false;
         _asking = Sessions.SessionIndex.ClaudeKey(Session!);
         // Command lines can't hold control characters or, through cmd.exe, quotes and percent signs.
-        context = new string(context.Where(c => !char.IsControl(c) && c is not ('"' or '%' or '^' or '&' or '|' or '<' or '>')).Take(1500).ToArray());
-        try { p = Process.Start(Command(exe, Session!, follow, context)) ?? throw new InvalidOperationException("it didn't start"); }
+        static string Safe(string s) => new(s.Where(c => !char.IsControl(c) && c is not ('"' or '%' or '^' or '&' or '|' or '<' or '>')).Take(1500).ToArray());
+        try { p = Process.Start(Command(exe, Session!, follow, Safe(context), Safe(hint))) ?? throw new InvalidOperationException("it didn't start"); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { return "Couldn't start Claude Code: " + ex.Message; }
         JobObject.Add(p);
         _proc = p;

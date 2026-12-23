@@ -84,6 +84,12 @@ quiet minutes to free its memory. Speaking uses [Phonon](https://huggingface.co/
 dictation uses [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (NVIDIA, CC BY 4.0;
 [ONNX conversion](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) by istupakov).
 
+**Voice training** (Settings → Voice training, or right-click the swarm): read about a dozen short lines aloud, with names and
+words of your own worked in. Orpheus compares each line with what dictation wrote and offers a fix for each word it got wrong.
+You choose what to keep: **Always fix it** changes the words as you dictate; **Only when it fits** leaves ordinary words alone and
+tells Claude what you may have said. The speech model itself isn't changed, and Windows voice typing (the 🎤 button on the
+Claude page) isn't affected.
+
 **Widgets** (Ctrl+8): Clock, Quick Launch, Web Search, Calendar, Weather (Open-Meteo, no key needed; background photo of the location from Wikipedia, or your own picture),
 Exchange Rates (ECB daily rates via Frankfurter, no key needed: currency pairs such as NZD → GBP with a trend line, change over 1 week to 1 year, and a converter in the Large size),
 Speed Test (Cloudflare's public speed servers: a speedometer dial during the test, download, upload and latency,
@@ -280,8 +286,8 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   the orpheus tools only pass data on to your own local modules. Files you attach are read by Claude Code, so their
   contents are part of your Claude conversation (processed by Anthropic, like anything else you share with Claude). The chat page is served
   from inside the exe and can't navigate anywhere else.
-- **The microphone is only open while you're dictating.** Sound goes to the voice engine on this PC and is never saved. The
-  words are sent to Claude when you ask a question. The voice models are pinned to one version and checked against a
+- **The microphone is only open while you're dictating or in a training session.** Sound goes to the voice engine on this PC and is never saved. The
+  words are sent to Claude when you ask a question. Voice training keeps only words: its fixes and scores are in Orpheus's settings. The voice models are pinned to one version and checked against a
   SHA-256 before use.
 - **A question asked from the dashboard is held on a short lead**, because words can be misheard. Claude can read files in the chat's
   working folder (not `.env` files) and use Orpheus's tools, but can't edit files, run commands, go online or add a module. Notes, to-dos, panels

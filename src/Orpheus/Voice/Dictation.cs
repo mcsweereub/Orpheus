@@ -6,9 +6,9 @@ namespace Orpheus.Voice;
 /// <summary>
 /// One spell of dictation. Sound comes in as you speak; the phrase you're saying is transcribed again and again so words show
 /// live, then kept at the first pause. Sound is only ever held in memory, and is gone once its phrase is written.
-/// Used from the UI thread.
+/// Used from the UI thread. Your voice fixes are made as it goes, unless <paramref name="mend"/> is off (training needs to see the mistakes).
 /// </summary>
-public sealed class Dictation(Func<byte[], Task<string>> hear, Action<string, double, bool> onText)
+public sealed class Dictation(Func<byte[], Task<string>> hear, Action<string, double, bool> onText, bool mend = true)
 {
     const int Rate = 16000 * 2;              // bytes a second
     const double Pause = 0.7, Longest = 25;  // seconds: a gap that ends a phrase, and the most kept in one
@@ -68,6 +68,7 @@ public sealed class Dictation(Func<byte[], Task<string>> hear, Action<string, do
         try
         {
             var text = real ? SpeechText.FromDictation(await hear(pcm)) : "";
+            if (mend) text = VoiceTraining.Mend(text);
             if (turn != _turn) return; // you edited the words meanwhile
             if (ends) { _kept = (_kept + " " + text).Trim(); _live = ""; } else _live = text;
         }

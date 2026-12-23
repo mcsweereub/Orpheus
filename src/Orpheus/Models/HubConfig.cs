@@ -196,6 +196,30 @@ public class VoiceSettings
     public bool AnswerHere { get; set; } = true;
     /// <summary>Read answers out.</summary>
     public bool SpeakAnswers { get; set; } = true;
+    /// <summary>Names and words you use, for training; null until you edit them (then they're suggested from your modules and projects).</summary>
+    public List<string>? Words { get; set; }
+    /// <summary>What dictation mishears, and what to write instead (from voice training).</summary>
+    public List<VoiceFix> Fixes { get; set; } = new();
+    /// <summary>How each training session went, oldest first.</summary>
+    public List<VoiceScore> Trained { get; set; } = new();
+}
+
+/// <summary>Words dictation gets wrong for you. Heard is in small letters.</summary>
+public class VoiceFix
+{
+    public string Heard { get; set; } = "";
+    public string Write { get; set; } = "";
+    /// <summary>"always", or "fits": left as heard, and Claude is told it may be the other word.</summary>
+    public string Use { get; set; } = "always";
+}
+
+/// <summary>The share of words dictation got right, 0 to 1: on its own, and with the fixes you had by then.</summary>
+public class VoiceScore
+{
+    public DateTime At { get; set; }
+    public int Lines { get; set; }
+    public double Heard { get; set; }
+    public double Mended { get; set; }
 }
 
 /// <summary>The Local AI page: chat with models in Ollama on this PC.</summary>

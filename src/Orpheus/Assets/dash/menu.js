@@ -68,6 +68,7 @@ const swarmRows = () => [
   { t: st.voice === 'listening' ? 'Stop listening' : 'Ask Claude', off: !loc.setup.claude, f: talk }, { t: 'Read out what’s new', off: !canRead(), f: read },
   null, { h: 'Voice' },
   { t: `Voice and dictation…`, hint: loc.voice.say ? loc.voice.voice : '', f: voiceDialog },
+  { t: 'Train it to my voice…', off: !loc.voice.included, f: () => send({ t: 'train', op: 'open' }) },
   { t: 'Send when I stop talking', on: loc.voice.autoSend, f: () => setVoice('autoSend', !loc.voice.autoSend) },
   { t: 'Answer here, not on the Claude page', on: loc.voice.here, f: () => setVoice('here', !loc.voice.here) },
   { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },

@@ -207,6 +207,13 @@ public partial class MainWindow : Window
         _dash.Show(today);
     }
 
+    /// <summary>Starts a voice training session, which happens on the dashboard: its page has the microphone.</summary>
+    public void TrainVoice()
+    {
+        Navigate("Dashboard");
+        _dash?.OpenTraining();
+    }
+
     /// <summary>Opens the Claude page with a question from the dashboard.</summary>
     public void AskClaude(string text)
     {

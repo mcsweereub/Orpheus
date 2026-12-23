@@ -32,7 +32,7 @@ public sealed partial class DashView
         sayMb = VoiceModels.DownloadMb("say"), hearMb = VoiceModels.DownloadMb("hear"),
         downloading = _downloading, progress = Math.Round(_progress, 3), error = _voiceError,
         voice = VoiceModels.Chosen.Name, voices = VoiceModels.Voices.Select(v => new { v.Name, v.About }),
-        speed = Voice.Speed, autoSend = Voice.AutoSend, here = Voice.AnswerHere, speak = Voice.SpeakAnswers,
+        fixes = Voice.Fixes.Count, speed = Voice.Speed, autoSend = Voice.AutoSend, here = Voice.AnswerHere, speak = Voice.SpeakAnswers,
     };
 
     /// <summary>Handles a voice message. False if it isn't one.</summary>
@@ -41,13 +41,18 @@ public sealed partial class DashView
         switch (S(m, "t"))
         {
             case "listen": Listen(); return true;
+            case "train": await TrainMessage(m); return true;
             case "mic":
+#if DEBUG
+                if (TestSound) return true;
+#endif
                 try { if (S(m, "pcm", 400_000) is { Length: > 0 } pcm) _dictation?.Add(Convert.FromBase64String(pcm)); }
                 catch (FormatException) { }
                 return true;
             case "miccut": _dictation?.Restart(); return true; // you edited the words: carry on after them
             case "micend":
                 _micAllowed = false;
+                if (_train is { Reading: true }) { EndTraining(); return true; } // you went elsewhere: show what it has so far
                 var d = _dictation;
                 _dictation = null;
                 if (d != null) { if (S(m, "how") == "drop") d.Drop(); else await d.Finish(); }
@@ -67,7 +72,7 @@ public sealed partial class DashView
                 var text = S(m, "text", 4000).Trim();
                 if (text.Length == 0) return true;
                 if (!Voice.AnswerHere) { Main?.AskClaude(text); return true; }
-                await Ask(text, S(m, "context", 1500));
+                await Ask(text, S(m, "context", 1500), m.TryGetProperty("spoken", out var sv) && sv.ValueKind == JsonValueKind.True);
                 return true;
             case "askstop": _ask.Stop(); return true;
             case "askforget": _ask.Forget(); _askedAt = default; return true;
@@ -96,11 +101,11 @@ public sealed partial class DashView
         if (Voice is { AnswerHere: true, SpeakAnswers: true } && VoiceModels.Ready("say")) VoiceEngine.Warm("say");
     }
 
-    async Task Ask(string text, string context)
+    async Task Ask(string text, string context, bool spoken)
     {
         _askedAt = DateTime.Now;
         PostLocal("changes");
-        var error = await _ask.Ask(text, context, answer => Post(new { t = "answer", text = answer }));
+        var error = await _ask.Ask(text, context, spoken ? VoiceTraining.Hint(text) : "", answer => Post(new { t = "answer", text = answer }));
         Post(new { t = "answer", done = true, error });
     }
 
@@ -171,6 +176,7 @@ public sealed partial class DashView
     /// <summary>The page is hidden or closing: let go of the microphone and stop talking.</summary>
     void Quieten()
     {
+        EndTraining();
         _micAllowed = false;
         _dictation?.Drop();
         _dictation = null;
