@@ -13,23 +13,12 @@ namespace Orpheus.Views.Pages;
 // Panels: their right-click options, adding and removing them, and the ones that do something (apps, search, lights, notes).
 public sealed partial class DashView
 {
-    bool _widgetsStale;
     LightsWidget? _lights;
     string _lightsFrom = "";
     bool _lightsPosting;
 
-    /// <summary>Something a widget on the Widgets page also holds was changed here: it's rebuilt when you leave the dashboard.</summary>
     /// <summary>The lights this page is already talking to, if it is: one bulb takes one caller at a time.</summary>
     internal LightsWidget? Lights => _lights;
-
-    void MarkWidgets() => _widgetsStale = true;
-
-    void RefreshWidgets()
-    {
-        if (!_widgetsStale) return;
-        _widgetsStale = false;
-        Main?.Dashboard.Build();
-    }
 
     /// <summary>Handles a panel message. False if it isn't one.</summary>
     async Task<bool> PanelMessage(JsonElement m)
@@ -48,7 +37,7 @@ public sealed partial class DashView
             case "opt":
                 if (DashPanels.Set(id, S(m, "key"), S(m, "value")))
                 {
-                    if (id == "countdown") { MarkWidgets(); PostLocal("events"); }
+                    if (id == "countdown") PostLocal("events");
                     if (id == "time") PostLocal("places");
                     PostLocal("setup");
                     foreach (var k in DashPanels.Sources(id)) PostSource(k);
@@ -56,7 +45,7 @@ public sealed partial class DashView
                 }
                 return true;
             case "note":
-                if (DashPanels.SetNote(id, S(m, "text", DashPanels.MaxNote)) && id == "notes") MarkWidgets();
+                DashPanels.SetNote(id, S(m, "text", DashPanels.MaxNote));
                 return true;
             case "panel":
                 DashPanels.Add(id, S(m, "type"));
@@ -124,12 +113,12 @@ public sealed partial class DashView
 
     // ------------------------------------------------------------ lights
 
-    /// <summary>Lights are only polled while their panel is on screen. They use the same saved lights and keys as the Smart Lights widget.</summary>
+    /// <summary>Lights are only polled while their panel is on screen.</summary>
     void UpdateLights()
     {
         bool want = Showing && DashData.Shown.Any(i => DashPanels.TypeOf(i) == "lights");
         var cfg = want ? DashPanels.Store("lights") : null;
-        // Set up again on the Widgets page meanwhile: start over with the new list.
+        // Set up again meanwhile: start over with the new list.
         if (_lights != null && (!want || _lights.Config != cfg || _lightsFrom != cfg!.Settings.GetValueOrDefault("lights", "")))
         {
             _lights.Changed -= LightsChanged;
@@ -148,7 +137,7 @@ public sealed partial class DashView
     {
         if (_lights == null || _lightsPosting) return;
         var now = _lights.Config.Settings.GetValueOrDefault("lights", "");
-        if (now != _lightsFrom) { _lightsFrom = now; MarkWidgets(); }
+        if (now != _lightsFrom) _lightsFrom = now;
         _lightsPosting = true; // several changes at once make one message
         Dispatcher.BeginInvoke(() =>
         {

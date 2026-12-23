@@ -1,4 +1,4 @@
-// More panels, off until they're added: each is a widget from the Widgets page, drawn for the dashboard. Same shape as P in dash.js.
+// More panels, off until they're added: each can be added from Options. Same shape as P in dash.js.
 'use strict';
 const once = (id, key, value) => esc(JSON.stringify({ t: 'opt', id, key, value }));
 const CUR = { GBP: 'British pound', USD: 'US dollar', EUR: 'Euro', NZD: 'New Zealand dollar', AUD: 'Australian dollar', CAD: 'Canadian dollar', JPY: 'Japanese yen', CHF: 'Swiss franc', SEK: 'Swedish krona', NOK: 'Norwegian krone', DKK: 'Danish krone', PLN: 'Polish zloty', INR: 'Indian rupee', SGD: 'Singapore dollar', HKD: 'Hong Kong dollar', CNY: 'Chinese yuan', KRW: 'South Korean won', THB: 'Thai baht', ZAR: 'South African rand', MXN: 'Mexican peso', BRL: 'Brazilian real', TRY: 'Turkish lira', AED: 'UAE dirham' };

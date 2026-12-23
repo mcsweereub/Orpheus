@@ -17,8 +17,6 @@ public partial class MainWindow : Window
 {
     const int HotkeyId = 0x4D48; // "MH"
 
-    /// <summary>The board of widgets (the "Widgets" page).</summary>
-    public DashboardView Dashboard { get; } = new();
     public AppsView AppsPage { get; } = new();
     public SettingsView SettingsPage { get; } = new();
 
@@ -59,7 +57,6 @@ public partial class MainWindow : Window
         ConfigService.AppsChanged += RefreshRecent;
         // Project sessions are kept for a year: hold on to them before Claude Code tidies up.
         Loaded += async (_, _) => { await Task.Delay(TimeSpan.FromSeconds(20)); await Sessions.WorkProjects.KeepSessions(); };
-        DashPanels.Outside += () => { if (_dash == null) Dashboard.Build(); }; // otherwise the dashboard passes it on
         ModuleManager.ModulesChanged += RefreshModules;
         Loaded += (_, _) =>
         {
@@ -102,13 +99,12 @@ public partial class MainWindow : Window
         l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
         t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
 
-    /// <summary>Shows "Dashboard", "Today", "Widgets", "Apps", "Settings" or "module:&lt;id&gt;".</summary>
+    /// <summary>Shows "Dashboard", "Today", "Apps", "Settings" or "module:&lt;id&gt;".</summary>
     public void Navigate(string page)
     {
         var target = page switch
         {
             "Today" => NavToday,
-            "Widgets" => NavWidgets,
             "Apps" => NavApps,
             "Settings" => NavSettings,
             "Claude" => NavClaude,
@@ -161,8 +157,7 @@ public partial class MainWindow : Window
         Host.Content = tag switch
         {
             "Apps" => AppsPage,
-            "Settings" => SettingsPage,
-            _ => Dashboard,
+            _ => SettingsPage,
         };
         if (Host.Content is FrameworkElement page) Motion.Arrive(page);
     }
@@ -521,7 +516,6 @@ public partial class MainWindow : Window
             case Key.D5: Navigate("Notes"); e.Handled = true; break;
             case Key.D6: Navigate("LocalAI"); e.Handled = true; break;
             case Key.D7: Navigate("Today"); e.Handled = true; break;
-            case Key.D8: Navigate("Widgets"); e.Handled = true; break;
             case Key.N: Navigate("Apps"); AppsPage.AddApp(); e.Handled = true; break;
         }
     }
@@ -689,7 +683,6 @@ public partial class MainWindow : Window
     public void ReloadAll()
     {
         ThemeService.Apply(ConfigService.Current.Theme);
-        Dashboard.Build();
         _dash?.Reload();
         AppsPage.Refresh();
         SettingsPage.LoadValues();
@@ -711,7 +704,6 @@ public partial class MainWindow : Window
         }
         c.WindowMaximized = WindowState == WindowState.Maximized;
         ConfigService.Save();
-        Dashboard.DisposeWidgets();
         DashData.Save();
         ModuleManager.StopAll();
         TrayIcon.Remove();

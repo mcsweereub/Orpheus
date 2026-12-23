@@ -114,27 +114,6 @@
                         <TextBlock Text="Open on" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
                         <WrapPanel x:Name="StartPagePanel"/>
                     </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Widget columns" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                        <StackPanel>
-                            <WrapPanel x:Name="ColumnsPanel"/>
-                            <TextBlock Text="Your layout stays the same at any window size; widgets scale to fit." FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Widget size" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                        <StackPanel>
-                            <WrapPanel x:Name="WidgetSizePanel"/>
-                            <TextBlock Text="How big widgets may grow on large or wide screens. They also shrink to fit the window's height." FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Space either side" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
-                        <StackPanel>
-                            <WrapPanel x:Name="SideSpacePanel"/>
-                            <TextBlock Text="Empty space to the left and right of the Widgets page. Widgets get narrower to make room." FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </DockPanel>
                     <CheckBox x:Name="MinimizeBox" Content="Minimise Orpheus after launching an app" Click="MinimizeBox_Click"/>
                     <CheckBox x:Name="HotkeyBox" Content="Bring Orpheus to the front with Ctrl + Alt + H" Click="HotkeyBox_Click"/>
                     <CheckBox x:Name="StartupBox" Content="Start Orpheus (minimised) when I sign in to Windows" Click="StartupBox_Click"/>
@@ -311,7 +290,6 @@
                         <Button Content="Open data folder" Margin="0,0,8,8" Click="OpenData_Click"/>
                         <Button Content="Back up settings…" Margin="0,0,8,8" Click="Export_Click"/>
                         <Button Content="Restore from backup…" Margin="0,0,8,8" Click="Import_Click"/>
-                        <Button Content="Reset widgets" Margin="0,0,8,8" Click="ResetDashboard_Click"/>
                     </WrapPanel>
                     <TextBlock x:Name="DataPath" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
 

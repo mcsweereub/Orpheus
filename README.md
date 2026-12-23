@@ -41,11 +41,11 @@ src/Orpheus/
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
   Link/                        Orpheus Link: pairing, the Tailscale-only listener, data snapshots and syncing (LinkNode has no UI, so tests run two)
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
-  Controls/                    GridPackPanel (widget grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
+  Controls/                    AnimatedBackground + Backgrounds/ (the generated backgrounds)
   Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme), HubFonts (bundled fonts and pairings), ChartColors (graph colours from the two accents, the focal colour)
-  Views/Pages/                 DashView (Dashboard and Today), Widgets, Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
-  Views/Dialogs/               Add widget, Add/edit app, Import from Start Menu
-  Widgets/                     WidgetBase, WidgetRegistry and the built-in widgets
+  Views/Pages/                 DashView (Dashboard and Today), Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
+  Views/Dialogs/               Add/edit app, Import from Start Menu
+  Widgets/                     Smart lights, speed tests, ports and other things behind the dashboard's panels
   Diagnostics/                 --selftest, --linktest, --capture and --moduletest developer checks
 ```
 
@@ -94,12 +94,6 @@ You choose what to keep: **Always fix it** changes the words as you dictate; **O
 tells Claude what you may have said. The speech model itself isn't changed, and Windows voice typing (the 🎤 button on the
 Claude page) isn't affected.
 
-**Widgets** (Ctrl+8): Clock, Quick Launch, Web Search, Calendar, Weather (Open-Meteo, no key needed; background photo of the location from Wikipedia, or your own picture),
-Exchange Rates (ECB daily rates via Frankfurter, no key needed: currency pairs such as NZD → GBP with a trend line, change over 1 week to 1 year, and a converter in the Large size),
-Speed Test (Cloudflare's public speed servers: a speedometer dial during the test, download, upload and latency,
-and a chart of every result over time; optional automatic tests and CSV export), System Monitor (CPU, memory and disk, each with the programs using the most), Notes, To-Do, Countdown, Smart Lights (Calex / Smart Life bulbs on your Wi-Fi: on/off, brightness, whites and colours, controlled directly over the network; setup fetches each bulb's key once from your Tuya developer project, and keys are stored encrypted for your Windows account), Markets (S&P 500 and gold by default, or any Yahoo Finance symbol; delayed prices, no key), NZ ↔ UK Time (both clocks, the gap, and a 24-hour strip of when you're both awake, with the next good time to call), Daylight (sunrise, sunset and daylight left, calculated on your PC), Air & Pollen (European AQI, pollutants and today's pollen peak from Open-Meteo), Flight Deals (the best current deals from your Dealer module; click to open Dealer), Security (overall state and anything needing attention from the Guardian module), Module Status (each module's state and port, with start and stop), and Docker & Ports (running containers and the ports programs are listening on, with Orpheus's modules labelled). Air & Pollen and Daylight use the Weather widget's location unless you set one. The page keeps a fixed number of columns (Settings → General, default 5): resizing the window scales every widget instead of rearranging them. Widgets also shrink to fit the window's height and stop growing at the **Widget size** limit (Settings → General: Compact, Medium, Large or Fill the screen), so wide screens such as ultrawides centre the widgets instead of blowing it up. Downloaded data (forecasts, rates, photos) is cached in `%LOCALAPPDATA%\Orpheus\widget-cache` so widgets show their last data immediately, even offline. Drag a widget's top edge to move it. Use ⋯ to resize it
-(1×1, 2×1, 1×2, 2×2, 3×1), rename it or remove it.
-
 **Layouts**: laptop and ultrawide screens each keep their own panels, places and swarm. **Options → Layouts → Save this layout…** (also in
 Settings → Dashboard) keeps the current one under a name, for that size of screen only; the other size has its own list. Pick one to switch to it, with Undo.
 
@@ -141,7 +135,7 @@ and call your modules' APIs. Everything it changes is listed with an **Undo** bu
 changed* (right-click the Swarm, or the ↶ button on the Claude page). "Undo that" works too, and anything undone can be put back. Undoing keeps
 whatever you've changed yourself since. Before anything is written to a module, Orpheus copies that module's data folder, so undoing puts the
 whole module back to that moment (it says so and asks first); Night Shift, modules with over 200 MB of data and anything a module did outside this PC can't be undone.
-Changes are kept for 30 days on this PC. These tools work on the dashboard's panels, not the older Widgets page, and local models don't have them.
+Changes are kept for 30 days on this PC. These tools work on the dashboard's panels, and local models don't have them.
 
 **Sessions and projects**: a tab beside the Claude and Local AI chats lists your earlier sessions by date, with a search box;
 the arrow folds it away. The Claude list includes sessions from VS Code and terminals (Night Shift's are hidden unless you
@@ -308,7 +302,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
 | Ctrl+Alt+H | Bring Orpheus to the front / minimise it (works anywhere) |
 | Ctrl+F or Ctrl+K | Search apps |
 | Ctrl+N | Add an app |
-| Ctrl+1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 | Dashboard / Apps / Settings / Claude / Notes / Local AI / Today / Widgets |
+| Ctrl+1 / 2 / 3 / 4 / 5 / 6 / 7 | Dashboard / Apps / Settings / Claude / Notes / Local AI / Today |
 
 ## Security notes
 
@@ -361,11 +355,11 @@ Settings live in `%APPDATA%\Orpheus\config.json`. Module logs and the embedded b
 Orpheus used to be called MyHub. The first time Orpheus starts it renames the old `MyHub` folders in `%APPDATA%` and
 `%LOCALAPPDATA%` to `Orpheus`, so nothing is lost; install.ps1 replaces `MyHub.exe` and its shortcuts.
 
-## Adding a widget type
+## Adding a panel
 
-1. Create a class in `src/Orpheus/Widgets/` that derives from `WidgetBase`. Build its UI in `Initialize()`,
-   save its state with `Set(key, value)`, and add items to its ⋯ menu with `GetMenuItems()`.
-2. Register it in `WidgetRegistry.All`.
+1. Add it to `P` in `src/Orpheus/Assets/dash/dash.js` or `more.js`: a name and a `draw()` that returns HTML and its charts.
+2. Add its type to `DashPanels.Types` (and `Extras` if it starts off the dashboard), and any options to `Rules`, which refuses everything else.
+3. Give it a line in `ABOUT` (menu.js) so **Add a widget** offers it.
 
 ## Development
 

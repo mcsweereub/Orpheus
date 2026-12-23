@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using Orpheus.Interop;
-using Orpheus.Widgets;
 
 namespace Orpheus.Services;
 
@@ -61,8 +63,41 @@ public static class Programs
         "vmmem" or "vmmemwsl" => "Linux (WSL)",
         "dwm" => "Windows desktop",
         "msmpeng" => "Microsoft Defender",
-        _ => SystemWidget.Friendly(process, pid),
+        _ => Friendly(process, pid),
     };
+
+    static readonly ConcurrentDictionary<string, string> FriendlyNames = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The program's description from its exe (e.g. "Google Chrome"), falling back to the process name.</summary>
+    static string Friendly(string processName, int pid)
+    {
+        if (FriendlyNames.TryGetValue(processName, out var cached)) return cached;
+        string result = processName;
+        if (pid > 0)
+        {
+            var h = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h != IntPtr.Zero)
+            {
+                try
+                {
+                    var sb = new StringBuilder(1024);
+                    int len = sb.Capacity;
+                    if (QueryFullProcessImageName(h, 0, sb, ref len))
+                    {
+                        var desc = FileVersionInfo.GetVersionInfo(sb.ToString()).FileDescription?.Trim();
+                        if (!string.IsNullOrEmpty(desc) && desc.Length <= 40) result = desc;
+                    }
+                }
+                catch { }
+                finally { Native.CloseHandle(h); }
+            }
+        }
+        FriendlyNames[processName] = result;
+        return result;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
 
     readonly record struct One(long Pid, long Started, long Time, long Private, string Name);
 

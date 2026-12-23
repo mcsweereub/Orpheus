@@ -11,6 +11,7 @@ public class HubConfig
     public ThemeSettings Theme { get; set; } = ThemePresets.All[0].Clone();
     public List<ThemeSettings> CustomThemes { get; set; } = new();
     public List<AppEntry> Apps { get; set; } = new();
+    /// <summary>What the old Widgets page held. The dashboard still keeps to-dos, the quick note, lights, speed tests and the like in the first of each type here.</summary>
     public List<WidgetConfig> Widgets { get; set; } = new();
     public List<ModuleEntry> Modules { get; set; } = new();
     public ClaudeSettings Claude { get; set; } = new();
@@ -29,13 +30,6 @@ public class HubConfig
     public bool MinimizeOnLaunch { get; set; }
     public bool HotkeyEnabled { get; set; } = true;
     public string StartPage { get; set; } = "Dashboard";
-    /// <summary>Dashboard grid width in cells; widgets scale with the window instead of reflowing.</summary>
-    public int DashboardColumns { get; set; } = 5;
-    /// <summary>Largest scale widgets grow to on big windows (1 = their design size).</summary>
-    public double DashboardMaxScale { get; set; } = 1.25;
-    /// <summary>Empty space either side of the dashboard widgets, as a fraction of the page width (0–0.3).</summary>
-    public double DashboardSideSpace { get; set; }
-
     public double WindowWidth { get; set; } = 1280;
     public double WindowHeight { get; set; } = 820;
     public double? WindowLeft { get; set; }
@@ -178,11 +172,11 @@ public class DashSettings
     public string Market { get; set; } = "^GSPC";
     public string MarketPeriod { get; set; } = "1M";
     public string FxPeriod { get; set; } = "3M";
-    /// <summary>Location set on the dashboard (lat, lon, place); empty = the Weather widget's.</summary>
+    /// <summary>Location set on the dashboard (lat, lon, place); empty = the one in Widgets, from before.</summary>
     public Dictionary<string, string> Weather { get; set; } = new();
     /// <summary>Options picked from a panel's right-click menu, and panels added beside the built-in ones (see DashPanels).</summary>
     public List<WidgetConfig> Panels { get; set; } = new();
-    /// <summary>To-dos and speed tests made on the dashboard when there's no such widget to share them with.</summary>
+    /// <summary>To-dos and speed tests made on the dashboard when Widgets has none to share.</summary>
     public List<WidgetConfig> Stores { get; set; } = new();
     /// <summary>Layouts you've saved under a name.</summary>
     public List<SavedLayout> Layouts { get; set; } = new();

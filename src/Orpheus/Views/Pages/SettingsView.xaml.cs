@@ -277,7 +277,7 @@ public partial class SettingsView : UserControl
 
     void BuildStartPage()
     {
-        foreach (var p in new[] { "Dashboard", "Today", "Widgets", "Apps" })
+        foreach (var p in new[] { "Dashboard", "Today", "Apps" })
         {
             var page = p;
             var rb = new RadioButton { Content = p, GroupName = "StartPage", Tag = p };
@@ -289,46 +289,6 @@ public partial class SettingsView : UserControl
                 ConfigService.Save();
             };
             StartPagePanel.Children.Add(rb);
-        }
-        for (int n = 3; n <= 8; n++)
-        {
-            int cols = n;
-            var rb = new RadioButton { Content = n.ToString(), GroupName = "DashCols", Tag = n, MinWidth = 44 };
-            rb.Styled("ChipButton");
-            rb.Checked += (_, _) =>
-            {
-                if (_loading) return;
-                ConfigService.Current.DashboardColumns = cols;
-                ConfigService.Save();
-                (Window.GetWindow(this) as MainWindow)?.Dashboard.ApplyColumns();
-            };
-            ColumnsPanel.Children.Add(rb);
-        }
-        foreach (var (label, max) in new[] { ("Compact", 1.0), ("Medium", 1.25), ("Large", 1.5), ("Fill the screen", 2.2) })
-        {
-            var rb = new RadioButton { Content = label, GroupName = "WidgetSize", Tag = max, MinWidth = 44 };
-            rb.Styled("ChipButton");
-            rb.Checked += (_, _) =>
-            {
-                if (_loading) return;
-                ConfigService.Current.DashboardMaxScale = max;
-                ConfigService.Save();
-                (Window.GetWindow(this) as MainWindow)?.Dashboard.ApplyColumns();
-            };
-            WidgetSizePanel.Children.Add(rb);
-        }
-        foreach (var (label, share) in new[] { ("None", 0.0), ("Small", 0.05), ("Medium", 0.1), ("Large", 0.15), ("Extra large", 0.22) })
-        {
-            var rb = new RadioButton { Content = label, GroupName = "SideSpace", Tag = share, MinWidth = 44 };
-            rb.Styled("ChipButton");
-            rb.Checked += (_, _) =>
-            {
-                if (_loading) return;
-                ConfigService.Current.DashboardSideSpace = share;
-                ConfigService.Save();
-                (Window.GetWindow(this) as MainWindow)?.Dashboard.ApplySideSpace();
-            };
-            SideSpacePanel.Children.Add(rb);
         }
     }
 
@@ -439,12 +399,6 @@ public partial class SettingsView : UserControl
             ShowFonts();
             foreach (RadioButton rb in StartPagePanel.Children)
                 rb.IsChecked = (rb.Tag as string) == c.StartPage;
-            foreach (RadioButton rb in ColumnsPanel.Children)
-                rb.IsChecked = (int)rb.Tag == c.DashboardColumns;
-            foreach (RadioButton rb in WidgetSizePanel.Children)
-                rb.IsChecked = Math.Abs((double)rb.Tag - c.DashboardMaxScale) < 0.01;
-            foreach (RadioButton rb in SideSpacePanel.Children)
-                rb.IsChecked = Math.Abs((double)rb.Tag - c.DashboardSideSpace) < 0.01;
 
             NameBox.Text = c.DisplayName;
             MinimizeBox.IsChecked = c.MinimizeOnLaunch;
@@ -662,7 +616,7 @@ public partial class SettingsView : UserControl
             if (network > 0) warning += $"\n• {network} app{(network == 1 ? "" : "s")} open{(network == 1 ? "s" : "")} something on a network share.";
             if (cfg.Modules.Count > 0) warning += $"\n• {cfg.Modules.Count} hub module{(cfg.Modules.Count == 1 ? "" : "s")}: each will ask for your approval before it runs.";
             if (!HubDialog.Confirm(Window.GetWindow(this), "Restore backup?",
-                    $"This replaces your current apps, dashboard and theme with the backup ({cfg.Apps.Count} apps, {cfg.Widgets.Count} widgets).\n\n{warning}", "Restore"))
+                    $"This replaces your current apps, dashboard and theme with the backup ({cfg.Apps.Count} apps).\n\n{warning}", "Restore"))
                 return;
             // A backup can't pre-approve modules: each one asks again before its program runs.
             foreach (var m in cfg.Modules) m.ApprovedHash = "";
@@ -670,15 +624,5 @@ public partial class SettingsView : UserControl
             (Application.Current.MainWindow as MainWindow)?.ReloadAll();
         }
         catch (Exception ex) { HubDialog.Alert(Window.GetWindow(this), "That backup couldn't be read", ex.Message); }
-    }
-
-    void ResetDashboard_Click(object sender, RoutedEventArgs e)
-    {
-        if (!HubDialog.Confirm(Window.GetWindow(this), "Reset widgets?",
-                "Your widgets (including notes and to-dos) will be replaced with the default set.", "Reset"))
-            return;
-        ConfigService.Current.Widgets = Defaults.DefaultWidgets();
-        ConfigService.Save();
-        (Application.Current.MainWindow as MainWindow)?.Dashboard.Build();
     }
 }

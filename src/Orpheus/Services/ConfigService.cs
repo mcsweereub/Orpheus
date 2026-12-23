@@ -127,9 +127,7 @@ public static class ConfigService
             p.Text = p.Text?.Replace("the myhub tools", "the orpheus tools").Replace("MyHub", "Orpheus") ?? "";
         }
         cfg.ModuleIdleStopMinutes = Math.Clamp(cfg.ModuleIdleStopMinutes, 0, 24 * 60);
-        cfg.DashboardColumns = Math.Clamp(cfg.DashboardColumns, 2, 10);
-        cfg.DashboardSideSpace = double.IsFinite(cfg.DashboardSideSpace) ? Math.Clamp(cfg.DashboardSideSpace, 0, 0.3) : 0;
-        cfg.DashboardMaxScale = double.IsFinite(cfg.DashboardMaxScale) ? Math.Clamp(cfg.DashboardMaxScale, 0.8, 2.2) : 1.25;
+        if (cfg.StartPage is not ("Dashboard" or "Today" or "Apps")) cfg.StartPage = "Dashboard"; // it could be Widgets, a page there used to be
         foreach (var w in cfg.Widgets) w.Settings ??= new();
         return cfg;
     }

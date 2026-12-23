@@ -67,7 +67,7 @@ public static partial class DashPanels
         ["hidedone"] = v => OneOf(v, "0", "1"),
     };
 
-    /// <summary>Options about the panel itself, not what's in it: never shared with a widget on the Widgets page.</summary>
+    /// <summary>Options about the panel itself, not what's in it: never shared.</summary>
     static readonly HashSet<string> OwnKeys = new() { "label", "size", "tall" };
 
     public static string? TypeOf(string id) => Types.Contains(id) ? id : Settings.Panels.FirstOrDefault(p => p.Id == id)?.Type;
@@ -84,7 +84,7 @@ public static partial class DashPanels
         return made;
     }
 
-    /// <summary>Notes and the countdown share the Widgets page's first one, so there aren't two copies of your text.</summary>
+    /// <summary>The first note and countdown use the ones from the old Widgets page, so there aren't two copies of your text.</summary>
     static bool Shared(string id, string key) => id is "notes" or "countdown" && !OwnKeys.Contains(key);
 
     public static string Get(string id, string key, string fallback = "")
@@ -235,7 +235,7 @@ public static partial class DashPanels
         ConfigService.SaveSoon();
     }
 
-    /// <summary>The settings a widget of this type keeps its data in: the first one on the Widgets page, or one kept for the dashboard.</summary>
+    /// <summary>The settings a widget of this type keeps its data in: the first one from the old Widgets page, or one kept for the dashboard.</summary>
     public static WidgetConfig Store(string type)
     {
         if (ConfigService.Current.Widgets.FirstOrDefault(w => w.Type == type) is { } w) return w;

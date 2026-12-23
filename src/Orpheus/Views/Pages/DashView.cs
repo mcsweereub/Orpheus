@@ -50,14 +50,12 @@ public sealed partial class DashView : UserControl
         NotificationCenter.Changed += () => Dispatcher.BeginInvoke(() => PostLocal("notes"));
         ModuleManager.ModulesChanged += () => { Hook(); PostLocal("modules"); };
         ConfigService.AppsChanged += () => Dispatcher.BeginInvoke(() => { if (Showing) PostLocal("apps"); });
-        // To-dos, and whatever Claude changes or you undo: the widgets on the Widgets page hold their own copies.
+        // Whatever Claude changes, or you undo.
         DashPanels.Outside += () =>
         {
             foreach (var k in new[] { "setup", "todo", "events", "places", "layouts" }) PostLocal(k);
             foreach (var k in DashData.Shown.SelectMany(DashPanels.Sources).Distinct().ToList()) PostSource(k);
-            MarkWidgets();
             UpdateLights();
-            if (!Showing) RefreshWidgets();
         };
         LocalAi.LocalUse.Changed += () => Dispatcher.BeginInvoke(() => PostSource("localuse"));
         Agent.AgentJournal.Changed += () => PostLocal("changes");
@@ -78,7 +76,7 @@ public sealed partial class DashView : UserControl
         if (Showing && _ready) { DashData.Refresh(); PostLocals(); }
         UpdateLights();
         UpdatePrograms();
-        if (!Showing) { Quieten(); RefreshWidgets(); }
+        if (!Showing) Quieten();
     }
 
     /// <summary>The busiest programs are only looked up while their panel is on screen: once a second in, then every four.</summary>
@@ -114,7 +112,7 @@ public sealed partial class DashView : UserControl
         try { await EnsureWebView(); }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
         {
-            _message.Text = "The dashboard needs the Microsoft Edge WebView2 Runtime. Your widgets still work without it (Widgets, in the sidebar). " + ex.Message;
+            _message.Text = "The dashboard needs the Microsoft Edge WebView2 Runtime. Everything else in Orpheus works without it. " + ex.Message;
             return;
         }
         Post(new { t = "page", page = today ? "today" : "dashboard" });
@@ -246,7 +244,7 @@ public sealed partial class DashView : UserControl
     static List<string> Ids(JsonElement m, string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
         ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length is > 0 and < 24 && x.All(char.IsLetterOrDigit)).Distinct().Take(80).ToList() : new();
 
-    static readonly HashSet<string> Pages = new() { "Dashboard", "Today", "Widgets", "Apps", "Settings", "Claude", "Notes", "LocalAI" };
+    static readonly HashSet<string> Pages = new() { "Dashboard", "Today", "Apps", "Settings", "Claude", "Notes", "LocalAI" };
 
     async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {

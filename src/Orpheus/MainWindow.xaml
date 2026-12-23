@@ -127,13 +127,6 @@
                                 <TextBlock Text="Today"/>
                             </StackPanel>
                         </RadioButton>
-                        <RadioButton x:Name="NavWidgets" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Widgets" Checked="Nav_Checked"
-                                     ToolTip="Your board of widgets (Ctrl+8)">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xECAA;" FontSize="16" Margin="0,0,12,0"/>
-                                <TextBlock Text="Widgets"/>
-                            </StackPanel>
-                        </RadioButton>
                         <RadioButton x:Name="NavApps" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Apps" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE71D;" FontSize="16" Margin="0,0,12,0"/>

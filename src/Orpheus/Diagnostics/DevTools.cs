@@ -276,7 +276,6 @@ public static class DevTools
             Check(Helpers.HubFonts.Open("../Orpheus.ico") == null, "only fonts are served as fonts");
             Check(Helpers.HubFonts.Pairings.All(p => new[] { p.Heading, p.Text, p.Numbers }.All(n => Helpers.HubFonts.Find(n) != null || n.StartsWith("Segoe") || n.StartsWith("Cascadia"))), "font sets only use fonts that exist");
             ThemeService.Apply(ConfigService.Current.Theme);
-            Log("Widgets registered: " + string.Join(", ", Widgets.WidgetRegistry.All.Select(w => w.Type)));
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
             Log($"Lights key storage: {(Widgets.LightsWidget.Unprotect(sealedKey) == "0123456789abcdef" && !sealedKey.Contains("0123") ? "pass" : "FAIL")}");
@@ -303,19 +302,11 @@ public static class DevTools
     public static async void Capture(MainWindow w, string dir)
     {
         Directory.CreateDirectory(dir);
-        // ORPHEUS_TEST_THEME=Ice (any preset name): capture in that scheme. ORPHEUS_TEST_HERO=1: sample Night Shift data.
+        // ORPHEUS_TEST_THEME=Ice (any preset name): capture in that scheme.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_THEME") is { Length: > 0 } scheme && ThemePresets.Find(scheme) is { } preset)
         {
             ConfigService.Current.Theme.CopyColorsFrom(preset);
             ThemeService.Apply(ConfigService.Current.Theme);
-        }
-        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_HERO") == "1")
-        {
-            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            Widgets.NightShiftHero.TestData = (
-                $$$"""{"counts":{"queued":1,"to_merge":3,"running":1},"usage":{"five_hour":0.64,"five_hour_resets_at":{{{now + 7200}}},"seven_day":0.24,"seven_day_resets_at":{{{now + 4 * 86400}}}},"settings":{"five_hour_cap":75,"five_hour_cap_weekdays_only":true},"caps":{"start":60,"stop":85}}""",
-                $$$"""[{"title":"Orpheus: Local AI page","status":"running","turns":64,"started_at":{{{now - 2460}}},"budget":{"turns":350}}]""");
-            w.Dashboard.Build(); // the widgets were made before the sample existed
         }
         var fonts = new System.Text.StringBuilder();
         foreach (var name in new[] { ThemePresets.DefaultFont, ThemePresets.MonoFont })
@@ -325,7 +316,7 @@ public static class DevTools
         }
         File.WriteAllText(Path.Combine(dir, "fonts.txt"), fonts.ToString());
         await Task.Delay(2500);
-        foreach (var page in new[] { "Widgets", "Apps", "Settings" })
+        foreach (var page in new[] { "Apps", "Settings" })
         {
             w.Navigate(page);
             await Task.Delay(900);
@@ -423,38 +414,11 @@ public static class DevTools
                 $"{r.Source}: 5h {r.FiveHours.AllTokens} ({r.FiveHours.Calls}) · today {r.Today.AllTokens} ({r.Today.Calls}) · week {r.Week.AllTokens} ({r.Week.Calls}) · {r.Note}"));
         }
 
-        // Wheel scrolling: small touchpad-style events should move a little, a mouse notch about 48px, and both glide.
-        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SCROLL") == "1")
-        {
-            w.Navigate("Widgets");
-            await Task.Delay(500);
-            var sv = w.Dashboard.Scroller;
-            var target = FindAll<Controls.WidgetHost>(w).First();
-            async Task<string> Wheel(int delta, int count)
-            {
-                sv.ScrollToVerticalOffset(0);
-                await Task.Delay(300);
-                for (int i = 0; i < count; i++)
-                {
-                    var ev = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, delta)
-                        { RoutedEvent = UIElement.PreviewMouseWheelEvent };
-                    target.RaiseEvent(ev);
-                    await Task.Delay(8);
-                }
-                await Task.Delay(40);
-                double mid = sv.VerticalOffset;
-                await Task.Delay(700);
-                return $"{count} x {-delta}: {mid:0} px mid-glide, {sv.VerticalOffset:0} px settled (of {sv.ScrollableHeight:0})";
-            }
-            var lines = new List<string> { await Wheel(-10, 5), await Wheel(-120, 1), await Wheel(-120, 3) };
-            File.WriteAllLines(Path.Combine(dir, "scroll.txt"), lines);
-        }
-
         // Custom title bar: Windows must see our maximise button as one (for Snap layouts), and the
         // strip beside it as a draggable caption. Also a real screen grab, since the frame isn't in the visual tree.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_CHROME") == "1")
         {
-            w.Navigate("Widgets");
+            w.Navigate("Settings");
             await Task.Delay(500);
             var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
             int Hit(Point screen) => (int)SendMessage(hwnd, 0x0084, IntPtr.Zero, (IntPtr)(((int)screen.Y << 16) | ((int)screen.X & 0xFFFF)));
@@ -533,35 +497,14 @@ public static class DevTools
             File.WriteAllText(Path.Combine(dir, "bg-timing.txt"), report.ToString());
         }
 
-        // The same layout at other window sizes: it should scale, not reflow.
-        if (w.WindowState == WindowState.Normal)
-        {
-            double ow = w.Width, oh = w.Height;
-            w.Navigate("Widgets");
-            foreach (var (name, cw, ch) in new[] { ("big", 1720.0, 1040.0), ("small", 1020.0, 760.0), ("ultrawide", 3440.0, 1390.0), ("ultrawide-half", 1720.0, 1390.0), ("short", 1020.0, 560.0) })
-            {
-                w.Width = cw; w.Height = ch;
-                await Task.Delay(1200);
-                Render(w, Path.Combine(dir, $"Widgets-{name}.png"));
-            }
-            w.Width = ow; w.Height = oh;
-            await Task.Delay(600);
-        }
-
         var original = ConfigService.Current.Theme.Clone();
         ConfigService.Current.Theme.CopyColorsFrom(ThemePresets.Find("Paper")!);
         ThemeService.Apply(ConfigService.Current.Theme);
-        w.Navigate("Widgets");
+        w.Navigate("Settings");
         await Task.Delay(900);
-        Render(w, Path.Combine(dir, "Widgets-light.png"));
+        Render(w, Path.Combine(dir, "Settings-light.png"));
         ConfigService.Current.Theme = original;
         ThemeService.Apply(original);
-
-        var dlg = new Views.Dialogs.AddWidgetDialog { Owner = w };
-        dlg.Show();
-        await Task.Delay(900);
-        Render(dlg, Path.Combine(dir, "AddWidget.png"));
-        dlg.Close();
 
         var edit = new Views.Dialogs.AppEditDialog(null) { Owner = w };
         edit.Show();
@@ -574,21 +517,6 @@ public static class DevTools
         await Task.Delay(4000);
         Render(import, Path.Combine(dir, "Import.png"));
         import.Close();
-
-        // A real internet speed test on the dashboard (uses ~100+ MB of data, so opt-in).
-        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SPEED") == "1")
-        {
-            w.Navigate("Widgets");
-            await Task.Delay(900);
-            var speed = FindAll<Widgets.SpeedTestWidget>(w).ToList();
-            // One test at a time, or they would compete for bandwidth.
-            var runs = speed.Where(s => s.Config.Size == "Large").Take(1).Select(s => s.TestRunAsync()).ToList();
-            await Task.Delay(6000);
-            Render(w, Path.Combine(dir, "Speed-live.png"));
-            await Task.WhenAll(runs);
-            await Task.Delay(500);
-            Render(w, Path.Combine(dir, "Speed-done.png"));
-        }
 
         // A real hub module, captured from the screen because WebView2 content isn't in WPF's visual tree.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_MODULE") is { Length: > 0 } moduleFolder)
@@ -764,7 +692,7 @@ public static class DevTools
             Check(await v.TestScript("/\\d:\\d\\d:\\d\\d/.test(cards.clock.textContent)") == "true", "the clock shows seconds when asked");
             await v.TestScript("{const t=cards.notes.querySelector('textarea');t.focus();t.value='Kept <b>';t.dispatchEvent(new Event('input',{bubbles:true}))}");
             await Task.Delay(1000);
-            Check(DashPanels.Store("notes").Settings.GetValueOrDefault("text") == "Kept <b>", "a note is saved with the Widgets page's");
+            Check(DashPanels.Store("notes").Settings.GetValueOrDefault("text") == "Kept <b>", "a note is saved");
             var second = set.Panels.First(p => p.Type == "market" && p.Id != "market").Id;
             await v.TestScript($"opt('{second}','symbol','BTC-USD');opt('{second}','symbol','not a symbol!');opt('{second}','nonsense','1');opt('nothere','size','l')");
             await Task.Delay(600);
@@ -792,9 +720,6 @@ public static class DevTools
             await v.TestPicture(Path.Combine(dir, "Gallery.png"));
             await v.TestScript("document.querySelector('dialog').close()");
             await v.TestClick("#tools");
-            w.Navigate("Widgets");
-            await Task.Delay(1200);
-            Check(FindAll<Widgets.NotesWidget>(w).Select(n => FindAll<System.Windows.Controls.TextBox>(n).FirstOrDefault()?.Text).FirstOrDefault() is null or "Kept <b>", "the Widgets page shows the same note");
             w.Navigate("Settings");
             await Task.Delay(1200);
             Render(w, Path.Combine(dir, "Settings.png"));
