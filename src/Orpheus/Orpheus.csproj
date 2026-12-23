@@ -26,6 +26,8 @@
     <Resource Include="Assets\fonts\*.ttf;Assets\fonts\*.txt" />
     <!-- The dashboard and Today page. -->
     <EmbeddedResource Include="Assets\dash\*.html;Assets\dash\*.js;Assets\dash\*.css" LogicalName="dash/%(Filename)%(Extension)" />
+    <!-- The voice engine (src/voice-engine: scripts/build-voice.ps1). Orpheus also builds without it, and then has no voice of its own. -->
+    <EmbeddedResource Include="..\voice-engine\dist\orpheus-voice.exe.gz" LogicalName="voice/orpheus-voice.exe.gz" Condition="Exists('..\voice-engine\dist\orpheus-voice.exe.gz')" />
     <!-- The chat page and xterm.js, served to the embedded browser from inside the exe. -->
     <EmbeddedResource Include="Assets\claude\*.html;Assets\claude\*.js;Assets\claude\*.css" LogicalName="claude/%(Filename)%(Extension)" />
     <!-- The Notes page, built from notes-editor (src/notes-editor: npm run build). -->

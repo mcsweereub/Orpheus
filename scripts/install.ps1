@@ -15,6 +15,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '..\src\Orpheus\Orpheus.csproj'
 
+# The voice engine needs Rust. Built first, while a running copy can stay open. Without it, Orpheus still builds and uses the Windows voice (or the engine built last time).
+if (Get-Command cargo -ErrorAction SilentlyContinue) {
+    Write-Host "Building the voice engine (a few minutes the first time)..." -ForegroundColor Cyan
+    try { & (Join-Path $PSScriptRoot 'build-voice.ps1') } catch { Write-Warning "$_ Carrying on without it." }
+} else { Write-Host "Rust isn't installed, so the voice engine isn't rebuilt." }
+
 # Close a running copy so its files can be replaced (settings are saved on exit).
 # MyHub is the app's old name: close that too, so its settings folder can move to Orpheus.
 Get-Process Orpheus, MyHub -ErrorAction SilentlyContinue | ForEach-Object {

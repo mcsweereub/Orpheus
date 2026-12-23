@@ -13,6 +13,26 @@ namespace Orpheus.Widgets;
 /// <summary>Air quality (European AQI and pollutants) and pollen for the Weather widget's location (Open-Meteo, no key).</summary>
 public class AirQualityWidget : WidgetBase
 {
+    /// <summary>The same reading, trimmed for the dashboard's panel.</summary>
+    internal static async Task<System.Text.Json.Nodes.JsonNode?> Read(WidgetKit.Place p)
+    {
+        string N(double v) => v.ToString(CultureInfo.InvariantCulture);
+        var pollen = string.Join(",", Pollens.Select(x => x.Key));
+        var n = System.Text.Json.Nodes.JsonNode.Parse(await WidgetKit.Web.GetStringAsync("https://air-quality-api.open-meteo.com/v1/air-quality" +
+            $"?latitude={N(p.Lat)}&longitude={N(p.Lon)}&current=european_aqi,pm2_5,pm10,ozone,nitrogen_dioxide&hourly={pollen},european_aqi&forecast_days=1&timezone=auto"));
+        if (n?["current"] is not System.Text.Json.Nodes.JsonObject cur) return null;
+        double?[] Hours(string key) => (n["hourly"]?[key] as System.Text.Json.Nodes.JsonArray)?.Select(v => (double?)v).ToArray() ?? [];
+        return JsonSerializer.SerializeToNode(new
+        {
+            place = p.Name, aqi = (double?)cur["european_aqi"], pm25 = (double?)cur["pm2_5"], pm10 = (double?)cur["pm10"], o3 = (double?)cur["ozone"], no2 = (double?)cur["nitrogen_dioxide"],
+            hours = Hours("european_aqi"),
+            // Today's peak as one of five bands: grass sets people off at lower counts than tree pollen.
+            pollen = Pollens.Select(x => (x.Label, x.Key, Peak: Hours(x.Key).Max())).Where(x => x.Peak != null)
+                .Select(x => new { name = x.Label, peak = Math.Round(x.Peak!.Value, 1), band = PollenLevel(x.Key, x.Peak.Value).Label, fill = PollenLevel(x.Key, x.Peak.Value).Fill })
+                .OrderByDescending(x => x.fill).ThenByDescending(x => x.peak),
+        });
+    }
+
     static readonly (string Key, string Label)[] Pollens =
     {
         ("grass_pollen", "Grass"), ("birch_pollen", "Birch"), ("alder_pollen", "Alder"),
@@ -154,6 +174,22 @@ public class AirQualityWidget : WidgetBase
 /// <summary>Sunrise, sunset and day length with the sun's place along an arc, worked out on the PC (no network).</summary>
 public class SunWidget : WidgetBase
 {
+    /// <summary>Today's sun for a place (worked out here, no network), for the dashboard's panel. Times are this PC's clock.</summary>
+    internal static System.Text.Json.Nodes.JsonNode Read(WidgetKit.Place p)
+    {
+        static long? Ms(DateTime? t) => t is { } d ? new DateTimeOffset(d).ToUnixTimeMilliseconds() : null;
+        var today = DateTime.Today;
+        var (rise, set) = Sun.Times(today, p.Lat, p.Lon, -0.833);
+        var (rise2, set2) = Sun.Times(today.AddDays(1), p.Lat, p.Lon, -0.833);
+        return System.Text.Json.JsonSerializer.SerializeToNode(new
+        {
+            place = p.Name, rise = Ms(rise), set = Ms(set), rise2 = Ms(rise2), set2 = Ms(set2),
+            up = Sun.Altitude(DateTime.Now, p.Lat, p.Lon) > -0.833,
+            // The sun's height through today, every half hour, for the curve.
+            alt = Enumerable.Range(0, 49).Select(i => Math.Round(Sun.Altitude(today.AddMinutes(i * 30), p.Lat, p.Lon), 1)),
+        })!;
+    }
+
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
 
     public override void Initialize()

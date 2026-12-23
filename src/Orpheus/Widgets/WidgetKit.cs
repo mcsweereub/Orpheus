@@ -154,7 +154,7 @@ public static class WidgetKit
         return null;
     }
 
-    static Place? Read(Models.WidgetConfig c) =>
+    internal static Place? Read(Models.WidgetConfig c) =>
         c.Settings.TryGetValue("lat", out var la) && c.Settings.TryGetValue("lon", out var lo) &&
         double.TryParse(la, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) &&
         double.TryParse(lo, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) &&

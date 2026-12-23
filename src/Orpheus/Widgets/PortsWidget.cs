@@ -117,6 +117,23 @@ public class PortsWidget : WidgetBase
         catch (InvalidOperationException) { return (null, "not installed"); }
     }
 
+    static DateTime _dockerAt;
+    static (List<Container>? List, string? Note) _docker = (null, "looking");
+
+    /// <summary>The same, for the dashboard's panel. Docker is asked at most every 30 seconds.</summary>
+    internal static async Task<System.Text.Json.Nodes.JsonNode?> Snapshot(bool showSystem)
+    {
+        var modules = ModuleManager.All.Where(h => h.State is ModuleState.Running or ModuleState.Starting).GroupBy(h => h.Port).ToDictionary(g => g.Key, g => g.First().Entry.Name);
+        var ports = await Task.Run(() => ReadListeners(showSystem));
+        if (DateTime.Now - _dockerAt > TimeSpan.FromSeconds(30)) { _dockerAt = DateTime.Now; _docker = await Task.Run(ReadDocker); }
+        return System.Text.Json.JsonSerializer.SerializeToNode(new
+        {
+            note = _docker.List == null ? _docker.Note : null,
+            docker = _docker.List?.Select(c => new { name = c.Name, status = c.Status, ports = ShortPorts(c.Ports) }),
+            ports = ports.Take(60).Select(l => new { port = l.Port, who = modules.GetValueOrDefault(l.Port) ?? l.Process, module = modules.ContainsKey(l.Port), where = l.Address }),
+        });
+    }
+
     // ---------- UI ----------
 
     void Render()

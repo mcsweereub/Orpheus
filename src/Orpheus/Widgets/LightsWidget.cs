@@ -111,6 +111,48 @@ public class LightsWidget : WidgetBase
         ("Blue", null, 225), ("Purple", null, 272), ("Pink", null, 318),
     };
 
+    // ---------- for the dashboard's Smart lights panel, which runs one of these with no window of its own ----------
+
+    /// <summary>Something about the lights changed.</summary>
+    internal event Action? Changed;
+    internal Window? Host { get; init; }
+    Window? Win => Host ?? Owner;
+
+    static string Hex(Color c) => $"#{c.R:x2}{c.G:x2}{c.B:x2}";
+
+    /// <summary>The lights as the page shows them: names and states, never keys or addresses.</summary>
+    internal object Snapshot() => new
+    {
+        lights = _lights.Select(l => new
+        {
+            id = l.Id, name = l.Name, on = l.On, level = Math.Clamp((int)Math.Round(l.Brightness * 100), 1, 100), colour = Hex(l.Shown),
+            ok = l.Device != null && !l.Offline,
+            note = l.Ip.Length == 0 ? "Not on the Wi-Fi" : l.Key.Length != 16 ? "Key missing, set up again" : l.Offline ? "Not answering" : !l.Known ? "Connecting" : "",
+        }),
+        swatches = Swatches.Select(s => new
+        {
+            name = s.Name,
+            colour = Hex(s.Temp is { } t ? Color.FromRgb((byte)(255 - 41 * t), (byte)(184 + 44 * t), (byte)(110 + 145 * t)) : FromHsv(s.Hue, 0.85, 1)),
+        }),
+    };
+
+    /// <summary>A click on the panel. "power" 0/1, "level" 1-100, "colour" a swatch's number; id "" = every light.</summary>
+    internal void Command(string id, string op, int value)
+    {
+        foreach (var l in _lights.Where(l => id.Length == 0 || l.Id == id).ToList())
+            _ = op switch
+            {
+                "power" => SetPower(l, value != 0),
+                "level" => SetBrightness(l, Math.Clamp(value, 1, 100) / 100.0),
+                "colour" when value >= 0 && value < Swatches.Length => SetSwatch(l, Swatches[value].Temp, Swatches[value].Hue),
+                _ => Task.CompletedTask,
+            };
+    }
+
+    internal void OpenSetup() => Setup();
+    internal void OpenAdd() => AddByHand();
+    internal void PollNow() { _lastDiscovery = default; PollAll(); }
+
     readonly List<Light> _lights = new();
     readonly DispatcherTimer _poll = new() { Interval = TimeSpan.FromSeconds(30) };
     readonly CancellationTokenSource _life = new();
@@ -270,6 +312,8 @@ public class LightsWidget : WidgetBase
 
     void Render()
     {
+        Changed?.Invoke();
+        if (Host != null) return; // the dashboard draws them itself
         if (_lights.Count == 0)
         {
             Content = WidgetKit.Message("Control your Calex (Smart Life) lights from here, over your home Wi-Fi.", "Set up", Setup);
@@ -372,6 +416,7 @@ public class LightsWidget : WidgetBase
 
     void Update(Light l)
     {
+        Changed?.Invoke();
         if (l.Toggle == null) return;
         _updating = true;
         try
@@ -407,11 +452,11 @@ public class LightsWidget : WidgetBase
     {
         if (sender is not FrameworkElement { Tag: Light l }) return;
         e.Handled = true;
-        var ip = HubDialog.Prompt(Owner, l.Name, "The light's IP address on your home network. You'll find it in your router's list of connected devices (often named after the bulb's chip, e.g. \"ESP\" or \"wlan0\").", l.Ip, "e.g. 192.168.1.42");
+        var ip = HubDialog.Prompt(Win, l.Name, "The light's IP address on your home network. You'll find it in your router's list of connected devices (often named after the bulb's chip, e.g. \"ESP\" or \"wlan0\").", l.Ip, "e.g. 192.168.1.42");
         if (string.IsNullOrWhiteSpace(ip)) return;
         if (!IPAddress.TryParse(ip.Trim(), out var addr) || addr.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
         {
-            HubDialog.Alert(Owner, l.Name, "That isn't an IPv4 address like 192.168.1.42.");
+            HubDialog.Alert(Win, l.Name, "That isn't an IPv4 address like 192.168.1.42.");
             return;
         }
         l.Ip = addr.ToString();
@@ -427,7 +472,7 @@ public class LightsWidget : WidgetBase
     {
         var dlg = new LightsSetupWindow(Get("cloudId") is { Length: > 0 } a ? Unprotect(a) ?? "" : "", Get("cloudSecret") is { Length: > 0 } b ? Unprotect(b) ?? "" : "")
         {
-            Owner = Owner,
+            Owner = Win,
         };
         if (dlg.ShowDialog() != true || dlg.Result is not { } found)
         {
@@ -468,7 +513,7 @@ public class LightsWidget : WidgetBase
             foreach (var l in _lights.ToList())
                 remove.Items.Add(Ui.Item(l.Name, () =>
                 {
-                    if (!HubDialog.Confirm(Owner, $"Remove {l.Name}?", "Orpheus forgets this light and its key. The light itself isn't changed.", "Remove")) return;
+                    if (!HubDialog.Confirm(Win, $"Remove {l.Name}?", "Orpheus forgets this light and its key. The light itself isn't changed.", "Remove")) return;
                     _lights.Remove(l);
                     Save();
                     Render();
@@ -510,7 +555,7 @@ public class LightsWidget : WidgetBase
             if (_lights.Any(l => l.Id == i)) return "That light is already in the widget.";
             return null;
         }
-        if (!HubDialog.Form(Owner, "Add a light by hand", "For a light whose local key you already have.", form, "Add", Check)) return;
+        if (!HubDialog.Form(Win, "Add a light by hand", "For a light whose local key you already have.", form, "Add", Check)) return;
 
         var light = new Light
         {

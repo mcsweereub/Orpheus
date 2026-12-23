@@ -1,0 +1,166 @@
+// Right-click menus, the widget gallery and the small dialogs they open. Menus are lists of rows:
+// {h: heading}, {t: label, on: ticked?, f: click}, {chips: [[value, label]], cur, f} or null for a line.
+'use strict';
+let menuFrom = null;
+function closeMenu(back) { const m = $('menu'); if (!m) return; m.remove(); if (back) menuFrom?.focus?.(); menuFrom = null; }
+function openMenu(x, y, rows, from) {
+  closeMenu(); menuFrom = from || document.activeElement;
+  const m = document.createElement('div'); m.id = 'menu'; m.setAttribute('role', 'menu'); m.tabIndex = -1;
+  rows.forEach((r) => {
+    let e;
+    if (!r) { e = document.createElement('hr'); }
+    else if (r.h) { e = document.createElement('div'); e.className = 'mh'; e.textContent = r.h; }
+    else if (r.chips) {
+      e = document.createElement('div'); e.className = 'mc'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', r.n);
+      const s = document.createElement('span'); s.textContent = r.n; e.append(s);
+      for (const [v, label] of r.chips) { const b = document.createElement('button'); b.textContent = label; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', v === r.cur); b.className = v === r.cur ? 'on' : ''; b.onclick = () => { closeMenu(true); r.f(v); }; e.append(b); }
+    } else {
+      e = document.createElement('button'); e.setAttribute('role', r.on === undefined ? 'menuitem' : 'menuitemcheckbox'); if (r.on !== undefined) e.setAttribute('aria-checked', !!r.on);
+      e.className = 'mi' + (r.on ? ' on' : ''); e.disabled = !!r.off; const s = document.createElement('span'); s.textContent = r.t; e.append(s);
+      if (r.hint) { const k = document.createElement('small'); k.textContent = r.hint; e.append(k); }
+      e.onclick = () => { closeMenu(true); r.f(); };
+    }
+    m.append(e);
+  });
+  document.body.append(m);
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  (m.querySelector('button:not(:disabled)') || m).focus({ preventScroll: true });
+}
+document.addEventListener('pointerdown', (e) => { if ($('menu') && !e.target.closest('#menu')) closeMenu(); }, true);
+addEventListener('blur', () => closeMenu()); addEventListener('resize', () => closeMenu());
+document.addEventListener('scroll', (e) => { if (e.target.id !== 'menu') closeMenu(); }, true);
+document.addEventListener('keydown', (e) => {
+  const m = $('menu'); if (!m) return;
+  const all = [...m.querySelectorAll('button:not(:disabled)')], i = all.indexOf(document.activeElement), go = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (go !== undefined) { e.preventDefault(); all[(go + all.length) % all.length]?.focus(); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+}, true);
+document.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (e.target.closest('#menu, dialog')) return;
+  const c = e.target.closest('.card'), key = !e.clientX && !e.clientY, r = key && (c || document.body).getBoundingClientRect(); // from the keyboard there's no pointer
+  openMenu(key ? r.left + 20 : e.clientX, key ? r.top + 40 : e.clientY, menuFor(c?.dataset.id), e.target);
+});
+
+// ------------------------------------------------------------ what's in each menu
+const flag = (q, key, t, dflt = '0') => { const on = (q.s[key] || dflt) === '1'; return { t, on, f: () => opt(q.id, key, on ? '0' : '1') }; };
+const periodRow = (q, key) => ({ n: 'Period', chips: PERIODS.map((p) => [p, p]), cur: q.s[key], f: (v) => opt(q.id, key, v) });
+const placeRow = (q) => [{ t: q.place ? `Change location (${q.place})…` : 'Set location…', f: () => send({ t: 'location', id: q.id }) }];
+const OPTS = {
+  weather: placeRow, air: placeRow, sun: placeRow,
+  market: (q) => [{ h: 'Show' }, ...(loc.setup.markets || []).map((m) => ({ t: m.name, on: m.symbol === q.s.symbol, f: () => opt(q.id, 'symbol', m.symbol) })), ...((loc.setup.markets || []).some((m) => m.symbol === q.s.symbol) ? [] : [{ t: q.s.name || q.s.symbol, on: true, f() {} }]), { t: 'Find another…', f: () => findDialog(q) }, periodRow(q, 'mp')],
+  fx: (q) => [{ t: 'Choose currencies…', f: () => pairsDialog(q) }, { t: 'Swap direction', f: () => opt(q.id, 'pairs', q.s.pairs.split(',').map((p) => p.slice(3) + p.slice(0, 3)).join()) }, flag(q, 'conv', 'Show a converter'), periodRow(q, 'fp')],
+  numbers: (q) => [{ h: 'Show' }, ...q.s.items.split(',').map((s) => ({ t: symbolName(s), on: true, f: () => { const v = q.s.items.split(',').filter((x) => x !== s); if (v.length) opt(q.id, 'items', v.join()); } })), { t: 'Add a market or rate…', off: q.s.items.split(',').length >= 6, f: () => findDialog(q, (s) => opt(q.id, 'items', [...new Set([...q.s.items.split(','), s.symbol])].join())) }],
+  time: (q) => [{ t: 'Choose the two places…', f: () => placesDialog(q) }],
+  clock: (q) => [flag(q, 'secs', 'Show seconds'), flag(q, 'h12', '12-hour clock')],
+  apps: (q) => [{ h: 'Show' }, ...[['favourites', 'Pinned apps'], ['recent', 'Recent apps'], ['most', 'Most used apps']].map(([v, t]) => ({ t, on: (q.s.source || 'favourites') === v, f: () => opt(q.id, 'source', v) }))],
+  search: (q) => [{ h: 'Search with' }, ...(loc.setup.engines || []).map((e) => ({ t: e.name, on: (q.s.engine || 'google') === e.key, f: () => opt(q.id, 'engine', e.key) }))],
+  countdown: (q) => [{ t: q.s.date ? 'Change the event…' : 'Set the event…', f: () => eventDialog(q) }],
+  todo: (q) => [flag(q, 'hidedone', 'Hide finished items'), { t: 'Clear finished items', off: !loc.todo.some((x) => x.done), f: () => loc.todo.map((x, i) => [x, i]).filter(([x]) => x.done).reverse().forEach(([x, i]) => send({ t: 'todo', op: 'remove', i, text: x.text })) }],
+  ports: (q) => [flag(q, 'system', 'Show Windows services')],
+  net: () => [{ t: 'Run a speed test', off: loc.speed.running, f: () => send({ t: 'speed' }) }],
+  lights: () => [...(loc.lights?.lights.length ? [{ t: 'All on', f: () => send({ t: 'light', light: '', op: 'power', value: 1 }) }, { t: 'All off', f: () => send({ t: 'light', light: '', op: 'power', value: 0 }) }, { t: 'Look for them again', f: () => send({ t: 'light', op: 'poll' }) }] : []), { t: loc.lights?.lights.length ? 'Set up again…' : 'Set up…', f: () => send({ t: 'light', op: 'setup' }) }, { t: 'Add a light by hand…', f: () => send({ t: 'light', op: 'add' }) }],
+  modules: () => [{ t: 'Add a module…', f: () => send({ t: 'addmodule' }) }],
+};
+const swarmRows = () => [
+  { t: st.voice === 'listening' ? 'Stop listening' : 'Ask Claude', off: !loc.setup.claude, f: talk }, { t: 'Read out what’s new', off: !canRead(), f: read },
+  null, { h: 'Voice' },
+  { t: `Voice and dictation…`, hint: loc.voice.say ? loc.voice.voice : '', f: voiceDialog },
+  { t: 'Send when I stop talking', on: loc.voice.autoSend, f: () => setVoice('autoSend', !loc.voice.autoSend) },
+  { t: 'Answer here, not on the Claude page', on: loc.voice.here, f: () => setVoice('here', !loc.voice.here) },
+  { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },
+];
+const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => { st.arrange = !st.arrange; arrange(); topBar(); } }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
+function menuFor(id) {
+  if (st.page === 'today') return id === 'core' ? swarmRows() : [{ t: 'Refresh', f: () => send({ t: 'refresh' }) }, { t: 'Open the dashboard', f: () => send({ t: 'open', page: 'Dashboard' }) }];
+  if (!id) return [...pageRows(), { t: 'Put everything back', f: resetPanels }];
+  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? swarmRows() : OPTS[q.type]?.(q) || [], size = Object.keys(SIZES).find((k) => q.s.size === k) || '';
+  return [{ h: nameOf(id) }, ...own, ...(p.open ? [{ t: 'Open ' + ({ Apps: 'Apps', Notes: 'Notes', LocalAI: 'Local AI' }[p.open] || mod(p.open.slice(7))?.name || 'it'), f: () => send({ t: 'open', page: p.open }) }] : []), null,
+    { n: 'Width', chips: [['', 'Auto'], ['s', 'S'], ['m', 'M'], ['l', 'L'], ['f', 'Full']], cur: size, f: (v) => opt(id, 'size', v) },
+    { n: 'Height', chips: [['0', 'Normal'], ['1', 'Tall']], cur: isTall(id) ? '1' : '0', f: (v) => opt(id, 'tall', v) },
+    ...(q.type === 'hero' ? [] : [{ t: 'Rename…', f: () => renameDialog(q) }]),
+    { t: 'Move earlier', f: () => move(id, -1) }, { t: 'Move later', f: () => move(id, 1) },
+    { t: 'Remove from dashboard', f: () => removePanel(id) }, null, ...pageRows()];
+}
+
+// ------------------------------------------------------------ adding and removing
+const ABOUT = [
+  ['Everyday', { hero: 'The Swarm: what’s new, and ask Claude', clock: 'A big clock with the date', calendar: 'This month, with your countdowns marked', todo: 'A checklist', notes: 'A scratchpad that saves as you type', countdown: 'Days until something', apps: 'Your pinned, recent or most used apps', search: 'Search the web' }],
+  ['Outside', { weather: 'Now, rain and the next seven days', sun: 'Sunrise, sunset and daylight left', air: 'Air quality and today’s pollen', time: 'Two places and when both are up' }],
+  ['Money and markets', { market: 'Any share, index, fund or coin', fx: 'Up to three rates, with a converter', numbers: 'A strip of the numbers you follow', money: 'This month against a usual one, from Finigan', budgets: 'Each budget and its limit, from Finigan', fares: 'Fares below their usual price, from Dealer' }],
+  ['This PC and home', { pc: 'Processor, memory and disk', net: 'Speed tests over time', ports: 'Containers, and what programs are serving', security: 'What Guardian has found', modules: 'Start, stop and open your modules', lights: 'Calex and Smart Life bulbs' }],
+  ['Claude and habits', { night: 'What Night Shift is doing', claude: 'What Night Shift spends', local: 'Tokens used by local models', habits: 'Streaks from Momentum' }],
+];
+const MANY = new Set(['weather', 'market', 'fx', 'time', 'clock', 'apps', 'search', 'calendar', 'sun', 'air', 'notes', 'countdown', 'numbers']);
+const NEEDS = { finigan: 'Finigan', dealer: 'Dealer', guardian: 'Guardian', momentum: 'Momentum', nightshift: 'Night Shift' };
+function addPanel(type) {
+  const h = hidden(), o = full().filter((x) => x !== type); let id = type;
+  if (h.has(type)) h.delete(type); // the built-in one first, with whatever options it had
+  else if (MANY.has(type)) { do id = type + Math.random().toString(36).slice(2, 6); while (loc.setup.panels[id]); loc.setup.panels[id] = { ...pan(type), id, type, s: { ...pan(type).s, label: '', size: '', tall: '' }, text: '' }; }
+  else return;
+  save([...o, id], h);
+  if (id !== type) send({ t: 'panel', id, type }); // after the layout, so Orpheus sends the new order back
+  cards[id].scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' }); cards[id].classList.add('new'); setTimeout(() => cards[id]?.classList.remove('new'), 1600);
+  return id;
+}
+function removePanel(id) {
+  const q = JSON.parse(JSON.stringify(pan(id))), o = full(), was = hidden(), name = nameOf(id);
+  if (P[id]) save(o, hidden().add(id));
+  else { delete loc.setup.panels[id]; save(o.filter((x) => x !== id), hidden()); send({ t: 'unpanel', id }); }
+  toast(`${name} removed.`, 'Undo', () => {
+    if (!P[id]) loc.setup.panels[id] = q;
+    save(o, was);
+    if (!P[id]) { send({ t: 'panel', id, type: q.type }); for (const [k, v] of Object.entries(q.s)) opt(id, k, v); if (q.text) send({ t: 'note', id, text: q.text }); }
+  });
+}
+function resetPanels() { const o = full(), h = hidden(); save([], new Set()); toast('The usual panels are back. Any you added are still here.', 'Undo', () => save(o, h)); }
+function toast(text, label, f) {
+  $('toast')?.remove(); const t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.append(text);
+  if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = (e) => { e.stopPropagation(); t.remove(); f(); }; t.append(b); }
+  document.body.append(t); setTimeout(() => t.remove(), 9000);
+}
+
+// ------------------------------------------------------------ dialogs
+function dialog(title, body, ok, done, cls = '') {
+  document.querySelector('dialog')?.remove();
+  const d = document.createElement('dialog'); d.className = cls; d.setAttribute('aria-label', title);
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><div class="db">${body}</div><div class="acts">${ok ? `<button class="go" type="submit" value="ok">${esc(ok)}</button>` : ''}<button type="button" data-x>${ok ? 'Cancel' : 'Close'}</button></div></form>`;
+  document.body.append(d);
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.querySelector('form').onsubmit = (e) => { e.stopPropagation(); if (done && done(d) === false) e.preventDefault(); };
+  d.onclose = () => d.remove(); d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.showModal(); d.querySelector('input, select')?.select?.();
+  return d;
+}
+const field = (label, html) => `<label class="fd"><span>${label}</span>${html}</label>`;
+const picks = (list, cur, name) => `<select name="${name}">${list.map(([v, n]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+const val = (d, n) => d.querySelector(`[name=${n}]`).value.trim();
+const renameDialog = (q) => dialog('Rename this panel', field('Name', `<input name="n" maxlength="40" value="${esc(nameOf(q.id))}">`) + '<p class="faint">Leave it empty to go back to the usual name.</p>', 'Rename', (d) => { const n = val(d, 'n'), p = P[q.type]; opt(q.id, 'label', n === (p.name ? p.name({ ...q, s: { ...q.s, label: '' } }) : p.n) ? '' : n); });
+const eventDialog = (q) => dialog('Count down to', field('Event', `<input name="n" maxlength="80" placeholder="e.g. Flight home" value="${esc(q.s.title || '')}">`) + field('Date', `<input name="d" type="date" required value="${esc(q.s.date || '')}">`), 'Save', (d) => { if (!val(d, 'd')) return false; opt(q.id, 'title', val(d, 'n')); opt(q.id, 'date', val(d, 'd')); });
+const placesDialog = (q) => { const c = (loc.setup.cities || []).map((x) => [x.id, x.city]), [a, b] = q.places || []; dialog('Two places', field('First', picks(c, a?.id, 'a')) + field('Second', picks(c, b?.id, 'b')), 'Save', (d) => { opt(q.id, 'a', val(d, 'a')); opt(q.id, 'b', val(d, 'b')); }); };
+const pairsDialog = (q) => {
+  const c = Object.entries(CUR).map(([k, n]) => [k, `${k}, ${n}`]), ps = q.s.pairs.split(','), row = (i) => `<div class="fd2">${picks(i ? [['', 'None'], ...c] : c, ps[i]?.slice(0, 3) || '', 'a' + i)}<span>to</span>${picks(c, ps[i]?.slice(3) || 'EUR', 'b' + i)}</div>`;
+  dialog('Exchange rates', [0, 1, 2].map(row).join(''), 'Save', (d) => { const v = [0, 1, 2].map((i) => val(d, 'a' + i) + val(d, 'b' + i)).filter((x) => x.length === 6 && x.slice(0, 3) !== x.slice(3)); if (!v.length) return false; opt(q.id, 'pairs', [...new Set(v)].join()); });
+};
+let finding = null;
+function findDialog(q, pick) {
+  const d = dialog('Find a market', '<input name="q" type="search" placeholder="A company, fund, index, coin or currency" aria-label="Search markets" maxlength="60" autocomplete="off"><div class="fr" role="listbox" aria-label="Results"><span class="faint">Searches Yahoo Finance as you type.</span></div>', '', null, 'find');
+  const box = d.querySelector('input'); let due = 0;
+  finding = { d, pick: pick || ((s) => { opt(q.id, 'name', s.name); opt(q.id, 'symbol', s.symbol); }) };
+  box.oninput = () => { clearTimeout(due); due = setTimeout(() => box.value.trim().length > 1 && send({ t: 'find', q: box.value.trim() }), 350); };
+  d.querySelector('form').onsubmit = (e) => { e.preventDefault(); e.stopPropagation(); (d.querySelector('.fr button') || box).focus(); };
+}
+function found(m) {
+  const d = finding?.d; if (!d?.isConnected || d.querySelector('input').value.trim() !== m.q) return;
+  const r = d.querySelector('.fr'); r.innerHTML = !m.list ? '<span class="faint">Couldn’t reach Yahoo Finance just now.</span>' : m.list.length ? '' : '<span class="faint">Nothing found.</span>';
+  for (const s of m.list || []) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = `<b>${esc(s.name)}</b><small>${esc([s.symbol, s.kind, s.where].filter(Boolean).join(', '))}</small>`; b.onclick = () => { d.close(); finding.pick(s); }; r.append(b); }
+}
+function gallery() {
+  const off = hidden(), card1 = (type, about) => {
+    const p = P[type], miss = p.mod && !mod(p.mod), on = !off.has(type) && !miss, more = on && MANY.has(type);
+    return `<button type="button" data-add="${type}" ${on && !more ? 'disabled' : ''}><b>${p.n}</b><small>${esc(about)}</small><em>${miss ? `Needs ${NEEDS[p.mod] || p.mod}` : more ? 'Add another' : on ? 'On your dashboard' : 'Add'}</em></button>`;
+  };
+  const d = dialog('Add a widget', ABOUT.map(([g, v]) => `<h3>${g}</h3><div class="gg">${Object.entries(v).map(([t, a]) => card1(t, a)).join('')}</div>`).join('') + '<p class="faint">Right-click any panel on the dashboard to change what it shows.</p>', '', null, 'gal');
+  d.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => { const p = P[b.dataset.add]; d.close(); if (p.mod && !mod(p.mod)) return send({ t: 'addmodule' }); const id = addPanel(b.dataset.add); if (id && typeOf(id) === 'countdown' && !pan(id).s.date) eventDialog(pan(id)); }; });
+}

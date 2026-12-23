@@ -95,6 +95,10 @@ public static class ConfigService
         cfg.Dash.Hidden ??= new();
         cfg.Dash.Weather ??= new();
         cfg.Dash.Stores ??= new();
+        DashPanels.Clean(cfg.Dash);
+        cfg.Voice ??= new();
+        if (!Voice.VoiceModels.Voices.Any(v => v.Name == cfg.Voice.Voice)) cfg.Voice.Voice = Voice.VoiceModels.Voices[0].Name;
+        cfg.Voice.Speed = double.IsFinite(cfg.Voice.Speed) ? Math.Clamp(cfg.Voice.Speed, 0.8, 1.4) : 1;
         if (!DashData.Markets.Any(m => m.Symbol == cfg.Dash.Market)) cfg.Dash.Market = DashData.Markets[0].Symbol;
         if (!DashData.IsPeriod(cfg.Dash.MarketPeriod ?? "")) cfg.Dash.MarketPeriod = "1M";
         if (!DashData.IsPeriod(cfg.Dash.FxPeriod ?? "")) cfg.Dash.FxPeriod = "3M";

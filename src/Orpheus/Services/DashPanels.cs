@@ -1,0 +1,225 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Orpheus.Models;
+using Orpheus.Widgets;
+
+namespace Orpheus.Services;
+
+/// <summary>
+/// The dashboard's panels and their options. Every kind of panel has one with the same id as its type ("market"); more of
+/// the same kind get their own id ("market3f9a") and are kept in <see cref="DashSettings.Panels"/>. The page draws the
+/// right-click menus; every value it sends back is checked here before it's kept.
+/// </summary>
+public static partial class DashPanels
+{
+    public static readonly string[] Types =
+    {
+        "hero", "weather", "market", "fx", "night", "money", "pc", "todo", "fares", "habits", "claude", "time", "net", "local", "budgets",
+        "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers",
+    };
+
+    /// <summary>Panels there's only ever one of: a second would show exactly the same thing.</summary>
+    static readonly HashSet<string> Single = new() { "hero", "night", "money", "pc", "todo", "fares", "habits", "claude", "net", "local", "budgets", "security", "modules", "ports", "lights" };
+
+    public const int MaxExtra = 40;
+
+    static DashSettings Settings => ConfigService.Current.Dash;
+
+    [GeneratedRegex("^[a-z]{2,10}[a-z0-9]{0,10}$")] private static partial Regex IdRx();
+    [GeneratedRegex(@"^[A-Za-z0-9.^=\-]{1,16}$")] private static partial Regex SymbolRx();
+    [GeneratedRegex("^[A-Z]{6}(,[A-Z]{6}){0,2}$")] private static partial Regex PairsRx();
+
+    public static bool IsSymbol(string s) => SymbolRx().IsMatch(s);
+
+    static bool OneOf(string v, params string[] of) => of.Contains(v);
+    static bool Text(string v, int max) => v.Length <= max && !v.Any(char.IsControl);
+
+    /// <summary>What each option may hold. Anything not listed is refused.</summary>
+    static readonly Dictionary<string, Func<string, bool>> Rules = new()
+    {
+        ["label"] = v => Text(v, 40),
+        ["size"] = v => OneOf(v, "s", "m", "l", "f"),
+        ["tall"] = v => OneOf(v, "0", "1"),
+        ["symbol"] = IsSymbol,
+        ["name"] = v => Text(v, 60),
+        ["mp"] = DashData.IsPeriod,
+        ["fp"] = DashData.IsPeriod,
+        ["pairs"] = v => PairsRx().IsMatch(v),
+        ["conv"] = v => OneOf(v, "0", "1"),
+        ["amount"] = v => v.Length <= 14 && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out _),
+        ["a"] = v => WorldTimeWidget.Cities.Any(c => c.Id == v),
+        ["b"] = v => WorldTimeWidget.Cities.Any(c => c.Id == v),
+        ["source"] = v => OneOf(v, "favourites", "recent", "most"),
+        ["engine"] = v => SearchWidget.Engines.Any(e => e.Key == v),
+        ["title"] = v => Text(v, 80),
+        ["date"] = v => DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+        ["items"] = v => v.Split(',') is { Length: <= 6 } a && a.All(IsSymbol),
+        ["system"] = v => OneOf(v, "0", "1"),
+        ["secs"] = v => OneOf(v, "0", "1"),
+        ["h12"] = v => OneOf(v, "0", "1"),
+        ["hidedone"] = v => OneOf(v, "0", "1"),
+    };
+
+    /// <summary>Options about the panel itself, not what's in it: never shared with a widget on the Widgets page.</summary>
+    static readonly HashSet<string> OwnKeys = new() { "label", "size", "tall" };
+
+    public static string? TypeOf(string id) => Types.Contains(id) ? id : Settings.Panels.FirstOrDefault(p => p.Id == id)?.Type;
+
+    public static IEnumerable<string> Ids => Types.Concat(Settings.Panels.Select(p => p.Id).Where(i => !Types.Contains(i)));
+
+    static WidgetConfig? Own(string id) => Settings.Panels.FirstOrDefault(p => p.Id == id);
+
+    static WidgetConfig MakeOwn(string id)
+    {
+        if (Own(id) is { } o) return o;
+        var made = new WidgetConfig { Id = id, Type = TypeOf(id) ?? id };
+        Settings.Panels.Add(made);
+        return made;
+    }
+
+    /// <summary>Notes and the countdown share the Widgets page's first one, so there aren't two copies of your text.</summary>
+    static bool Shared(string id, string key) => id is "notes" or "countdown" && !OwnKeys.Contains(key);
+
+    public static string Get(string id, string key, string fallback = "")
+    {
+        var s = Shared(id, key) ? Store(id).Settings : Own(id)?.Settings;
+        return s != null && s.TryGetValue(key, out var v) && v.Length > 0 ? v : fallback;
+    }
+
+    /// <summary>Keeps one option (empty = back to the default). False if the page sent something that isn't allowed.</summary>
+    public static bool Set(string id, string key, string value)
+    {
+        if (TypeOf(id) == null || !Rules.TryGetValue(key, out var ok) || (value.Length > 0 && !ok(value))) return false;
+        Write(id, key, value);
+        return true;
+    }
+
+    static void Write(string id, string key, string value)
+    {
+        var s = Shared(id, key) ? Store(id).Settings : MakeOwn(id).Settings;
+        if (value.Length == 0) s.Remove(key); else s[key] = value;
+        ConfigService.SaveSoon();
+    }
+
+    public const int MaxNote = 100_000;
+    public static bool SetNote(string id, string text)
+    {
+        if (TypeOf(id) != "notes" || text.Length > MaxNote) return false;
+        Write(id, "text", text);
+        return true;
+    }
+
+    public static bool Add(string id, string type)
+    {
+        if (!Types.Contains(type) || Single.Contains(type) || !IdRx().IsMatch(id) || !id.StartsWith(type, StringComparison.Ordinal) ||
+            TypeOf(id) != null || Settings.Panels.Count(p => !Types.Contains(p.Id)) >= MaxExtra) return false;
+        Settings.Panels.Add(new WidgetConfig { Id = id, Type = type });
+        ConfigService.SaveSoon();
+        return true;
+    }
+
+    /// <summary>Removes an extra panel and its options. The built-in ones are only ever hidden.</summary>
+    public static void Remove(string id)
+    {
+        if (Types.Contains(id)) return;
+        if (Settings.Panels.RemoveAll(p => p.Id == id) == 0) return;
+        Settings.Order.Remove(id);
+        Settings.Hidden.Remove(id);
+        ConfigService.SaveSoon();
+    }
+
+    /// <summary>The settings a widget of this type keeps its data in: the first one on the Widgets page, or one kept for the dashboard.</summary>
+    public static WidgetConfig Store(string type)
+    {
+        if (ConfigService.Current.Widgets.FirstOrDefault(w => w.Type == type) is { } w) return w;
+        if (Settings.Stores.FirstOrDefault(s => s.Type == type) is { } s) { s.Settings ??= new(); return s; }
+        var made = new WidgetConfig { Type = type };
+        Settings.Stores.Add(made);
+        return made;
+    }
+
+    // ------------------------------------------------------------ what each panel shows
+
+    public static string Symbol(string id) => Get(id, "symbol", id == "market" ? Settings.Market : DashData.Markets[0].Symbol);
+    public static string MarketPeriod(string id) => Get(id, "mp", Settings.MarketPeriod);
+    public static string FxPeriod(string id) => Get(id, "fp", Settings.FxPeriod);
+    public static string[] Pairs(string id) => Get(id, "pairs", "GBPNZD,GBPUSD").Split(',');
+    public static string[] Numbers(string id) => Get(id, "items", "GBPNZD=X,^GSPC,GC=F").Split(',');
+
+    /// <summary>A place of the panel's own, else the one the dashboard uses.</summary>
+    public static WidgetKit.Place? Location(string id) =>
+        id != "weather" && Own(id) is { } o && WidgetKit.Read(o) is { } p ? p : DashData.Location();
+
+    static bool OwnPlace(string id) => id != "weather" && Own(id) is { } o && WidgetKit.Read(o) != null;
+
+    public static async Task<bool> PickLocation(System.Windows.Window? owner, string id)
+    {
+        if (id.Length == 0 || id == "weather" || TypeOf(id) is not ("weather" or "air" or "sun")) return await DashData.PickLocation(owner);
+        if (!await WidgetKit.PickLocation(owner, MakeOwn(id))) return false;
+        DashData.Refresh();
+        return true;
+    }
+
+    static string At(string id) => Location(id) is { } p ? string.Create(CultureInfo.InvariantCulture, $"{p.Lat:0.00},{p.Lon:0.00}") : "";
+
+    /// <summary>The data a panel reads, by its key in <see cref="DashData"/>.</summary>
+    public static IEnumerable<string> Sources(string id) => TypeOf(id) switch
+    {
+        "weather" => At(id) is { Length: > 0 } at ? new[] { OwnPlace(id) ? "w:" + at : "weather" } : [],
+        "air" => At(id) is { Length: > 0 } at ? new[] { "air:" + at } : [],
+        "sun" => At(id) is { Length: > 0 } at ? new[] { "sun:" + at } : [],
+        "market" => new[] { $"m:{Symbol(id)}:{MarketPeriod(id)}" },
+        "fx" => Pairs(id).Select(p => $"m:{p}=X:{FxPeriod(id)}"),
+        "numbers" => Numbers(id).Select(s => $"m:{s}:1M"),
+        "ports" => new[] { "ports" },
+        _ => [],
+    };
+
+    /// <summary>One panel for the page: its options (never keys or passwords: only what's in <see cref="Rules"/>) and where its data is.</summary>
+    public static object Describe(string id)
+    {
+        var type = TypeOf(id)!;
+        var s = Rules.Keys.Select(k => (k, v: Get(id, k))).Where(x => x.v.Length > 0).ToDictionary(x => x.k, x => x.v);
+        switch (type)
+        {
+            case "market": s["symbol"] = Symbol(id); s["mp"] = MarketPeriod(id); break;
+            case "fx": s["pairs"] = string.Join(",", Pairs(id)); s["fp"] = FxPeriod(id); break;
+            case "numbers": s["items"] = string.Join(",", Numbers(id)); break;
+        }
+        return new
+        {
+            id, type, s, src = Sources(id).ToArray(),
+            place = type is "weather" or "air" or "sun" ? Location(id)?.Name : null,
+            places = type == "time" ? Places(id) : null,
+            text = type == "notes" ? Get(id, "text") : null,
+        };
+    }
+
+    /// <summary>The two places in a Home and away panel (the World time widget's until changed): their offsets from UTC now.</summary>
+    public static List<object> Places(string id)
+    {
+        var w = ConfigService.Current.Widgets.FirstOrDefault(x => x.Type == "worldtime")?.Settings;
+        var ids = new[] { Get(id, "a", w?.GetValueOrDefault("b") ?? "uk"), Get(id, "b", w?.GetValueOrDefault("a") ?? "nz") };
+        var utc = DateTime.UtcNow;
+        return ids.Select(i => WorldTimeWidget.Cities.FirstOrDefault(c => c.Id == i)).Where(c => c.Id != null).Select(c =>
+        {
+            TimeZoneInfo tz;
+            try { tz = TimeZoneInfo.FindSystemTimeZoneById(c.Tz); } catch (TimeZoneNotFoundException) { tz = TimeZoneInfo.Local; }
+            return (object)new { id = c.Id, city = c.City, offset = tz.GetUtcOffset(utc).TotalMinutes };
+        }).ToList();
+    }
+
+    /// <summary>A restored or hand-edited config: drop panels and options that aren't allowed.</summary>
+    public static void Clean(DashSettings d)
+    {
+        d.Panels ??= new();
+        d.Panels.RemoveAll(p => p?.Id == null || !Types.Contains(p.Type) || (p.Id != p.Type && (!IdRx().IsMatch(p.Id) || Types.Contains(p.Id))));
+        d.Panels = d.Panels.DistinctBy(p => p.Id).ToList();
+        foreach (var p in d.Panels)
+        {
+            p.Settings ??= new();
+            foreach (var (k, v) in p.Settings.ToList())
+                if (v == null || (Rules.TryGetValue(k, out var ok) && v.Length > 0 && !ok(v))) p.Settings.Remove(k);
+        }
+    }
+}

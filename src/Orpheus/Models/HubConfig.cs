@@ -19,6 +19,7 @@ public class HubConfig
     public NotesSettings Notes { get; set; } = new();
     public LocalAiSettings LocalAi { get; set; } = new();
     public DashSettings Dash { get; set; } = new();
+    public VoiceSettings Voice { get; set; } = new();
     /// <summary>Stop a running module after this many minutes without use (0 = never). Modules set to start with Orpheus are kept running.</summary>
     public int ModuleIdleStopMinutes { get; set; }
     /// <summary>Order the sidebar's modules by how often they're opened (recent use counts more) instead of the list order.</summary>
@@ -150,8 +151,25 @@ public class DashSettings
     public string FxPeriod { get; set; } = "3M";
     /// <summary>Location set on the dashboard (lat, lon, place); empty = the Weather widget's.</summary>
     public Dictionary<string, string> Weather { get; set; } = new();
+    /// <summary>Options picked from a panel's right-click menu, and panels added beside the built-in ones (see DashPanels).</summary>
+    public List<WidgetConfig> Panels { get; set; } = new();
     /// <summary>To-dos and speed tests made on the dashboard when there's no such widget to share them with.</summary>
     public List<WidgetConfig> Stores { get; set; } = new();
+}
+
+/// <summary>Talking to Orpheus and having it talk back (see Voice/).</summary>
+public class VoiceSettings
+{
+    /// <summary>A name from VoiceModels.Voices.</summary>
+    public string Voice { get; set; } = "Maeve";
+    /// <summary>1 = normal; 0.8 to 1.4.</summary>
+    public double Speed { get; set; } = 1;
+    /// <summary>Send a spoken question once you stop talking.</summary>
+    public bool AutoSend { get; set; } = true;
+    /// <summary>Answer on the dashboard (false = open the question on the Claude page instead).</summary>
+    public bool AnswerHere { get; set; } = true;
+    /// <summary>Read answers out.</summary>
+    public bool SpeakAnswers { get; set; } = true;
 }
 
 /// <summary>The Local AI page: chat with models in Ollama on this PC.</summary>

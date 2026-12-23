@@ -8,7 +8,7 @@ namespace Orpheus.Widgets;
 
 public class SearchWidget : WidgetBase
 {
-    static readonly (string Key, string Name, string Url)[] Engines =
+    internal static readonly (string Key, string Name, string Url)[] Engines =
     {
         ("google", "Google", "https://www.google.com/search?q="),
         ("bing", "Bing", "https://www.bing.com/search?q="),

@@ -2,7 +2,8 @@
 
 A personal Windows hub (formerly MyHub): launch all your apps from one place, and keep a dashboard of mini-app widgets.
 
-Built with WPF on .NET 10. It has no third-party dependencies.
+Built with WPF on .NET 10, with no third-party .NET packages. The optional voice engine is a small Rust program packed inside
+the exe.
 
 ## Install
 
@@ -14,12 +15,16 @@ Built with WPF on .NET 10. It has no third-party dependencies.
 
 Run `scripts/install.ps1` again at any time to update the installed copy after making changes.
 
+Voice and dictation need [Rust](https://rustup.rs) and the Visual Studio C++ build tools when building (a few minutes the
+first time). Without them Orpheus still builds, and falls back to the voices and voice typing built into Windows.
+
 ## Project layout
 
 ```
 Orpheus.sln
-scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates the app icon)
+scripts/                 install.ps1, uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
+src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
 src/Orpheus/
   App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, global hotkey
   Assets/                      app icon; claude/ (chat page, xterm.js), dash/ (Dashboard and Today), notes/ (built editor) and fonts/, embedded in the exe
@@ -28,7 +33,8 @@ src/Orpheus/
   Services/                    config storage, theming, icons, launching, shortcuts, Start Menu scan, path safety
   Services/Notes/              notes: Markdown files, module inbox, Obsidian copy
   Modules/                     hub modules: manifest validation, backend process host, manager
-  Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge
+  Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge, QuickAsk (questions from the dashboard)
+  Voice/                       the voice engine's process, model downloads, dictation, text made ready for speaking
   LocalAi/                     Local AI page: Ollama client, model groups and notes, chat history, Markdown → WPF document, nightshift.exe calls
   Interop/                     Win32 calls (DWM, hotkey, system stats, shell icons, colour dialog, job object, pseudo console)
   Controls/                    GridPackPanel (widget grid), WidgetHost (widget frame), AnimatedBackground + Backgrounds/ (the generated backgrounds)
@@ -51,13 +57,24 @@ src/Orpheus/
 **Dashboard** (Ctrl+1): graphs of what's going on, arranged in rows that fill the window, from a small laptop window to an
 ultrawide. At the top is the swarm, the moving core that stands for Orpheus, beside a short summary. Panels: weather, a
 market, the pound, Night Shift, this month's spending, this PC, to-dos, flight deals, habits, Claude spend, home and away,
-internet speed, local model tokens and budgets. **Arrange** moves, hides and adds panels. Hover a graph for exact values.
+internet speed, local model tokens and budgets. Hover a graph for exact values. **Right-click a panel** (or use its ⋯) for its
+options: what it shows, width and height, name, order, removing. **Add widget** lists every panel, including
+clock, calendar, quick note, countdown, quick launch, web search, daylight, air and pollen, key numbers, lights, security,
+modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** moves and hides them by dragging.
 
 **Today** (Ctrl+7): three lists around the swarm: what needs you, what's been done for you, and a timeline of today and
 tomorrow. Both pages only *read* from your modules and never start one; a panel for a stopped module shows its last data with
-the time, and a Start button. Click the swarm to ask Claude (typing, or Windows voice typing). **Read it out** speaks the
-summary with a voice already on the PC, and the swarm moves with each word. The last data is kept in
+the time, and a Start button. The last data is kept in
 `%LOCALAPPDATA%\Orpheus\dash-cache.json`, unencrypted and on this PC only; it includes Finigan's totals and budgets.
+
+**Voice**: click the swarm on either page and talk (or type). Your words appear as you speak, the question is sent when you
+stop, and Claude's answer is written there and read aloud while the swarm moves with the sound. **Read it out** speaks the
+summary. Right-click the swarm to pick one of 15 voices and to choose whether questions send themselves, are read out, or go to the
+Claude page instead. Speech is made and recognised on this PC. The models are downloaded once, when you ask for them
+(about 65 MB for speaking, 653 MB for dictation), into `%LOCALAPPDATA%\Orpheus\voice`. The engine closes after three
+quiet minutes to free its memory. Speaking uses [Phonon](https://huggingface.co/gradium/phonon-31m-en) (Gradium, Apache 2.0) and
+dictation uses [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (NVIDIA, CC BY 4.0;
+[ONNX conversion](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) by istupakov).
 
 **Widgets** (Ctrl+8): Clock, Quick Launch, Web Search, Calendar, Weather (Open-Meteo, no key needed; background photo of the location from Wikipedia, or your own picture),
 Exchange Rates (ECB daily rates via Frankfurter, no key needed: currency pairs such as NZD → GBP with a trend line, change over 1 week to 1 year, and a converter in the Large size),
@@ -237,6 +254,11 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   the orpheus tools only pass data on to your own local modules. Files you attach are read by Claude Code, so their
   contents are part of your Claude conversation (processed by Anthropic, like anything else you share with Claude). The chat page is served
   from inside the exe and can't navigate anywhere else.
+- **The microphone is only open while you're dictating.** Sound goes to the voice engine on this PC and is never saved. The
+  words are sent to Claude when you ask a question. The voice models are pinned to one version and checked against a
+  SHA-256 before use.
+- **A question asked from the dashboard can only read.** Claude can read and search files in the chat's working folder (not
+  `.env` files) but can't edit, run commands, go online or use Orpheus's tools, so a misheard question can't do anything.
 - **Local AI stays on this PC.** Chats go only to the Ollama address in Settings and are saved in your local profile.
   Model replies are shown as text only (Markdown is turned into document text, never markup that can run), and
   links open in your browser only if they're http(s). Night Shift is called with an argument list, never through a

@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-msvc]
+# Direct3D and DirectML are linked by the ONNX runtime but never used here (it runs on the processor), so they're only loaded if asked for.
+rustflags = ["-C", "target-cpu=x86-64-v3", "-C", "link-args=/DELAYLOAD:DirectML.dll /DELAYLOAD:d3d12.dll /DELAYLOAD:dxgi.dll /DELAYLOAD:dxcore.dll delayimp.lib"]

@@ -1,0 +1,175 @@
+// Talking to the Swarm. The microphone and speakers are here; Orpheus runs the speech models (on this PC) and Claude.
+// Sound goes to Orpheus as 16 kHz pieces and comes back as words; answers go as sentences and come back as sound.
+'use strict';
+const V = () => loc.voice;
+const windowsVoice = () => 'speechSynthesis' in window && speechSynthesis.getVoices().some((v) => v.localService && /^en/i.test(v.lang));
+const canRead = () => !!V().say || windowsVoice();
+const setVoice = (key, value) => send({ t: 'voice', key, value: value === true ? '1' : value === false ? '0' : String(value) });
+const bytes = (b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+const base64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+
+// ------------------------------------------------------------ speaking
+const spk = { ctx: null, an: null, buf: null, at: 0, n: 0, cut: 0, open: new Set(), live: new Set(), more: false };
+function speaker() {
+  if (!spk.ctx) { spk.ctx = new AudioContext(); spk.an = spk.ctx.createAnalyser(); spk.an.fftSize = 1024; spk.buf = new Float32Array(1024); spk.an.connect(spk.ctx.destination); }
+  if (spk.ctx.state === 'suspended') spk.ctx.resume();
+  return spk.ctx;
+}
+/** Sentences out of growing text: what's complete, and how much of the text that covers. */
+function sentences(text, done) {
+  const o = []; let at = 0; const re = /[.!?…]+["'’”)\]]*(?=\s)|\n+/g; let m;
+  while ((m = re.exec(text))) { const end = m.index + m[0].length, s = text.slice(at, end); if (s.trim().length < 12 || /\b(e\.g|i\.e|Mr|Mrs|Dr|vs|approx)\.$/.test(s)) continue; o.push(s.trim()); at = end; }
+  if (done && text.slice(at).trim()) { o.push(text.slice(at).trim()); at = text.length; }
+  return [o, at];
+}
+function say(text) {
+  if (!/[\p{L}\p{N}]/u.test(text)) return;
+  const n = ++spk.n; spk.open.add(n);
+  if (V().say) { speaker(); return send({ t: 'say', n, text }); }
+  const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices().filter((x) => x.localService);
+  u.voice = v.find((x) => x.lang === 'en-GB') || v.find((x) => /^en/i.test(x.lang)) || null;
+  u.onstart = () => voice('talking'); u.onboundary = (e) => { if (e.name === 'word') swarm.word(text.substr(e.charIndex, e.charLength || 6)); };
+  u.onend = u.onerror = () => { spk.open.delete(n); saidAll(); };
+  speechSynthesis.speak(u);
+}
+function heardBack(m) { // a piece of speech from Orpheus
+  if (m.n <= spk.cut) return;
+  if (m.done) { spk.open.delete(m.n); if (m.error) toast(m.error); return saidAll(); }
+  const i16 = new Int16Array(bytes(m.pcm).buffer), c = speaker(), b = c.createBuffer(1, i16.length, m.rate), f = b.getChannelData(0);
+  for (let i = 0; i < i16.length; i++) f[i] = i16[i] / 32768;
+  const s = c.createBufferSource(); s.buffer = b; s.connect(spk.an);
+  spk.at = Math.max(spk.at, c.currentTime + .05); s.start(spk.at); spk.at += b.duration;
+  spk.live.add(s); s.onended = () => { spk.live.delete(s); saidAll(); };
+  voice('talking');
+}
+function saidAll() { if (st.voice === 'talking' && !spk.open.size && !spk.live.size && !spk.more) voice('idle'); }
+function hush() {
+  spk.cut = spk.n; spk.open.clear(); spk.more = false; spk.at = 0;
+  for (const s of spk.live) { s.onended = null; try { s.stop(); } catch { } } spk.live.clear();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  send({ t: 'hush' });
+  if (st.voice === 'talking') voice('idle');
+}
+/** Every frame while it talks: the Swarm moves with the sound that's playing now. */
+function hearSelf() {
+  if (st.voice !== 'talking' || !spk.live.size) { if (st.voice !== 'listening') swarm.level(0); return; }
+  spk.an.getFloatTimeDomainData(spk.buf); let s = 0; for (const x of spk.buf) s += x * x;
+  swarm.level(Math.min(1, Math.sqrt(s / spk.buf.length) * 3.8));
+}
+function read() { hush(); const text = brief().map((b) => b.filter(Boolean).join(' ')).join(' ') || 'Nothing to report yet.'; voice('talking'); for (const s of sentences(greeting() + '. ' + text, true)[0]) say(s); }
+
+// ------------------------------------------------------------ listening
+const mic = { on: false, stream: null, ctx: null, base: '', text: '', edited: false, sending: 0, note: '', out: [] };
+async function micOn() { // Orpheus is ready for sound
+  if (st.voice !== 'listening' || mic.on) return;
+  mic.on = true;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    if (!mic.on) return s.getTracks().forEach((t) => t.stop()); // changed your mind meanwhile
+    mic.stream = s; const c = mic.ctx = new AudioContext({ sampleRate: 16000 });
+    await c.audioWorklet.addModule('mic.js'); if (mic.ctx !== c) return;
+    const w = new AudioWorkletNode(c, 'mic'); c.createMediaStreamSource(s).connect(w);
+    w.port.onmessage = (e) => { if (!mic.on) return; swarm.level(Math.min(1, e.data.level * 7)); send({ t: 'mic', pcm: base64(new Uint8Array(e.data.pcm)) }); };
+    mic.note = 'Listening. Your voice stays on this PC.';
+  } catch (e) {
+    micOff('drop');
+    mic.note = e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : e.name === 'NotAllowedError' ? 'Windows isn’t letting Orpheus use the microphone. Turn on “Let desktop apps access your microphone” in Windows Settings, Privacy & security, Microphone.' : 'The microphone didn’t start. You can type instead.';
+  }
+  askInfo();
+}
+function micOff(how) {
+  if (!mic.on) return; mic.on = false; swarm.level(0);
+  mic.stream?.getTracks().forEach((t) => t.stop()); mic.ctx?.close(); mic.stream = mic.ctx = null;
+  send({ t: 'micend', how });
+}
+function talk() {
+  if (st.voice === 'talking' || st.voice === 'thinking') return quiet();
+  if (st.voice === 'listening') return $('ask')?.value.trim() ? ask() : quiet();
+  if (!loc.setup.claude) return;
+  hush(); Object.assign(mic, { base: '', text: '', edited: false, sending: 0, note: '' }); st.draft = '';
+  voice('listening'); $('ask')?.focus();
+  if (V().hear) send({ t: 'listen' }); else send({ t: 'dictate' }); // Windows' own voice typing until the better one is downloaded
+  askInfo();
+}
+const askBox = () => `<form class="ask"><div class="greet">${st.qa ? 'What else?' : 'I’m listening'}</div><textarea id="ask" placeholder="Say it or type it" aria-label="Ask Claude" maxlength="4000">${esc(st.draft || '')}</textarea><div id="askinfo" class="faint"></div><div class="acts"><button class="go" type="submit">Ask Claude</button><button type="button" data-ui="cancel">Cancel</button></div></form>`;
+function askInfo() {
+  const e = $('askinfo'); if (!e) return; const v = V();
+  const h = v.hear ? esc(mic.note || 'Getting the microphone ready…') : !v.included ? 'Using Windows voice typing.' : v.downloading === 'hear' ? `Downloading dictation: ${Math.round(v.progress * 100)}%` : `${v.error ? esc(v.error) + ' ' : ''}Better dictation runs on this PC, after a ${v.hearMb} MB download. <button type="button" class="plain act1" data-ui="get-hear">Download it</button>`;
+  if (e.__h !== h) { e.__h = h; e.innerHTML = h; }
+}
+function heard(m) {
+  if (m.error) { mic.note = m.error; askInfo(); }
+  if (mic.sending) { if (m.done) { if (m.text && !mic.edited) st.draft = (mic.base + m.text).trim(); submit(st.draft); } return; }
+  const box = $('ask'); if (!box || st.voice !== 'listening') return;
+  if (m.text !== mic.text) { mic.text = m.text; box.value = st.draft = mic.base + m.text; box.scrollTop = box.scrollHeight; }
+  if (V().autoSend && mic.text && !mic.edited && m.quiet > 2.2) ask();
+}
+document.addEventListener('input', (e) => { if (e.target.id !== 'ask') return; st.draft = e.target.value; if (mic.on) { mic.edited = true; mic.base = st.draft.trimEnd() + (st.draft.trim() ? ' ' : ''); mic.text = ''; send({ t: 'miccut' }); } });
+
+// ------------------------------------------------------------ asking, and the answer
+function ask() {
+  const v = $('ask')?.value.trim() || ''; if (mic.sending) return;
+  if (!mic.on) return v ? submit(v) : $('ask')?.focus();
+  st.draft = v; mic.sending = setTimeout(() => submit(st.draft), 3000); // Orpheus writes the last words first
+  micOff('finish'); mic.note = 'Sending…'; askInfo();
+}
+function submit(text) {
+  clearTimeout(mic.sending); mic.sending = 0; if (st.voice !== 'listening') return;
+  if (!text) { mic.note = 'I didn’t catch that. Click me to try again, or type it.'; return askInfo(); }
+  if (!V().here) { st.voice = 'idle'; cores(); return send({ t: 'ask', text }); }
+  st.qa = { q: text, a: '', said: 0, done: false }; st.voice = 'thinking'; spk.more = !!V().speak && canRead(); cores();
+  send({ t: 'ask', text, context: brief(true).map((b) => b.filter(Boolean).join(' ')).join(' ') });
+}
+function answered(m) {
+  const q = st.qa; if (!q || q.done) return;
+  if (m.text !== undefined) q.a = m.text;
+  if (m.done) { q.done = true; q.err = m.error; }
+  if (spk.more) { const [s, at] = sentences(q.a.slice(q.said), q.done); q.said += at; s.forEach(say); }
+  if (q.done) { spk.more = false; if (!spk.open.size && !spk.live.size && st.voice !== 'listening') voice('idle'); }
+  cores();
+}
+const plain = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+/g, '<br>');
+function qaBox() {
+  const q = st.qa, busy = st.voice === 'talking' || !q.done;
+  return `<p class="qq clip">${esc(q.q)}</p><div class="ans" tabindex="0" aria-live="polite">${q.a ? plain(q.a) : q.err ? '' : '<span class="sub">Thinking…</span>'}${q.err ? `<span class="warn">${esc(q.err)}</span>` : ''}</div><div class="acts">${busy ? '<button data-ui="quiet">Stop</button>' : '<button class="go" data-ui="talk">Ask more</button>'}<button data-ui="askopen">Open in Claude</button><button data-ui="forget">Close</button></div>`;
+}
+/** Stop whatever it's doing: listening, thinking or talking. An answer so far stays on screen. */
+function quiet() {
+  clearTimeout(mic.sending); mic.sending = 0; micOff('drop');
+  if (st.qa && !st.qa.done) { st.qa.done = true; send({ t: 'askstop' }); if (!st.qa.a) st.qa = null; }
+  hush(); if (st.voice !== 'idle') { st.voice = 'idle'; cores(); }
+}
+function voiceUi(k) {
+  if (k === 'cancel' || k === 'quiet' || k === 'hush') return quiet();
+  if (k === 'read') return read();
+  if (k === 'talk') return talk();
+  if (k === 'askopen') { const q = st.qa?.q || ''; quiet(); st.qa = null; cores(); return send({ t: 'askopen', text: q }); }
+  if (k === 'forget') { quiet(); st.qa = null; cores(); return send({ t: 'askforget' }); }
+  if (k === 'get-hear') return send({ t: 'download', what: 'hear' });
+}
+document.addEventListener('submit', (e) => { if (e.target.matches('.ask')) { e.preventDefault(); ask(); } });
+
+function voiceMessage(m) {
+  if (m.t === 'pcm') heardBack(m); else if (m.t === 'heard') heard(m); else if (m.t === 'answer') answered(m); else if (m.t === 'listening') micOn();
+  else if (m.t === 'sample' && V().say) { hush(); say(`Hello, I’m ${V().voice}. This is how I sound.`); }
+}
+
+// ------------------------------------------------------------ voice options
+let vd = null;
+const about = { say: ['Speaking', 'Reads answers and summaries out in a natural voice.', 'Phonon by Gradium'], hear: ['Dictation', 'Writes what you say, as you say it.', 'Parakeet by NVIDIA'] };
+function voiceBody() {
+  const v = V(), part = (k) => { const [n, a, by] = about[k], busy = v.downloading === k; return `<div class="vp"><div><b>${n}</b><small>${a} ${by}. ${v[k] ? '' : `${v[k + 'Mb']} MB to download from Hugging Face.`}</small>${busy ? `<div class="prog"><i style="width:${v.progress * 100}%"></i></div>` : ''}</div>${v[k] ? '<span class="up">Ready</span>' : busy ? '<button type="button" data-v="stop">Stop</button>' : `<button type="button" class="go" data-v="${k}" ${v.downloading ? 'disabled' : ''}>Download</button>`}</div>`; };
+  if (!v.included) return '<p class="sub">This copy of Orpheus was built without its own voice, so it uses the Windows voice and Windows voice typing. scripts/build-voice.ps1 adds it.</p>';
+  return `${part('say')}${part('hear')}${v.error ? `<p class="warn">${esc(v.error)}</p>` : ''}<p class="faint">Both run on this PC. Your voice is never saved or sent anywhere; the words you ask go to Claude.</p>` +
+    (v.say ? `<h3>Voice</h3><div class="vs">${v.voices.map((x) => `<button type="button" data-v="voice" data-n="${esc(x.name)}" class="${x.name === v.voice ? 'on' : ''}" aria-pressed="${x.name === v.voice}"><b>${esc(x.name)}</b><small>${esc(x.about)}</small></button>`).join('')}</div><div class="mc"><span>Speed</span>${[[.85, 'Slower'], [1, 'Normal'], [1.15, 'Faster'], [1.3, 'Fastest']].map(([s, n]) => `<button type="button" data-v="speed" data-n="${s}" class="${Math.abs(v.speed - s) < .01 ? 'on' : ''}">${n}</button>`).join('')}</div>` : '');
+}
+function voiceState() {
+  if (vd?.isConnected) { const b = vd.querySelector('.db'), h = voiceBody(); if (b.__h !== h) { b.__h = h; const y = b.scrollTop; b.innerHTML = h; b.scrollTop = y; } }
+  askInfo();
+  if (V().say && !spk.warm && st.voice === 'listening') { spk.warm = 1; send({ t: 'warm' }); }
+}
+function voiceDialog() {
+  vd = dialog('Voice and dictation', voiceBody(), '', null, 'vox');
+  vd.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (!b) return; const k = b.dataset.v; if (k === 'stop') send({ t: 'nodownload' }); else if (k === 'voice' || k === 'speed') { speaker(); setVoice(k, b.dataset.n); } else send({ t: 'download', what: k }); });
+  vd.addEventListener('close', hush);
+}

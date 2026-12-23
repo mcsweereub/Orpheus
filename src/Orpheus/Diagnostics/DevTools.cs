@@ -289,7 +289,13 @@ public static class DevTools
             Render(w, Path.Combine(dir, page + ".png"));
         }
 
-        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") == "1") { await DashTest(w, dir); Application.Current.Shutdown(); return; }
+        // "1" = panels and their menus, "looks" = every theme and font set, "voice" = speaking, dictation and answers.
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
+        {
+            if (part == "voice") await VoiceTest(w, dir); else await DashTest(w, dir, looks: part == "looks");
+            Application.Current.Shutdown();
+            return;
+        }
         // The Dashboard and Today are web pages, so they need a screen capture, and time to fetch and draw.
         foreach (var page in new[] { "Dashboard", "Today" })
         {
@@ -622,7 +628,7 @@ public static class DevTools
     /// menu's rows, and its Settings section. Night Shift is pretended to be installed (never run) so its buttons show.
     /// </summary>
     /// <summary>ORPHEUS_TEST_DASH=1: clicks through the Dashboard and Today in the real window and checks what was saved.</summary>
-    static async Task DashTest(MainWindow w, string dir)
+    static async Task DashTest(MainWindow w, string dir, bool looks)
     {
         var log = new List<string>();
         void Check(bool ok, string what) => log.Add($"{(ok ? "pass" : "FAIL")}  {what}");
@@ -636,12 +642,13 @@ public static class DevTools
             await v.TestScript("window.__errs=[];addEventListener('error',e=>__errs.push(e.message));{const c=console.error;console.error=(...a)=>{__errs.push(a.join(' '));c(...a)}};draw()");
             log.Add("panels: " + await v.TestScript("[...document.querySelectorAll('#dashboard .card')].filter(c=>!c.hidden).map(c=>c.dataset.id+(c.querySelector('[data-c] svg')?'*':'')).join(' ')") + "  (* has a graph)");
             log.Add("fonts: " + await v.TestScript("[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family+' '+f.weight).join(', ')"));
+            if (looks) { await LooksTest(w, dir, v, log, Check); return; }
             CaptureScreen(w, Path.Combine(dir, "Dashboard.png"));
 
             const string click = "((q,t)=>{const b=[...document.querySelectorAll(q)].find(b=>!t||b.textContent.trim()===t);b&&b.click();return !!b})";
             Check(await v.TestScript(click + "('.w-market button','1Y')") == "true" || await v.TestScript(click + "('.card button','1Y')") == "true", "found a period button");
             await Task.Delay(2500);
-            Check(set.MarketPeriod == "1Y" || set.FxPeriod == "1Y", "the period picked is saved");
+            Check(DashPanels.MarketPeriod("market") == "1Y" || DashPanels.FxPeriod("fx") == "1Y", "the period picked is saved");
             await v.TestScript("$('newtodo').value='Test <b>item</b>';$('newtodo').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
             await Task.Delay(700);
             Check((await v.TestScript("document.querySelector('.w-todo').textContent")).Contains("Test"), "a to-do can be added");
@@ -665,10 +672,159 @@ public static class DevTools
             await Task.Delay(3000);
             CaptureScreen(w, Path.Combine(dir, "Today.png"));
             Check(await v.TestScript("!$('today').hidden && $('dashboard').hidden") == "true", "Today shows in the same page");
-            await v.TestScript("voice('talking');swarm.word('hello')");
+            w.Navigate("Dashboard");
+            await Task.Delay(1200);
+
+            // Right-click menus, the gallery and every kind of panel.
+            await v.TestClick(".w-market .head h2, .w-market .head select", "right");
             await Task.Delay(400);
-            CaptureScreen(w, Path.Combine(dir, "Today-talking.png"));
-            await v.TestScript("voice('idle')");
+            Check(await v.TestScript("!!$('menu')&&$('menu').textContent.includes('Find another')") == "true", "right-clicking Markets opens its options");
+            await v.TestPicture(Path.Combine(dir, "Menu-market.png"));
+            await v.TestScript("[...$('menu').querySelectorAll('.mi')].find(b=>b.textContent==='Gold').click()");
+            await Task.Delay(2500);
+            Check(DashPanels.Symbol("market") == "GC=F" && await v.TestScript("!!cards.market.querySelector('[data-c] svg')") == "true", "the market can be changed, and its graph is fetched");
+            var all = await v.TestScript("Object.keys(P).filter(t=>MANY.has(t)||P[t].off).map(t=>{const p=P[t];if(p.mod&&!mod(p.mod))return t+':needs module';const id=addPanel(t);return t+':'+(id||'already there')}).join(' ')");
+            log.Add("added: " + all);
+            await Task.Delay(1500);
+            // A real town (London), so the outdoor panels fetch and draw.
+            (set.Weather["lat"], set.Weather["lon"], set.Weather["place"]) = ("51.51", "-0.13", "London, GB");
+            v.Reload();
+            await v.TestScript("opt('fx','conv','1');opt('countdown','title','Trip');opt('countdown','date','2027-02-01');opt('clock','secs','1');opt('market','size','l');opt('market','label','My gold');");
+            await Task.Delay(5000);
+            log.Add("panels now: " + await v.TestScript("visible().map(i=>i+(cards[i].querySelector('.none')?'('+cards[i].querySelector('.none').textContent.slice(0,40)+')':'')).join(', ')"));
+            int extra = set.Panels.Count(p => !DashPanels.Types.Contains(p.Id));
+            Check(extra >= 4, $"second copies are saved ({extra})");
+            Check(set.Order.Count > 25 && set.Panels.All(p => set.Order.Contains(p.Id)), "and have their place in the order");
+            Check(await v.TestScript("cards.market.querySelector('h2')?.textContent") == "\"My gold\"", "a panel can be renamed");
+            Check(await v.TestScript("/\\d:\\d\\d:\\d\\d/.test(cards.clock.textContent)") == "true", "the clock shows seconds when asked");
+            await v.TestScript("{const t=cards.notes.querySelector('textarea');t.focus();t.value='Kept <b>';t.dispatchEvent(new Event('input',{bubbles:true}))}");
+            await Task.Delay(1000);
+            Check(DashPanels.Store("notes").Settings.GetValueOrDefault("text") == "Kept <b>", "a note is saved with the Widgets page's");
+            var second = set.Panels.First(p => p.Type == "market" && p.Id != "market").Id;
+            await v.TestScript($"opt('{second}','symbol','BTC-USD');opt('{second}','symbol','not a symbol!');opt('{second}','nonsense','1');opt('nothere','size','l')");
+            await Task.Delay(600);
+            var kept = set.Panels.First(p => p.Id == second).Settings;
+            Check(kept.GetValueOrDefault("symbol") == "BTC-USD" && !kept.ContainsKey("nonsense") && set.Panels.All(p => p.Id != "nothere"), "only allowed options are kept");
+            await v.TestScript($"removePanel('{second}')");
+            await Task.Delay(500);
+            bool gone = set.Panels.All(p => p.Id != second);
+            await v.TestScript("document.querySelector('#toast button').click()");
+            await Task.Delay(700);
+            Check(gone && set.Panels.FirstOrDefault(p => p.Id == second)?.Settings.GetValueOrDefault("symbol") == "BTC-USD", "removing a panel can be undone, options and all");
+            Check((await v.TestScript("JSON.stringify(loc)")).Contains("lights") && !(await v.TestScript("JSON.stringify(loc.lights||{})")).Contains("key", StringComparison.OrdinalIgnoreCase), "no light keys reach the page");
+            var found = await DashData.FindSymbols("vanguard s&p 500");
+            Check(found is { Count: > 0 }, $"markets can be found by name ({found?.Count})");
+            Check(await v.TestScript("['weather','sun','air'].every(i=>cards[i].querySelector('[data-c] svg'))") == "true", "weather, daylight and air draw for a real town: " + await v.TestScript("['sun','air'].map(i=>cards[i].querySelector('.body').innerText.replace(/\\s+/g,' ')).join(' / ')"));
+            for (int i = 0; i < 5; i++)
+            {
+                await v.TestScript($"scrollTo(0,{i * 850})");
+                await Task.Delay(350);
+                await v.TestPicture(Path.Combine(dir, $"All-{i}.png"));
+            }
+            log.Add("cut-off labels: " + await v.TestScript(CutOff));
+            await v.TestScript("scrollTo(0,0);gallery()");
+            await Task.Delay(500);
+            await v.TestPicture(Path.Combine(dir, "Gallery.png"));
+            await v.TestScript("document.querySelector('dialog').close()");
+            await v.TestClick("#tools");
+            w.Navigate("Widgets");
+            await Task.Delay(1200);
+            Check(FindAll<Widgets.NotesWidget>(w).Select(n => FindAll<System.Windows.Controls.TextBox>(n).FirstOrDefault()?.Text).FirstOrDefault() is null or "Kept <b>", "the Widgets page shows the same note");
+            w.Navigate("Settings");
+            await Task.Delay(1200);
+            Render(w, Path.Combine(dir, "Settings.png"));
+            log.Add("page errors: " + await v.TestScript("__errs.join(' | ')"));
+        }
+        catch (Exception ex) { log.Add("FAILED: " + ex); }
+        finally { File.WriteAllLines(Path.Combine(dir, "dash.txt"), log); }
+    }
+
+    const string CutOff = "[...document.querySelectorAll('.card:not([hidden]) svg')].flatMap(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].filter(t=>{const b=t.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(t=>s.closest('.card').dataset.id+':'+t.textContent)}).join(', ')";
+
+    /// <summary>
+    /// The voice, end to end: speak a sentence, dictate it back, then ask Claude in the page through a pretend microphone (run
+    /// with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--use-fake-device-for-media-stream --use-file-for-fake-audio-capture=... --mute-audio").
+    /// </summary>
+    static async Task VoiceTest(MainWindow w, string dir)
+    {
+        var log = new List<string>();
+        void Check(bool ok, string what) => log.Add($"{(ok ? "pass" : "FAIL")}  {what}");
+        try
+        {
+            Check(Voice.VoiceEngine.Included && Voice.VoiceModels.Ready("say") && Voice.VoiceModels.Ready("hear"), "the engine and both models are here");
+            Check(Voice.SpeechText.ForSpeaking("## Hi\n- **£5.50** and 50p, see [this](https://a.b/c) at 8°C") == "Hi 5 pounds 50 and 50 pence, see this at 8 degrees", "text is made speakable: " + Voice.SpeechText.ForSpeaking("## Hi\n- **£5.50** and 50p, see [this](https://a.b/c) at 8°C"));
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            long first = 0;
+            int rate = 0;
+            var pcm = new List<byte>();
+            var said = new TaskCompletionSource<string?>();
+            Voice.VoiceEngine.Say("It is raining in London this evening. Remind me to check the merge in program dot c s.", c =>
+            {
+                if (c.Pcm != null) { if (first == 0) first = sw.ElapsedMilliseconds; rate = c.Rate; pcm.AddRange(Convert.FromBase64String(c.Pcm)); }
+                if (c.Done) said.TrySetResult(c.Error);
+            });
+            var error = await said.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Check(error == null && pcm.Count > 48000, $"spoke: first sound {first} ms after a cold start, {pcm.Count / 2.0 / rate:F1} s of speech in {sw.ElapsedMilliseconds} ms {error}");
+            // Back to 16 kHz, in tenths of a second, with quiet between, as the page sends it.
+            var bytes = pcm.ToArray();
+            int n = (int)(bytes.Length / 2 * 16000L / rate);
+            var at16 = new byte[n * 2];
+            for (int i = 0; i < n; i++) BitConverter.TryWriteBytes(at16.AsSpan(i * 2), BitConverter.ToInt16(bytes, (int)Math.Min(bytes.Length / 2 - 1, i * (long)rate / 16000) * 2));
+            string heard = "";
+            int live = 0;
+            var d = new Voice.Dictation(p => Voice.VoiceEngine.Hear(p), (t, quiet, done) => { if (t != heard && !done) live++; heard = t; });
+            foreach (var piece in at16.Chunk(3200).Concat(Enumerable.Repeat(new byte[3200], 12))) { d.Add(piece); await Task.Delay(100); }
+            await d.Finish();
+            Check(heard.Contains("raining in London") && heard.Contains("Program.cs"), $"dictated live ({live} updates): {heard}");
+            log.Add($"engine memory: {System.Diagnostics.Process.GetProcessesByName("orpheus-voice").Select(p => p.WorkingSet64 / 1048576).DefaultIfEmpty().Max()} MB");
+
+            w.Navigate("Dashboard");
+            await Task.Delay(6000);
+            var v = FindAll<Views.Pages.DashView>(w).First();
+            await v.TestScript("window.__errs=[];window.__lv=0;addEventListener('error',e=>__errs.push(e.message));{const c=console.error;console.error=(...a)=>{__errs.push(a.join(' '));c(...a)}};{const l=swarm.level;swarm.level=x=>{if(st.voice==='talking')__lv=Math.max(__lv,x);l(x)}}");
+            await v.TestClick("[data-ui=read]");
+            await Task.Delay(2500);
+            Check(await v.TestScript("st.voice==='talking'&&__lv>.1") == "true", "Read it out talks, and the Swarm moves with the sound: " + await v.TestScript("st.voice+' '+__lv.toFixed(2)"));
+            await v.TestPicture(Path.Combine(dir, "Voice-talking.png"));
+            await v.TestClick("[data-ui=hush]");
+            await Task.Delay(300);
+            Check(await v.TestScript("st.voice") == "\"idle\"", "Stop stops it");
+            await v.TestScript("voiceDialog()");
+            await Task.Delay(500);
+            await v.TestPicture(Path.Combine(dir, "Voice-options.png"));
+            await v.TestScript("document.querySelector('dialog').close()");
+
+            await v.TestScript("__lv=0");
+            await v.TestClick(".w-hero canvas");
+            string box = "";
+            for (int i = 0; i < 24 && await v.TestScript("st.voice") == "\"listening\""; i++)
+            {
+                await Task.Delay(500);
+                if (await v.TestScript("$('ask')?.value||''") is { Length: > 2 } t) box = t;
+                if (i == 6) await v.TestPicture(Path.Combine(dir, "Voice-listening.png"));
+            }
+            Check(box.Length > 4, "the page heard: " + box + "  (" + await v.TestScript("mic.note") + ")");
+            Check(await v.TestScript("st.voice") is "\"thinking\"" or "\"talking\"", "it was sent by itself once the talking stopped");
+            await v.TestPicture(Path.Combine(dir, "Voice-thinking.png"));
+            sw.Restart();
+            long talks = 0;
+            for (int i = 0; i < 160 && await v.TestScript("st.voice==='idle'") != "true"; i++) { await Task.Delay(250); if (talks == 0 && await v.TestScript("st.voice==='talking'") == "true") { talks = sw.ElapsedMilliseconds; await v.TestPicture(Path.Combine(dir, "Voice-answer.png")); } }
+            Check(await v.TestScript("!!st.qa?.a&&!st.qa.err&&__lv>.1") == "true", $"Claude answered aloud (first sound after {talks / 1000.0:F1} s): " + await v.TestScript("st.qa?.a+' '+(st.qa?.err||'')"));
+            Check(await v.TestScript("mic.on===false&&mic.stream===null") == "true", "the microphone is off again");
+            Voice.VoiceEngine.Stop();
+            await Task.Delay(500);
+            Check(!Voice.VoiceEngine.Running, "the engine closes and gives its memory back");
+            log.Add("page errors: " + await v.TestScript("__errs.join(' | ')"));
+        }
+        catch (Exception ex) { log.Add("FAILED: " + ex); }
+        finally { File.WriteAllLines(Path.Combine(dir, "voice.txt"), log); }
+    }
+
+    static async Task LooksTest(MainWindow w, string dir, Views.Pages.DashView v, List<string> log, Action<bool, string> Check)
+    {
+        {
+            w.Navigate("Today");
+            await Task.Delay(1500);
             var was = ConfigService.Current.Theme.Clone();
             foreach (var preset in ThemePresets.All)
             {
@@ -688,18 +844,10 @@ public static class DevTools
                 w.Navigate("Dashboard");
                 await Task.Delay(1300);
                 CaptureScreen(w, Path.Combine(dir, $"Fonts-{pair.Name}.png"));
-                log.Add($"{pair.Name}: cut-off labels " + await v.TestScript("[...document.querySelectorAll('.card:not([hidden]) svg')].flatMap(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].filter(t=>{const b=t.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(t=>s.closest('.card').dataset.id+':'+t.textContent)}).join(', ')"));
+                log.Add($"{pair.Name}: cut-off labels " + await v.TestScript(CutOff));
             }
-            w.Navigate("Settings");
-            await Task.Delay(1200);
-            Render(w, Path.Combine(dir, "Settings.png"));
-            if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault() is { } sv)
-                foreach (var sc in FindAll<System.Windows.Controls.ScrollViewer>(sv).Take(1))
-                    for (int i = 1; i < 5; i++) { sc.ScrollToVerticalOffset(i * 560); await Task.Delay(300); Render(w, Path.Combine(dir, $"Settings-{i}.png")); }
-            log.Add("page errors: " + await v.TestScript("__errs.join(' | ')"));
         }
-        catch (Exception ex) { log.Add("FAILED: " + ex); }
-        File.WriteAllLines(Path.Combine(dir, "dash.txt"), log);
+        log.Add("page errors: " + await v.TestScript("__errs.join(' | ')"));
     }
 
     static async Task CaptureLocalAi(MainWindow w, string dir)

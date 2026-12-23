@@ -1,0 +1,20 @@
+[package]
+name = "orpheus-voice"
+version = "1.0.0"
+edition = "2024"
+description = "Orpheus's voice: speaks with Phonon and listens with Parakeet, on this PC. Run by Orpheus.exe over stdin/stdout."
+publish = false
+
+[dependencies]
+ptts = { version = "=0.10.0", features = ["hf"] }
+transcribe-rs = { version = "=0.3.12", default-features = false, features = ["onnx"] }
+xn = "=0.2.16"
+ort = "=2.0.0-rc.12"
+serde_json = "1"
+base64 = "0.22"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 4
+panic = "unwind"

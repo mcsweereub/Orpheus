@@ -1,5 +1,5 @@
 // The Swarm: Orpheus's core, a live cloud of particles. No per-point sorting or colour strings, so it stays cheap.
-// makeSwarm() returns { draw(canvas, dt, voice, look), word(text), level(v) }. voice is 'idle', 'listening' or 'talking'.
+// makeSwarm() returns { draw(canvas, dt, voice, look), word(text), level(v) }. voice is 'idle', 'listening', 'thinking' or 'talking'.
 // While talking, word() makes it move with each syllable of a word as it's spoken; level(0..1) drives it from real audio.
 'use strict';
 const TAU = 6.28319;
@@ -53,8 +53,8 @@ function makeSwarm() {
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const cx = w * +cv.dataset.cx, cy = h * +cv.dataset.cy, R = Math.min(h * +cv.dataset.rh, w * +cv.dataset.rw);
     const { c1, c2, light } = look, hot = light ? mixv(c1, [0, 0, 0], .25) : [255, 243, 230];
-    S.t += dt; S.e += ((voice === 'listening' ? 1 : 0) - S.e) * Math.min(1, dt * 3);
-    const want = voice === 'talking' ? loud() : 0;
+    S.t += dt; S.e += ((voice === 'listening' ? 1 : voice === 'thinking' ? .55 : 0) - S.e) * Math.min(1, dt * 3);
+    const want = voice === 'talking' ? loud() : voice === 'listening' ? S.ext * .45 : 0; // it stirs with your voice too
     S.acc += dt;
     while (S.acc > 1 / 90) { S.acc -= 1 / 90; S.lvl += (want - S.lvl) * (want > S.lvl ? .22 : .08); S.body += (want - S.body) * .031; hist.copyWithin(1, 0); hist[0] = S.lvl; }
     S.hop += dt; const hl = .55 - .15 * S.e; while (S.hop > hl) { S.hop -= hl; think(Math.round(6 + 5 * S.e)); }

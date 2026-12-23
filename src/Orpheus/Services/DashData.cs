@@ -49,6 +49,7 @@ public static class DashData
         ("habitsToday", "momentum", "/api/today", n => Pick(n, "due", "done")),
         ("deals", "dealer", "/api/deals?show=rated&sort=score", n => n["deals"] is JsonArray a ? new JsonArray(a.Take(6).Select(d => Pick(d!, "destination", "origin_airport", "price", "currency", "baseline", "discount", "grade", "depart_date", "return_date")).ToArray()) : null),
         ("cards", "scholar", "/api/today", n => Pick(n, "cards")),
+        ("security", "guardian", "/api/status", Security),
     };
 
     static JsonNode? Pick(JsonNode n, params string[] keys)
@@ -59,12 +60,11 @@ public static class DashData
         return r;
     }
 
-    /// <summary>Yahoo Finance symbols the page may ask for (it can't make Orpheus fetch anything else).</summary>
+    /// <summary>The markets offered straight away; any other Yahoo Finance symbol can be found from a Markets panel's menu.</summary>
     public static readonly (string Symbol, string Name)[] Markets =
     {
         ("^GSPC", "S&P 500"), ("^FTSE", "FTSE 100"), ("^IXIC", "Nasdaq"), ("GC=F", "Gold"), ("BTC-USD", "Bitcoin"),
     };
-    public static readonly string[] Currencies = { "GBPNZD=X", "GBPUSD=X" };
     static readonly Dictionary<string, (string Range, string Interval)> Periods = new()
     {
         ["1D"] = ("1d", "15m"), ["1W"] = ("5d", "60m"), ["1M"] = ("1mo", "1d"), ["3M"] = ("3mo", "1d"), ["1Y"] = ("1y", "1wk"), ["5Y"] = ("5y", "1mo"),
@@ -75,17 +75,68 @@ public static class DashData
     public static void Refresh(bool now = false)
     {
         Load();
-        if (Location() != null) _ = Fetch("weather", TimeSpan.FromMinutes(20), Weather, now);
-        _ = Market(Settings.Market, Settings.MarketPeriod, now);
-        foreach (var c in Currencies) _ = Market(c, Settings.FxPeriod, now);
+        if (Location() is { } home) _ = Fetch("weather", TimeSpan.FromMinutes(20), () => Weather(home, main: true), now);
+        foreach (var id in Shown)
+            foreach (var key in DashPanels.Sources(id)) FetchFor(id, key, now);
         if (NightShiftCli.FindExe() != null) _ = Fetch("jobs", TimeSpan.FromSeconds(60), Jobs, now);
         foreach (var (key, module, path, trim) in ModuleSources)
             if (ModuleManager.Find(module) is { State: ModuleState.Running } host)
                 _ = Fetch(key, TimeSpan.FromMinutes(2), async () => JsonNode.Parse(await ModuleApi.GetAsync(host, path)) is { } n ? trim(n) : null, now);
     }
 
-    static Task Market(string symbol, string period, bool now) =>
-        Fetch($"m:{symbol}:{period}", TimeSpan.FromMinutes(period == "1D" ? 3 : 15), () => Yahoo(symbol, period), now);
+    /// <summary>The panels on screen, as the page last said: only their data is fetched.</summary>
+    public static IReadOnlyList<string> Shown { get; set; } = [];
+
+    static void FetchFor(string id, string key, bool now)
+    {
+        if (key.StartsWith("m:"))
+        {
+            int cut = key.LastIndexOf(':');
+            string symbol = key[2..cut], period = key[(cut + 1)..];
+            _ = Fetch(key, TimeSpan.FromMinutes(period == "1D" ? 3 : 15), () => Yahoo(symbol, period), now);
+        }
+        else if (key == "ports") _ = Fetch(key, TimeSpan.FromSeconds(15), () => PortsWidget.Snapshot(DashPanels.Get("ports", "system") == "1"), now);
+        else if (DashPanels.Location(id) is { } p)
+        {
+            if (key.StartsWith("w:")) _ = Fetch(key, TimeSpan.FromMinutes(20), () => Weather(p, main: false), now);
+            else if (key.StartsWith("air:")) _ = Fetch(key, TimeSpan.FromMinutes(45), () => AirQualityWidget.Read(p), now);
+            else if (key.StartsWith("sun:")) _ = Fetch(key, TimeSpan.FromMinutes(30), () => Task.FromResult<JsonNode?>(SunWidget.Read(p)), now);
+        }
+    }
+
+    /// <summary>Looks a company, fund, index or currency up by name (Yahoo Finance), for "Find another" in a Markets panel's menu.</summary>
+    public static async Task<List<object>?> FindSymbols(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(await WidgetKit.Web.GetStringAsync($"https://query1.finance.yahoo.com/v1/finance/search?quotesCount=8&newsCount=0&q={Uri.EscapeDataString(text)}"));
+            static string S(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            return doc.RootElement.GetProperty("quotes").EnumerateArray()
+                .Select(q => (Symbol: S(q, "symbol"), Name: S(q, "shortname") is { Length: > 0 } n ? n : S(q, "longname"), Where: S(q, "exchDisp"), Kind: S(q, "typeDisp")))
+                .Where(q => DashPanels.IsSymbol(q.Symbol)).Select(q => (object)new { symbol = q.Symbol, name = q.Name.Length > 0 ? q.Name : q.Symbol, where = q.Where, kind = q.Kind }).ToList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
+    }
+
+    /// <summary>Guardian's findings, worst first, in the words the Security widget uses.</summary>
+    static JsonNode? Security(JsonNode n)
+    {
+        int I(string part, string name) => (int?)(double?)(n[part] as JsonObject)?[name] ?? 0;
+        var lines = new List<(string Level, string Text)>();
+        void Add(string level, int count, string one, string many) { if (count > 0) lines.Add((level, $"{count} {(count == 1 ? one : many)}")); }
+        Add("bad", I("files", "danger"), "dangerous download", "dangerous downloads");
+        Add("warn", I("files", "caution"), "download to check", "downloads to check");
+        Add("warn", I("startup", "new"), "new startup item", "new startup items");
+        Add("warn", I("code", "high"), "high-risk code finding", "high-risk code findings");
+        if (n["security"]?["items"] is JsonArray items)
+            foreach (var i in items)
+                if ((string?)i?["level"] is "bad" or "warn") lines.Add(((string)i!["level"]!, $"{i["title"]}: {i["detail"]}"));
+        return new JsonObject
+        {
+            ["level"] = (string?)n["summary"]?["level"] ?? "unknown",
+            ["lines"] = new JsonArray(lines.OrderBy(l => l.Level == "bad" ? 0 : 1).Take(12).Select(l => (JsonNode)new JsonObject { ["level"] = l.Level, ["text"] = l.Text }).ToArray()),
+        };
+    }
 
     static async Task Fetch(string key, TimeSpan every, Func<Task<JsonNode?>> get, bool now)
     {
@@ -119,15 +170,14 @@ public static class DashData
         return true;
     }
 
-    static async Task<JsonNode?> Weather()
+    static async Task<JsonNode?> Weather(WidgetKit.Place p, bool main)
     {
-        if (Location() is not { } p) return null;
         string N(double v) => v.ToString(CultureInfo.InvariantCulture);
         var n = JsonNode.Parse(await WidgetKit.Web.GetStringAsync(
             $"https://api.open-meteo.com/v1/forecast?latitude={N(p.Lat)}&longitude={N(p.Lon)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
             "&hourly=temperature_2m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7"));
         if (n?["current"] is not JsonObject cur) return null;
-        Controls.Backgrounds.WeatherNow.Set(cur["weather_code"]!.GetValue<int>(), cur["is_day"]?.GetValue<int>() != 0, cur["wind_speed_10m"]!.GetValue<double>());
+        if (main) Controls.Backgrounds.WeatherNow.Set(cur["weather_code"]!.GetValue<int>(), cur["is_day"]?.GetValue<int>() != 0, cur["wind_speed_10m"]!.GetValue<double>());
         var r = Pick(n, "current", "daily")!;
         // Only today and tomorrow are drawn hour by hour.
         r["hourly"] = new JsonObject
@@ -227,8 +277,7 @@ public static class DashData
         yield return "weather";
         yield return "jobs";
         yield return "pc";
-        yield return $"m:{Settings.Market}:{Settings.MarketPeriod}";
-        foreach (var c in Currencies) yield return $"m:{c}:{Settings.FxPeriod}";
+        foreach (var k in Shown.SelectMany(DashPanels.Sources).Distinct()) if (k != "weather") yield return k;
         foreach (var s in ModuleSources) yield return s.Key;
     }
 
@@ -262,6 +311,8 @@ public static class DashData
         if (!_loaded) return;
         try
         {
+            // Markets and places looked at once don't stay for ever.
+            foreach (var k in _cache.Where(e => e.Key.Contains(':') && DateTime.Now - e.Value.At > TimeSpan.FromDays(14)).Select(e => e.Key).ToList()) _cache.Remove(k);
             Directory.CreateDirectory(ConfigService.LocalDataDir);
             File.WriteAllText(CachePath + ".tmp", JsonSerializer.Serialize(_cache));
             File.Move(CachePath + ".tmp", CachePath, true);

@@ -6,3 +6,7 @@ publish/
 
 # Night Shift jobs keep test data and screenshots here
 .scratch/
+
+# The voice engine (scripts/build-voice.ps1)
+src/voice-engine/target/
+src/voice-engine/dist/

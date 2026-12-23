@@ -18,7 +18,7 @@ namespace Orpheus.Views.Pages;
 /// It only shows what <see cref="DashData"/> hands it and asks for a short list of things (open a page, start a module, tick
 /// a to-do, change a period...), each checked here. Modules keep their own pages; nothing is edited in them from here.
 /// </summary>
-public sealed class DashView : UserControl
+public sealed partial class DashView : UserControl
 {
     const string Origin = "https://orpheus-dash.local/";
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -48,6 +48,7 @@ public sealed class DashView : UserControl
         DashData.Changed += key => PostSource(key);
         NotificationCenter.Changed += () => Dispatcher.BeginInvoke(() => PostLocal("notes"));
         ModuleManager.ModulesChanged += () => { Hook(); PostLocal("modules"); };
+        ConfigService.AppsChanged += () => Dispatcher.BeginInvoke(() => { if (Showing) PostLocal("apps"); });
         Hook();
         _tick.Tick += (_, _) => { if (Showing) DashData.Refresh(); };
         IsVisibleChanged += (_, _) => UpdateShowing();
@@ -62,6 +63,8 @@ public sealed class DashView : UserControl
         _tick.IsEnabled = Showing;
         Post(new { t = "showing", on = Showing }); // the core stops drawing while nobody can see it
         if (Showing && _ready) { DashData.Refresh(); PostLocals(); }
+        UpdateLights();
+        if (!Showing) { Quieten(); RefreshWidgets(); }
     }
 
     readonly HashSet<ModuleHost> _hooked = new();
@@ -137,8 +140,14 @@ public sealed class DashView : UserControl
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Origin, StringComparison.Ordinal)) e.Cancel = true; };
         core.FrameNavigationStarting += (_, e) => e.Cancel = true;
         core.NewWindowRequested += (_, e) => e.Handled = true;
-        core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
-        core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() => { _ready = false; core.Reload(); });
+        // The microphone, only for this page, only between a click on the Swarm and the end of that question. Nothing else, ever.
+        core.PermissionRequested += (_, e) =>
+        {
+            e.State = e.PermissionKind == CoreWebView2PermissionKind.Microphone && _micAllowed && e.Uri.StartsWith(Origin, StringComparison.Ordinal)
+                ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            e.SavesInProfile = false;
+        };
+        core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() => { _ready = false; Quieten(); core.Reload(); });
     }
 
     // ------------------------------------------------------------ to the page
@@ -162,7 +171,7 @@ public sealed class DashView : UserControl
 
     void PostLocals()
     {
-        foreach (var k in new[] { "setup", "modules", "todo", "events", "notes", "places", "speed" }) PostLocal(k);
+        foreach (var k in new[] { "setup", "modules", "todo", "events", "notes", "places", "speed", "voice" }) PostLocal(k);
     }
 
     /// <summary>Things Orpheus already knows, no fetching needed.</summary>
@@ -174,58 +183,39 @@ public sealed class DashView : UserControl
             "setup" => new
             {
                 name = ConfigService.Current.DisplayName, order = Settings.Order, hidden = Settings.Hidden,
-                market = Settings.Market, mp = Settings.MarketPeriod, fp = Settings.FxPeriod,
+                panels = DashPanels.Ids.Select(DashPanels.Describe),
+                cities = WorldTimeWidget.Cities.Select(c => new { id = c.Id, city = c.City }),
+                engines = SearchWidget.Engines.Select(e => new { e.Key, e.Name }),
                 markets = DashData.Markets.Select(m => new { m.Symbol, m.Name }),
                 location = DashData.Location()?.Name, claude = Claude.ClaudeCode.FindExe() != null, h24 = true,
             },
             "modules" => ModuleManager.All.Select(h => new { id = h.Entry.Id, name = h.Entry.Name, state = MainWindow.ModuleStateWord(h.State) }),
             "todo" => Todos(),
-            "events" => ConfigService.Current.Widgets.Where(w => w.Type == "countdown")
-                .Select(w => new { title = w.Settings.GetValueOrDefault("title", ""), date = w.Settings.GetValueOrDefault("date", "") }).Where(e => e.date.Length > 0),
+            "events" => ConfigService.Current.Widgets.Where(w => w.Type == "countdown").Select(w => w.Settings)
+                .Concat(DashPanels.Ids.Where(i => DashPanels.TypeOf(i) == "countdown").Select(i => new Dictionary<string, string> { ["title"] = DashPanels.Get(i, "title"), ["date"] = DashPanels.Get(i, "date") }))
+                .Select(s => new { title = s.GetValueOrDefault("title", ""), date = s.GetValueOrDefault("date", "") }).Where(e => e.date.Length > 0).Distinct(),
+            "apps" => AppLists(),
+            "voice" => VoiceState(),
             "notes" => NotificationCenter.Items.Where(n => n.At > DateTime.Now.AddHours(-24)).Take(12)
                 .Select(n => new { n.Title, n.Body, n.Source, module = n.ModuleId, at = new DateTimeOffset(n.At).ToUnixTimeMilliseconds() }),
-            "places" => Places(),
-            "speed" => new { rows = SpeedTestWidget.ReadHistory(Store("speedtest")).TakeLast(30), running = _testing, error = _speedError },
+            "places" => DashPanels.Places("time"),
+            "speed" => new { rows = SpeedTestWidget.ReadHistory(DashPanels.Store("speedtest")).TakeLast(30), running = _testing, error = _speedError },
             _ => null,
         };
         Post(new { t = "local", key, data });
     }
 
-    /// <summary>The two places in the World time widget (London and Auckland until it's changed): offset now and at the next 48 hours' steps.</summary>
-    static object Places()
-    {
-        var cfg = ConfigService.Current.Widgets.FirstOrDefault(w => w.Type == "worldtime")?.Settings;
-        var ids = new[] { cfg?.GetValueOrDefault("b") ?? "uk", cfg?.GetValueOrDefault("a") ?? "nz" };
-        var utc = DateTime.UtcNow;
-        return ids.Select(id => WorldTimeWidget.Cities.FirstOrDefault(c => c.Id == id)).Where(c => c.Id != null).Select(c =>
-        {
-            TimeZoneInfo tz;
-            try { tz = TimeZoneInfo.FindSystemTimeZoneById(c.Tz); } catch (TimeZoneNotFoundException) { tz = TimeZoneInfo.Local; }
-            return new { city = c.City, offset = tz.GetUtcOffset(utc).TotalMinutes };
-        }).ToList();
-    }
-
-    /// <summary>The settings a widget of this type keeps its data in: the first one on the Widgets page, or one kept for the dashboard.</summary>
-    static WidgetConfig Store(string type)
-    {
-        if (ConfigService.Current.Widgets.FirstOrDefault(w => w.Type == type) is { } w) return w;
-        if (Settings.Stores.FirstOrDefault(s => s.Type == type) is { } s) { s.Settings ??= new(); return s; }
-        var made = new WidgetConfig { Type = type };
-        Settings.Stores.Add(made);
-        return made;
-    }
-
     static List<TodoWidget.TodoItem> Todos()
     {
-        try { return JsonSerializer.Deserialize<List<TodoWidget.TodoItem>>(Store("todo").Settings.GetValueOrDefault("items", "[]")) ?? new(); }
+        try { return JsonSerializer.Deserialize<List<TodoWidget.TodoItem>>(DashPanels.Store("todo").Settings.GetValueOrDefault("items", "[]")) ?? new(); }
         catch (JsonException) { return new(); }
     }
 
     void SaveTodos(List<TodoWidget.TodoItem> items)
     {
-        Store("todo").Settings["items"] = JsonSerializer.Serialize(items);
+        DashPanels.Store("todo").Settings["items"] = JsonSerializer.Serialize(items);
         ConfigService.Save();
-        Main?.Dashboard.Build(); // the To-do widget holds its own copy
+        MarkWidgets(); // the To-do widget holds its own copy
         PostLocal("todo");
     }
 
@@ -235,7 +225,7 @@ public sealed class DashView : UserControl
         m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { } s ? (s.Length > max ? s[..max] : s) : "";
 
     static List<string> Ids(JsonElement m, string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
-        ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length is > 0 and < 24 && x.All(char.IsLetterOrDigit)).Distinct().Take(40).ToList() : new();
+        ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length is > 0 and < 24 && x.All(char.IsLetterOrDigit)).Distinct().Take(80).ToList() : new();
 
     static readonly HashSet<string> Pages = new() { "Dashboard", "Today", "Widgets", "Apps", "Settings", "Claude", "Notes", "LocalAI" };
 
@@ -245,11 +235,13 @@ public sealed class DashView : UserControl
         JsonElement m;
         try { m = JsonDocument.Parse(e.WebMessageAsJson).RootElement.Clone(); } catch (JsonException) { return; }
         if (m.ValueKind != JsonValueKind.Object) return;
+        if (await PanelMessage(m) || await VoiceMessage(m)) return;
         switch (S(m, "t"))
         {
             case "ready":
                 _ready = true;
                 PostAll();
+                Orpheus.Voice.VoiceEngine.Prepare();
                 DashData.Refresh();
                 break;
             case "open":
@@ -262,30 +254,16 @@ public sealed class DashView : UserControl
                 if (ModuleManager.Find(S(m, "id")) is { } host) await ModuleManager.StartAsync(host, Main);
                 break;
             case "refresh": DashData.Refresh(now: true); break;
-            case "market":
-                var symbol = S(m, "symbol");
-                if (DashData.Markets.Any(x => x.Symbol == symbol)) Settings.Market = symbol;
-                if (DashData.IsPeriod(S(m, "mp"))) Settings.MarketPeriod = S(m, "mp");
-                if (DashData.IsPeriod(S(m, "fp"))) Settings.FxPeriod = S(m, "fp");
-                ConfigService.SaveSoon();
-                PostLocal("setup");
-                foreach (var k in DashData.Keys().Where(k => k.StartsWith("m:"))) PostSource(k);
-                DashData.Refresh();
-                break;
             case "layout":
                 Settings.Order = Ids(m, "order");
                 Settings.Hidden = Ids(m, "hidden");
                 ConfigService.SaveSoon();
                 break;
             case "location":
-                if (await DashData.PickLocation(Main)) PostLocal("setup");
+                if (await DashPanels.PickLocation(Main, S(m, "id", 32))) PostLocal("setup");
                 break;
             case "todo": Todo(m); break;
             case "speed": await SpeedTest(); break;
-            case "ask":
-                var text = S(m, "text", 4000).Trim();
-                if (text.Length > 0) Main?.AskClaude(text);
-                break;
             case "dictate":
                 _web?.Focus();
                 await Task.Delay(120); // let the text box take the focus first, or voice typing has nowhere to type
@@ -317,7 +295,7 @@ public sealed class DashView : UserControl
         if (_testing) return;
         _testing = true;
         PostLocal("speed");
-        try { _speedError = await SpeedTestWidget.RunOnce(Store("speedtest")); }
+        try { _speedError = await SpeedTestWidget.RunOnce(DashPanels.Store("speedtest")); }
         finally { _testing = false; }
         PostLocal("speed");
     }
@@ -326,5 +304,23 @@ public sealed class DashView : UserControl
     /// <summary>Capture and checks: runs a script in the page and returns its result as JSON.</summary>
     internal async Task<string> TestScript(string js) => _web?.CoreWebView2 is { } core ? await core.ExecuteScriptAsync(js) : "null";
     internal bool TestReady => _ready;
+
+    /// <summary>A real mouse click in the page (scripts' clicks don't count as yours, so they can't start sound or the microphone).</summary>
+    internal async Task TestClick(string selector, string button = "left")
+    {
+        if (_web?.CoreWebView2 is not { } core) return;
+        var at = JsonDocument.Parse(await core.ExecuteScriptAsync($"(()=>{{const e=document.querySelector({JsonSerializer.Serialize(selector)});if(!e)return null;e.scrollIntoView({{block:'center'}});const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+Math.min(r.height/2,60)]}})()")).RootElement;
+        if (at.ValueKind != JsonValueKind.Array) throw new InvalidOperationException("nothing to click: " + selector);
+        await Task.Delay(120);
+        foreach (var type in new[] { "mousePressed", "mouseReleased" })
+            await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", JsonSerializer.Serialize(new { type, x = at[0].GetDouble(), y = at[1].GetDouble(), button, clickCount = 1 }));
+    }
+
+    internal async Task TestPicture(string path)
+    {
+        if (_web?.CoreWebView2 is not { } core) return;
+        using var f = System.IO.File.Create(path);
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, f);
+    }
 #endif
 }
