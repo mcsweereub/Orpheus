@@ -181,6 +181,23 @@ public class DashSettings
     public List<WidgetConfig> Panels { get; set; } = new();
     /// <summary>To-dos and speed tests made on the dashboard when there's no such widget to share them with.</summary>
     public List<WidgetConfig> Stores { get; set; } = new();
+    /// <summary>Layouts you've saved under a name.</summary>
+    public List<SavedLayout> Layouts { get; set; } = new();
+}
+
+/// <summary>A dashboard layout saved under a name: the same parts as in DashSettings, and the panels you'd added.</summary>
+public class SavedLayout
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "";
+    public List<string> Order { get; set; } = new();
+    public List<string> Hidden { get; set; } = new();
+    public Dictionary<string, Dictionary<string, int[]>> Spots { get; set; } = new();
+    public Dictionary<string, string> Hero { get; set; } = new();
+    public Dictionary<string, string> Placed { get; set; } = new();
+    public List<WidgetConfig> Panels { get; set; } = new();
+    /// <summary>The size of screen it was saved on, for its small picture.</summary>
+    public string Screen { get; set; } = "";
 }
 
 /// <summary>Talking to Orpheus and having it talk back (see Voice/).</summary>

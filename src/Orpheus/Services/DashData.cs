@@ -90,7 +90,8 @@ public static class DashData
     /// <summary>What a panel shows comes from these.</summary>
     public static IEnumerable<string> KeysFor(string id) => DashPanels.TypeOf(id) switch
     {
-        "night" or "claude" or "local" => ["nightstate", "jobs"],
+        "local" => ["jobs", "localuse"],
+        "night" or "claude" => ["nightstate", "jobs"],
         "money" or "budgets" => ["money"],
         "habits" => ["habits", "habitsToday"],
         "fares" => ["deals"],
@@ -296,6 +297,7 @@ public static class DashData
     /// <summary>One source as the page wants it: { data, at (unix ms), error }.</summary>
     public static object Read(string key)
     {
+        if (key == "localuse") return new { data = LocalUse.Days(), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), error = (string?)null };
         Load();
         var e = _cache.GetValueOrDefault(key);
         return new { data = e?.Data, at = e == null ? 0 : new DateTimeOffset(e.At).ToUnixTimeMilliseconds(), error = Errors.GetValueOrDefault(key) };
@@ -306,6 +308,7 @@ public static class DashData
     {
         yield return "weather";
         yield return "jobs";
+        yield return "localuse";
         yield return "pc";
         foreach (var k in Shown.SelectMany(DashPanels.Sources).Distinct()) if (k != "weather") yield return k;
         foreach (var s in ModuleSources) yield return s.Key;

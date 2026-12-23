@@ -201,3 +201,5 @@ dialog.gal, dialog.vox { width: min(62em, calc(100vw - 32px)); } dialog.vox { wi
 .trm { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; flex: none; } .trm i { display: block; height: 100%; background: var(--a1); transform: scaleX(0); transform-origin: left; transition: transform .1s linear; }
 .trr { display: flex; align-items: baseline; gap: .7em; } .trr b { font-size: 2.4em; line-height: 1.1; }
 .trf { display: flex; flex-direction: column; } .trf > div { display: flex; align-items: center; gap: 1em; padding: .4em 0; border-top: 1px solid var(--line); } .trf > div:first-child { border: 0; } .trf span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .trf i { font-style: normal; color: var(--sub); } .trf select { width: 12em; flex: none; }
+
+.ly { display: flex; gap: .6em; } .ly input { flex: 1; min-width: 0; } .ly button { flex: none; }

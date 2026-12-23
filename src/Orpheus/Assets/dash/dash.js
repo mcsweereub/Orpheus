@@ -6,7 +6,7 @@ const host = window.chrome && window.chrome.webview;
 const send = (m) => host && host.postMessage(m);
 const $ = (id) => document.getElementById(id);
 
-const src = {}, loc = { setup: { spots: {} }, modules: [], todo: [], events: [], notes: [], places: [], speed: {}, apps: null, lights: null, voice: {} };
+const src = {}, loc = { setup: { spots: {} }, modules: [], todo: [], events: [], notes: [], places: [], speed: {}, apps: null, lights: null, voice: {}, layouts: [] };
 const st = { page: 'dashboard', showing: true, voice: 'idle', arrange: false, trial: null, tier: 'm', qa: null, cal: {}, later: new Set() };
 const get = (k) => src[k]?.data ?? null;
 const DAY = 864e5, HOUR = 36e5;
@@ -152,10 +152,11 @@ const P = {
     return { r: `<span class="clip">${error ? 'test failed' : age(l[0] * 1000)}</span>${b}`, b: `<div class="line1"><span class="mid v">${int(l[1])}</span><span class="sub">down</span><span class="mid v">${int(l[2])}</span><span class="sub">up, Mbps</span></div>` + (rows.length > 1 ? ch('n', 'Speed test history') : `<div class="none">${int(l[3])} ms ping. More tests build a graph.</div>`),
       c: rows.length > 1 ? { n: { k: 'line', s: [{ n: 'Down', v: rows.map((r) => r[1]), c: 'var(--c1)' }, { n: 'Up', v: rows.map((r) => r[2]), c: 'var(--c2)' }], min: 0, f: int, x: [dm(rows[0][0] * 1000), dm(l[0] * 1000)], xt: (i) => dm(rows[i][0] * 1000) + ', ' + hm(rows[i][0] * 1000) } } : {} };
   } },
-  local: { n: 'Local model tokens', open: 'LocalAI', has: () => get('jobs'), draw() {
-    const v = byDay(14, (j) => (j.local_tokens || 0) / 1000), sum = v.slice(-7).reduce((a, b) => a + b, 0);
-    return { r: '<span>14 days</span>', b: `<div class="line1"><span class="mid v">${sum < 10 ? sum.toFixed(1) : int(sum)}k</span><span class="faint clip">last 7 days, no charge</span></div>` + ch('l', 'Tokens used by local models each day'),
-      c: { l: { k: 'bars', x: dayNames(14, { day: 'numeric' }), full: dayNames(14, { day: 'numeric', month: 'short' }), s: [{ n: 'Local', v, c: 'var(--c2)' }], f: (x) => (x < 10 && x % 1 ? x.toFixed(1) : int(x)) + 'k' } } };
+  local: { n: 'Local model tokens', open: 'LocalAI', has: () => get('jobs') || get('localuse'), draw() {
+    const used = get('localuse') || {}, day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const v = byDay(14, (j) => (j.local_tokens || 0) / 1000), mine = v.map((_, i) => (used[day(new Date(midnight(i - 13)))] || 0) / 1000), sum = [...v.slice(-7), ...mine.slice(-7)].reduce((a, b) => a + b, 0);
+    return { r: keyOf(['Your chats', 'c1'], ['Night Shift', 'c2']), b: `<div class="line1"><span class="mid v">${sum < 10 ? sum.toFixed(1) : int(sum)}k</span><span class="faint clip">last 7 days, no charge</span></div>` + ch('l', 'Tokens used by local models each day, by your chats and by Night Shift'),
+      c: { l: { k: 'bars', x: dayNames(14, { day: 'numeric' }), full: dayNames(14, { day: 'numeric', month: 'short' }), s: [{ n: 'Your chats', v: mine, c: 'var(--c1)' }, { n: 'Night Shift', v, c: 'var(--c2)' }], f: (x) => (x < 10 && x % 1 ? x.toFixed(1) : int(x)) + 'k' } } };
   } },
   budgets: { n: 'Budgets', open: 'module:finigan', mod: 'finigan', off: 1, draw: () => fromModule('finigan', 'money', (d) => {
     const v = (d.budgets || []).filter((b) => b.budget_p > 0).sort((a, b) => (b.pct || 0) - (a.pct || 0)).slice(0, 6);
@@ -371,7 +372,7 @@ function topBar() {
   $('hi').hidden = st.page === 'dashboard' && classic() && !hidden().has('hero'); // the panel says it instead
   $('hi').textContent = greeting() + (loc.setup.name ? ', ' + loc.setup.name : '');
   $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); $('clock').textContent = hm(Date.now());
-  const h = (st.page === 'dashboard' ? `<button data-ui="gallery">Add widget</button><button data-ui="arrange" class="${st.arrange ? 'go' : ''}">${st.arrange ? 'Done' : 'Arrange'}</button>` : '') + '<button data-do=\'{"t":"refresh"}\'>Refresh</button>';
+  const h = (st.page === 'dashboard' ? `<button data-ui="gallery">Add widget</button><button data-ui="arrange" class="${st.arrange ? 'go' : ''}">${st.arrange ? 'Done' : 'Arrange'}</button><button data-ui="layouts" aria-haspopup="menu">Layouts</button>` : '') + '<button data-do=\'{"t":"refresh"}\'>Refresh</button>';
   if ($('tools').__h !== h) { $('tools').__h = h; $('tools').innerHTML = h; }
 }
 const full = () => { const o = order(); return o.concat(allIds().filter((id) => !o.includes(id) && !(P[id]?.off))); };
@@ -404,6 +405,7 @@ document.addEventListener('click', (e) => {
   if (d.ui === 'arrange') return arranging(!st.arrange);
   if (d.ui === 'reset') return resetPanels();
   if (d.ui === 'gallery') return gallery();
+  if (d.ui === 'layouts') { const r = b.getBoundingClientRect(); return openMenu(r.left, r.bottom + 6, layoutRows(), b); }
   voiceUi(d.ui);
 });
 document.addEventListener('keydown', (e) => {

@@ -115,6 +115,7 @@ let now1 = {}, keepSoon = 0, look1 = null; // the arrangement on screen
 const gap = () => st.tier === 'x' ? Math.max(24, Math.min(40, Math.round(innerHeight / 36))) : { m: 32, s: 20, xs: 16 }[st.tier]; // the same everywhere on screen; a short ultrawide gets smaller ones
 function layout() {
   const w = innerWidth, t = w >= 2200 ? 'x' : w >= 1180 ? 'm' : w >= 760 ? 's' : 'xs';
+  if (st.tier !== t || !st.told) { st.told = 1; send({ t: 'screen', tier: t }); }
   st.tier = t; for (const k of ['x', 'm', 's', 'xs']) document.body.classList.toggle(k, k === t);
   document.body.style.setProperty('--gap', gap() + 'px');
   if (st.page === 'today' || !loc.setup.panels) return;

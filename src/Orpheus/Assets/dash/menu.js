@@ -3,7 +3,9 @@
 'use strict';
 let menuFrom = null;
 function closeMenu(back) { const m = $('menu'); if (!m) return; m.remove(); if (back) menuFrom?.focus?.(); menuFrom = null; }
+let menuAt = [0, 0];
 function openMenu(x, y, rows, from) {
+  menuAt = [x, y];
   closeMenu(); menuFrom = from || document.activeElement;
   const m = document.createElement('div'); m.id = 'menu'; m.setAttribute('role', 'menu'); m.tabIndex = -1;
   rows.forEach((r) => {
@@ -24,7 +26,7 @@ function openMenu(x, y, rows, from) {
   });
   document.body.append(m);
   const w = m.offsetWidth, h = m.offsetHeight;
-  m.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  m.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - w - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
   (m.querySelector('button:not(:disabled)') || m).focus({ preventScroll: true });
 }
 document.addEventListener('pointerdown', (e) => { if ($('menu') && !e.target.closest('#menu')) closeMenu(); }, true);
@@ -77,7 +79,7 @@ const swarmRows = () => [
 const heroRows = () => { const [k, side] = heroKey().split(':'); return st.tier === 'xs' ? [] : [null, { h: st.tier === 'x' ? 'On this ultrawide' : 'On this screen' },
   { n: 'Swarm', chips: [['beside', 'Card beside'], ['under', 'Card under'], ['classic', 'One panel']], cur: k, f: (v) => setHero(v + ':' + (side === 'own' ? SIDE[v] : side)) },
   { n: 'Where', chips: [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']], cur: side, f: (v) => setHero(k + ':' + v) }]; };
-const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
+const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Layouts…', f: () => { const m = $('dashboard').getBoundingClientRect(); openMenu(menuAt[0] || m.left + 20, menuAt[1] || m.top + 20, layoutRows()); } }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
 function menuFor(id) {
   if (st.page === 'today') return id === 'core' ? swarmRows() : [{ t: 'Refresh', f: () => send({ t: 'refresh' }) }, { t: 'Open the dashboard', f: () => send({ t: 'open', page: 'Dashboard' }) }];
   if (!id) return [...pageRows(), { t: 'Put everything back', f: resetPanels }];
@@ -121,6 +123,27 @@ function removePanel(id) {
     restore(was);
     if (!P[id]) { send({ t: 'panel', id, type: q.type }); for (const [k, v] of Object.entries(q.s)) opt(id, k, v); if (q.text) send({ t: 'note', id, text: q.text }); }
   });
+}
+// ------------------------------------------------------------ layouts saved under a name
+const layoutRows = () => [{ h: 'Saved layouts' }, ...(loc.layouts.length ? loc.layouts.map((l) => ({ t: l.name, on: l.on, f: () => useLayout(l) })) : [{ t: 'None yet', off: true, f() {} }]), null,
+  { t: 'Save this layout…', f: saveLayout }, ...(loc.layouts.length ? [{ t: 'Rename or delete…', f: layoutsDialog }] : [])];
+function useLayout(l) { past.length = 0; if (st.arrange) tray(); send({ t: 'saved', op: 'use', id: l.id }); toast(`Now showing “${l.name}”.`, 'Undo', () => send({ t: 'saved', op: 'undo' })); }
+function saveLayout() {
+  let sure = '';
+  const d = dialog('Save this layout', field('Name', '<input name="n" maxlength="40" required placeholder="e.g. Work">') + '<p class="faint" id="lynote" role="status">Keeps which panels are shown, where they are and how big, and how the Swarm is shown, on every size of screen.</p>', 'Save', () => {
+    const n = val(d, 'n'), old = loc.layouts.find((l) => l.name.toLowerCase() === n.toLowerCase()); if (!n) return false;
+    if (old && sure !== n) { sure = n; $('lynote').textContent = `You already have “${old.name}”. Save again to replace it.`; $('lynote').className = 'warn'; return false; }
+    if (st.tier !== 'xs' && Object.keys(now1).length) loc.setup.spots[st.tier] = { ...loc.setup.spots[st.tier], ...now1 };
+    tell(true); send({ t: 'saved', op: 'save', name: n }); toast(`Saved as “${n}”.`);
+  });
+}
+function layoutsDialog() {
+  const d = dialog('Saved layouts', '', '', null);
+  const fill = () => { d.querySelector('.db').innerHTML = loc.layouts.map((l) => `<div class="ly"><input maxlength="40" value="${esc(l.name)}" data-id="${esc(l.id)}" aria-label="Name of ${esc(l.name)}"><button type="button" data-del="${esc(l.id)}" aria-label="Delete ${esc(l.name)}">Delete</button></div>`).join('') || '<p>No saved layouts left.</p>'; };
+  fill();
+  d.addEventListener('change', (e) => { const n = e.target.value.trim(), l = loc.layouts.find((x) => x.id === e.target.dataset.id); if (!l) return; if (!n || loc.layouts.some((x) => x !== l && x.name.toLowerCase() === n.toLowerCase())) { e.target.value = l.name; return n && toast(`You already have a layout called “${n}”.`); } send({ t: 'saved', op: 'rename', id: l.id, name: n }); });
+  d.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.blur(); } });
+  d.addEventListener('click', (e) => { const b = e.target.closest('[data-del]'); if (!b) return; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really delete?'; return; } send({ t: 'saved', op: 'delete', id: b.dataset.del }); loc.layouts = loc.layouts.filter((l) => l.id !== b.dataset.del); fill(); d.querySelector('button, input')?.focus(); });
 }
 function resetPanels() { const was = snap(); past.push(was); loc.setup.spots = {}; loc.setup.hero = {}; loc.setup.placed = {}; save([], new Set()); soon(); toast('The usual panels are back in their usual places. Any you added are still here.', 'Undo', () => restore(was)); }
 function toast(text, label, f) {

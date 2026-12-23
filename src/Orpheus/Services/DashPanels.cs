@@ -428,17 +428,33 @@ public static partial class DashPanels
     /// <summary>A restored or hand-edited config: drop panels and options that aren't allowed.</summary>
     public static void Clean(DashSettings d)
     {
-        d.Panels ??= new();
-        d.Hero = (d.Hero ?? new()).Where(h => h.Key is "m" or "x" && h.Value != null && HeroRx().IsMatch(h.Value)).ToDictionary(h => h.Key, h => h.Value);
-        d.Placed = (d.Placed ?? new()).Where(h => Tiers.Contains(h.Key) && h.Value != null && HeroRx().IsMatch(h.Value)).ToDictionary(h => h.Key, h => h.Value);
-        d.Spots = (d.Spots ?? new()).Where(t => Tiers.Contains(t.Key) && t.Value != null).ToDictionary(t => t.Key, t => t.Value.Where(p => SpotOk(p.Key, p.Value)).ToDictionary(p => p.Key, p => p.Value));
-        d.Panels.RemoveAll(p => p?.Id == null || !Types.Contains(p.Type) || (p.Id != p.Type && (!IdRx().IsMatch(p.Id) || Types.Contains(p.Id))));
-        d.Panels = d.Panels.DistinctBy(p => p.Id).ToList();
-        foreach (var p in d.Panels)
+        d.Panels = CleanPanels(d.Panels);
+        (d.Hero, d.Placed, d.Spots) = (CleanHeroes(d.Hero, "m", "x"), CleanHeroes(d.Placed, Tiers), CleanSpots(d.Spots));
+        d.Layouts ??= new();
+        d.Layouts.RemoveAll(l => l?.Id == null || LayoutName(l.Name ?? "").Length == 0);
+        foreach (var l in d.Layouts)
+        {
+            l.Name = LayoutName(l.Name);
+            (l.Order, l.Hidden) = ((l.Order ?? new()).Where(i => i != null).ToList(), (l.Hidden ?? new()).Where(i => i != null).ToList());
+            (l.Hero, l.Placed, l.Spots, l.Panels) = (CleanHeroes(l.Hero, "m", "x"), CleanHeroes(l.Placed, Tiers), CleanSpots(l.Spots), CleanPanels(l.Panels));
+        }
+    }
+
+    static Dictionary<string, string> CleanHeroes(Dictionary<string, string>? d, params string[] keys) =>
+        (d ?? new()).Where(h => keys.Contains(h.Key) && h.Value != null && HeroRx().IsMatch(h.Value)).ToDictionary(h => h.Key, h => h.Value);
+
+    static Dictionary<string, Dictionary<string, int[]>> CleanSpots(Dictionary<string, Dictionary<string, int[]>>? d) =>
+        (d ?? new()).Where(t => Tiers.Contains(t.Key) && t.Value != null).ToDictionary(t => t.Key, t => t.Value.Where(p => SpotOk(p.Key, p.Value)).ToDictionary(p => p.Key, p => p.Value));
+
+    static List<WidgetConfig> CleanPanels(List<WidgetConfig>? panels)
+    {
+        var ok = (panels ?? new()).Where(p => p?.Id != null && Types.Contains(p.Type) && (p.Id == p.Type || (IdRx().IsMatch(p.Id) && !Types.Contains(p.Id)))).DistinctBy(p => p.Id).ToList();
+        foreach (var p in ok)
         {
             p.Settings ??= new();
             foreach (var (k, v) in p.Settings.ToList())
-                if (v == null || (Rules.TryGetValue(k, out var ok) && v.Length > 0 && !ok(v))) p.Settings.Remove(k);
+                if (v == null || (Rules.TryGetValue(k, out var may) && v.Length > 0 && !may(v))) p.Settings.Remove(k);
         }
+        return ok;
     }
 }

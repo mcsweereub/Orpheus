@@ -321,7 +321,7 @@ public static class DevTools
         // "1" = panels and their menus, "looks" = every theme and font set, "sessions" = the Sessions tab and projects, "voice" = speaking, dictation and answers, "train" = voice training.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
         {
-            if (part == "focal") await FocalTest(w, dir); else if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "train") { w.Navigate("Dashboard"); await Task.Delay(6000); await TrainTest.Run(w, FindAll<Views.Pages.DashView>(w).First(), dir); } else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
+            if (part == "layouts") await LayoutTest.Run(w, dir); else if (part == "focal") await FocalTest(w, dir); else if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "train") { w.Navigate("Dashboard"); await Task.Delay(6000); await TrainTest.Run(w, FindAll<Views.Pages.DashView>(w).First(), dir); } else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
             Application.Current.Shutdown();
             return;
         }

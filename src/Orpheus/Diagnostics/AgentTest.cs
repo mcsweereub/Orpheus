@@ -165,6 +165,7 @@ static class AgentTest
             var mine = DashPanels.Todos(); mine.Add(new() { Text = "Mine" }); DashPanels.SaveTodos(mine);
             await Undo(); await Undo(); await Undo();
             Check(List() == "Milk,xPost,Bins,Mine", "all undone, with what you added kept: " + List());
+            for (int i = 0; i < 30 && await v.TestScript("loc.todo.length") != "4"; i++) await Task.Delay(100);
             Check(await v.TestScript("loc.todo.length") == "4", "the page shows it");
 
             // Panels

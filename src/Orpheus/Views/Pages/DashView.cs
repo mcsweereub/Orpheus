@@ -52,12 +52,13 @@ public sealed partial class DashView : UserControl
         // To-dos, and whatever Claude changes or you undo: the widgets on the Widgets page hold their own copies.
         DashPanels.Outside += () =>
         {
-            foreach (var k in new[] { "setup", "todo", "events", "places" }) PostLocal(k);
+            foreach (var k in new[] { "setup", "todo", "events", "places", "layouts" }) PostLocal(k);
             foreach (var k in DashData.Shown.SelectMany(DashPanels.Sources).Distinct().ToList()) PostSource(k);
             MarkWidgets();
             UpdateLights();
             if (!Showing) RefreshWidgets();
         };
+        LocalAi.LocalUse.Changed += () => Dispatcher.BeginInvoke(() => PostSource("localuse"));
         Agent.AgentJournal.Changed += () => PostLocal("changes");
         Hook();
         _tick.Tick += (_, _) => { if (Showing) DashData.Refresh(); };
@@ -181,7 +182,7 @@ public sealed partial class DashView : UserControl
 
     void PostLocals()
     {
-        foreach (var k in new[] { "setup", "modules", "todo", "events", "notes", "places", "speed", "voice", "changes" }) PostLocal(k);
+        foreach (var k in new[] { "setup", "modules", "todo", "events", "notes", "places", "speed", "voice", "changes", "layouts" }) PostLocal(k);
     }
 
     /// <summary>Things Orpheus already knows, no fetching needed.</summary>
@@ -202,6 +203,7 @@ public sealed partial class DashView : UserControl
             "modules" => ModuleManager.All.Select(h => new { id = h.Entry.Id, name = h.Entry.Name, state = MainWindow.ModuleStateWord(h.State) }),
             "todo" => DashPanels.Todos(),
             "changes" => Changes(),
+            "layouts" => DashPanels.Layouts.Select(l => new { l.Id, l.Name, on = DashPanels.IsNow(l) }),
             "events" => ConfigService.Current.Widgets.Where(w => w.Type == "countdown").Select(w => w.Settings)
                 .Concat(DashPanels.Ids.Where(i => DashPanels.TypeOf(i) == "countdown").Select(i => new Dictionary<string, string> { ["title"] = DashPanels.Get(i, "title"), ["date"] = DashPanels.Get(i, "date") }))
                 .Select(s => new { title = s.GetValueOrDefault("title", ""), date = s.GetValueOrDefault("date", "") }).Where(e => e.date.Length > 0).Distinct(),
@@ -255,6 +257,7 @@ public sealed partial class DashView : UserControl
             case "layout":
                 DashPanels.SaveLayout(Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True,
                     m.TryGetProperty("hero", out var he) ? he : default, m.TryGetProperty("placed", out var pl) ? pl : default);
+                PostLocal("layouts");
                 break;
             case "location":
                 if (await DashPanels.PickLocation(Main, S(m, "id", 32))) PostLocal("setup");

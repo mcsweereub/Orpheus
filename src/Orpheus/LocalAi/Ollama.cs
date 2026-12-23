@@ -175,23 +175,29 @@ public static class Ollama
         using var stream = await r.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         ReplyStats stats = new(0, 0, 0, 0, "");
-        while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
+        long pieces = 0;
+        try
         {
-            if (line.Length == 0) continue;
-            JsonNode? j;
-            try { j = JsonNode.Parse(line); } catch (JsonException) { continue; }
-            if (j?["error"]?.GetValue<string>() is { Length: > 0 } err) throw new HttpRequestException(err);
-            if (j?["message"]?["thinking"]?.GetValue<string>() is { Length: > 0 } th) onThinking(th);
-            if (j?["message"]?["content"]?.GetValue<string>() is { Length: > 0 } text) onText(text);
-            if (j?["done"]?.GetValue<bool>() == true)
+            while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
             {
-                stats = new ReplyStats(
-                    j["eval_count"]?.GetValue<long>() ?? 0, j["eval_duration"]?.GetValue<long>() ?? 0,
-                    j["prompt_eval_count"]?.GetValue<long>() ?? 0, j["total_duration"]?.GetValue<long>() ?? 0,
-                    j["done_reason"]?.GetValue<string>() ?? "");
-                break;
+                if (line.Length == 0) continue;
+                JsonNode? j;
+                try { j = JsonNode.Parse(line); } catch (JsonException) { continue; }
+                if (j?["error"]?.GetValue<string>() is { Length: > 0 } err) throw new HttpRequestException(err);
+                if (j?["message"]?["thinking"]?.GetValue<string>() is { Length: > 0 } th) { pieces++; onThinking(th); }
+                if (j?["message"]?["content"]?.GetValue<string>() is { Length: > 0 } text) { pieces++; onText(text); }
+                if (j?["done"]?.GetValue<bool>() == true)
+                {
+                    stats = new ReplyStats(
+                        j["eval_count"]?.GetValue<long>() ?? 0, j["eval_duration"]?.GetValue<long>() ?? 0,
+                        j["prompt_eval_count"]?.GetValue<long>() ?? 0, j["total_duration"]?.GetValue<long>() ?? 0,
+                        j["done_reason"]?.GetValue<string>() ?? "");
+                    break;
+                }
             }
         }
+        // One that's stopped part way never gets its totals: each piece is about a token.
+        finally { LocalUse.Add(stats.EvalCount > 0 ? stats.EvalCount + stats.PromptCount : pieces); }
         return stats;
     }
 
@@ -215,7 +221,9 @@ public static class Ollama
             body.Remove("think");
             text = await Send(HttpMethod.Post, "/api/chat", body, TimeSpan.FromMinutes(5), ct).ConfigureAwait(false);
         }
-        return JsonNode.Parse(text)?["message"]?["content"]?.GetValue<string>() ?? "";
+        var done = JsonNode.Parse(text);
+        LocalUse.Add((done?["eval_count"]?.GetValue<long>() ?? 0) + (done?["prompt_eval_count"]?.GetValue<long>() ?? 0));
+        return done?["message"]?["content"]?.GetValue<string>() ?? "";
     }
 
     /// <summary>Downloads a model. <paramref name="progress"/> gets (status, fraction 0–1 or -1 when unknown) on a worker thread.</summary>

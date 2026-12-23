@@ -65,6 +65,22 @@ public sealed partial class DashView
                 DashPanels.Remove(id);
                 PostLocal("setup");
                 return true;
+            case "screen":
+                if (S(m, "tier") is "x" or "m" or "s") DashPanels.Screen = S(m, "tier");
+                return true;
+            case "saved": // layouts saved under a name
+                var problem = S(m, "op") switch
+                {
+                    "save" => DashPanels.SaveLayoutAs(S(m, "name")),
+                    "rename" => DashPanels.RenameLayout(id, S(m, "name")),
+                    _ => null,
+                };
+                if (S(m, "op") == "use") DashPanels.UseLayout(id);
+                if (S(m, "op") == "undo") DashPanels.UndoLayout();
+                if (S(m, "op") == "delete") DashPanels.DeleteLayout(id);
+                if (problem != null) Post(new { t = "told", text = problem });
+                PostLocal("layouts");
+                return true;
             case "find":
                 var q = S(m, "q", 60).Trim();
                 if (q.Length > 0) Post(new { t = "found", q, list = await DashData.FindSymbols(q) });

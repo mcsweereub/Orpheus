@@ -13,6 +13,7 @@ public partial class SettingsView
 {
     void ShowHeroes()
     {
+        ShowLayouts();
         HeroPanel.Children.Clear();
         foreach (var (screen, title) in new[] { ("m", "Normal screens"), ("x", "Ultrawide") })
         {
@@ -79,16 +80,22 @@ public partial class SettingsView
     }
 
     /// <summary>The layout in miniature: the Swarm as a ball of dots, its card with the bright edge, the rest plain.</summary>
-    static Canvas Picture(string screen, string style, string side)
+    static Canvas Picture(string screen, string style, string side) => Picture(screen, DashPanels.Plan(screen, style, side), style == "classic");
+
+    static Canvas Picture(string screen, Dictionary<string, int[]> plan, bool classic)
     {
-        var plan = DashPanels.Plan(screen, style, side);
-        double w = screen == "x" ? 176 : 150, h = screen == "x" ? 74 : 92, cw = (w + 3) / (screen == "x" ? 24 : 12), rh = (h + 3) / plan.Values.Max(r => r[1] + r[3]);
+        if (plan.Count == 0) return new Canvas { Width = 150, Height = 92 };
+        // A long narrow dashboard shows its top, like the screen does.
+        int rows = plan.Values.Max(r => r[1] + r[3]);
+        if (screen != "x") rows = Math.Min(rows, 24);
+        double w = screen == "x" ? 176 : 150, h = screen == "x" ? 74 : 92, cw = (w + 3) / (screen == "x" ? 24 : 12), rh = (h + 3) / rows;
         var c = new Canvas { Width = w, Height = h };
         void Put(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); c.Children.Add(e); }
         foreach (var (id, r) in plan)
         {
-            double x = r[0] * cw, y = r[1] * rh, pw = r[2] * cw - 3, ph = r[3] * rh - 3;
-            if (id != "hero" || style == "classic")
+            if (r[1] >= rows) continue;
+            double x = r[0] * cw, y = r[1] * rh, pw = Math.Max(1, r[2] * cw - 3), ph = Math.Max(1, Math.Min(r[3], rows - r[1]) * rh - 3);
+            if (id != "hero" || classic)
             {
                 var box = new Rectangle { Width = pw, Height = ph, RadiusX = 2.5, RadiusY = 2.5, StrokeThickness = id == "focus" ? 1.5 : 1 };
                 box.SetResourceReference(Shape.FillProperty, "SurfaceBrush");
@@ -96,14 +103,14 @@ public partial class SettingsView
                 Put(box, x, y);
             }
             if (id != "hero") continue;
-            double size = Math.Min(pw * (style == "classic" ? 0.42 : 0.7), ph * 0.72), bx = x + pw * (style == "classic" ? 0.25 : 0.5) - size / 2, by = y + (ph - size) / 2;
+            double size = Math.Min(pw * (classic ? 0.42 : 0.7), ph * 0.72), bx = x + pw * (classic ? 0.25 : 0.5) - size / 2, by = y + (ph - size) / 2;
             var ball = new Ellipse { Width = size, Height = size, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 0.6, 1.1 } };
             ball.SetResourceReference(Shape.StrokeProperty, "Accent2Brush");
             Put(ball, bx, by);
             var core = new Ellipse { Width = size * 0.5, Height = size * 0.5 };
             core.SetResourceReference(Shape.FillProperty, "AccentBrush");
             Put(core, bx + size * 0.25, by + size * 0.25);
-            if (style == "classic")
+            if (classic)
                 for (int i = 0; i < 3; i++)
                 {
                     var line = new Rectangle { Width = pw * (i == 2 ? 0.25 : 0.4), Height = 3, RadiusX = 1.5, RadiusY = 1.5 };
