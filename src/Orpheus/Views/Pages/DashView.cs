@@ -192,7 +192,7 @@ public sealed partial class DashView : UserControl
         {
             "setup" => new
             {
-                name = ConfigService.Current.DisplayName, order = Settings.Order, hidden = Settings.Hidden, spots = Settings.Spots,
+                name = ConfigService.Current.DisplayName, order = Settings.Order, hidden = Settings.Hidden, spots = Settings.Spots, hero = Settings.Hero, placed = Settings.Placed,
                 panels = DashPanels.Ids.Select(DashPanels.Describe),
                 cities = WorldTimeWidget.Cities.Select(c => new { id = c.Id, city = c.City }),
                 engines = SearchWidget.Engines.Select(e => new { e.Key, e.Name }),
@@ -252,7 +252,8 @@ public sealed partial class DashView : UserControl
                 break;
             case "refresh": DashData.Refresh(now: true); break;
             case "layout":
-                DashPanels.SaveLayout(Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True);
+                DashPanels.SaveLayout(Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True,
+                    m.TryGetProperty("hero", out var he) ? he : default, m.TryGetProperty("placed", out var pl) ? pl : default);
                 break;
             case "location":
                 if (await DashPanels.PickLocation(Main, S(m, "id", 32))) PostLocal("setup");

@@ -2,17 +2,18 @@
 // (24 on an ultrawide). Moving or resizing one panel makes room by swapping or pushing the others, then closes the gaps.
 'use strict';
 const COLS = { x: 24, m: 12, s: 12 };
-const PLAN = { // how it starts out
-  m: { focus: [0, 0, 6, 4], hero: [6, 0, 6, 9], night: [0, 4, 6, 5], ahead: [0, 9, 4, 8], market: [4, 9, 4, 4], weather: [8, 9, 4, 4], fx: [4, 13, 4, 4], todo: [8, 13, 4, 4] },
-  x: { market: [0, 0, 8, 6], weather: [0, 6, 4, 6], fx: [4, 6, 4, 6], money: [0, 12, 4, 6], fares: [4, 12, 4, 6], hero: [8, 0, 8, 12], focus: [8, 12, 8, 6], ahead: [16, 0, 8, 6], night: [16, 6, 4, 6], todo: [20, 6, 4, 6], pc: [16, 12, 4, 6], habits: [20, 12, 4, 6] },
-  s: { focus: [0, 0, 6, 5], hero: [6, 0, 6, 11], night: [0, 5, 6, 6] },
-};
+// Which way the Swarm is shown on each screen size: "style:side" (see heroes.js), or "style:own" once it's been moved by hand.
+const USUAL = { m: 'beside:right', x: 'under:centre' }, SIDE = { beside: 'right', under: 'centre', classic: 'centre' };
+const heroKey = (t = st.tier) => { const k = t === 'x' ? 'x' : 'm'; return loc.setup.hero?.[k] || USUAL[k]; };
+const placedKey = (t) => loc.setup.placed?.[t] || USUAL[t === 'x' ? 'x' : 'm'];
+const classic = () => st.tier !== 'xs' && heroKey().startsWith('classic'); // the Swarm and a summary in one panel, no separate card
+const planOf = (t, key = heroKey(t)) => PLANS[t][key] || PLANS[t][key.split(':')[0] + ':' + SIDE[key.split(':')[0]]];
 const REST = { m: [3, 5], x: [4, 6], s: [2, 6] }; // the others: how many in a row, and how tall
 const SIZES = { s: { m: 3, s: 4, x: 4 }, m: { m: 4, s: 6, x: 6 }, l: { m: 6, s: 8, x: 10 }, f: { m: 12, s: 12, x: 24 } };
 const TALLS = { s: { m: 4, s: 5, x: 5 }, n: { m: 5, s: 6, x: 6 }, t: { m: 8, s: 10, x: 9 } };
-const least = (id) => typeOf(id) === 'hero' ? [3, 5] : typeOf(id) === 'numbers' ? [4, 3] : [3, 3];
+const least = (id) => typeOf(id) === 'hero' ? (classic() ? [st.tier === 'x' ? 8 : 6, 6] : [3, 5]) : typeOf(id) === 'numbers' ? [4, 3] : [3, 3];
 const usual = (id, t) => { // a panel's size before anyone has changed it: [width, height]
-  const { size, tall } = pan(id).s, p = P[typeOf(id)], plan = PLAN[t][id];
+  const { size, tall } = pan(id).s, p = P[typeOf(id)], plan = planOf(t)[id];
   return [SIZES[size]?.[t] || plan?.[2] || p.w?.[t] || COLS[t] / REST[t][0], tall ? TALLS[tall === '1' ? 't' : 'n'][t] : plan?.[3] || (p.short ? 3 : p.tall ? TALLS.t[t] - 1 : REST[t][1])];
 };
 
@@ -55,10 +56,10 @@ function insert(L, id, size, cols, next) { // before another panel, or in the fi
   for (let y = 0; ; y++) for (let x = 0; x + w <= cols; x++) { const r = [x, y, w, h]; if (!Object.values(L).some((o) => hit(r, o))) { L[id] = r; return L; } }
 }
 /** The starting arrangement: the plan, its empty places filled by other panels, then the rest in even rows. */
-function plan(t, ids) {
-  const cols = COLS[t], L = {}, [per, h] = REST[t]; let rest = ids.filter((id) => !PLAN[t][id]);
+function plan(t, ids, key) {
+  const cols = COLS[t], L = {}, [per, h] = REST[t], to = planOf(t, key); let rest = ids.filter((id) => !to[id]);
   const wide = rest.filter((id) => P[typeOf(id)].short); rest = rest.filter((id) => !wide.includes(id));
-  for (const [id, r] of Object.entries(PLAN[t])) { const who = ids.includes(id) ? id : rest.shift(); if (who) L[who] = [...r]; }
+  for (const [id, r] of Object.entries(to)) { const who = ids.includes(id) ? id : rest.shift(); if (who) L[who] = [...r]; }
   let y = Math.max(0, ...Object.values(L).map((r) => r[1] + r[3]));
   for (const id of wide) { L[id] = [0, y, cols, 3]; y += 3; }
   for (let rows = Math.ceil(rest.length / per); rows > 0; rows--, y += h) { const row = rest.splice(0, Math.ceil(rest.length / rows)); row.forEach((id, i) => { const a = Math.round(i * cols / row.length); L[id] = [a, y, Math.round((i + 1) * cols / row.length) - a, h]; }); }
@@ -81,19 +82,51 @@ function spots(t, ids) {
   return [L, fresh];
 }
 
-let now1 = {}, keepSoon = 0; // the arrangement on screen
+/** A different way of showing the Swarm was picked, here or in Settings. An arrangement that's never been changed becomes the
+ *  new plan; in one of your own, only the Swarm and its card move, and whatever was in their way goes to the nearest free space. */
+function rehero(t, ids) {
+  const to = heroKey(t), from = placedKey(t), saved = loc.setup.spots[t]; if (to === from) return;
+  loc.setup.placed = { ...loc.setup.placed, [t]: to };
+  if (!saved || !Object.keys(saved).length) return tell(true);
+  const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b)), L = Object.fromEntries(Object.entries(saved).filter(([id, r]) => r[0] >= 0 && r[2] && r[3] && (ids.includes(id) || (id === 'focus' && !from.startsWith('classic') && !hidden().has(id)))));
+  const next = same(settle(copy(L)), plan(t, Object.keys(L), from)) ? plan(t, ids) : around(t, L, ids);
+  loc.setup.spots[t] = { ...saved, ...next }; tell();
+}
+function around(t, L, ids) {
+  const cols = COLS[t], put = {}, late = [], free = (r) => !Object.values(put).some((o) => hit(r, o));
+  for (const id of ['hero', 'focus']) if (ids.includes(id) && planOf(t)[id]) put[id] = [...planOf(t)[id]];
+  for (const id of reading(L)) if (ids.includes(id) && !put[id]) { if (free(L[id])) put[id] = [...L[id]]; else late.push(id); }
+  for (const id of late) {
+    const [x0, y0, w, h] = L[id]; let best = null, far = 1e9;
+    for (let y = 0; y <= y0 + 60; y++) for (let x = 0; x + w <= cols; x++) { const d = Math.abs(x - x0) + Math.abs(y - y0) * 2; if (d < far && free([x, y, w, h])) { best = [x, y, w, h]; far = d; } }
+    put[id] = best;
+  }
+  return settle(put);
+}
+/** Picks a way of showing the Swarm for this size of screen, and brings the Swarm back if it had been removed. */
+function setHero(key) {
+  const was = snap(); past.push(was);
+  loc.setup.hero = { ...loc.setup.hero, [st.tier === 'x' ? 'x' : 'm']: key }; loc.setup.hidden = (loc.setup.hidden || []).filter((id) => id !== 'hero' && (id !== 'focus' || key.startsWith('classic')));
+  if (heroKey() === placedKey(st.tier)) loc.setup.placed = { ...loc.setup.placed, [st.tier]: '' };
+  glide(place); draw(); cores(); tray(); toast('Moved. Your other panels made room.', 'Undo', () => restore(was));
+}
+
+let now1 = {}, keepSoon = 0, look1 = null; // the arrangement on screen
 const gap = () => st.tier === 'x' ? Math.max(24, Math.min(40, Math.round(innerHeight / 36))) : { m: 32, s: 20, xs: 16 }[st.tier]; // the same everywhere on screen; a short ultrawide gets smaller ones
 function layout() {
   const w = innerWidth, t = w >= 2200 ? 'x' : w >= 1180 ? 'm' : w >= 760 ? 's' : 'xs';
   st.tier = t; for (const k of ['x', 'm', 's', 'xs']) document.body.classList.toggle(k, k === t);
   document.body.style.setProperty('--gap', gap() + 'px');
   if (st.page === 'today' || !loc.setup.panels) return;
+  if (look1 !== classic()) { look1 = classic(); return place(); } // the card comes and goes with the style
   const g = $('dashboard'), ids = visible();
+  cards.hero?.classList.toggle('classic', classic());
   if (t === 'xs') { now1 = {}; for (const id of ids) { cards[id].style.gridArea = ''; cards[id].style.order = ''; } g.style.gridAutoRows = ''; return; }
+  if (!st.trial) rehero(t, ids);
   const [L, fresh] = st.trial ? [st.trial, false] : spots(t, ids);
   show(L);
   // Rows stretch so the first screenful fits the window exactly, when it's near enough.
-  const rows = Math.max(...Object.values(PLAN[t]).map((r) => r[1] + r[3])), room = innerHeight - g.offsetTop - (t === 'x' ? 32 : 24), u = (room - (rows - 1) * gap()) / rows;
+  const rows = Math.max(...Object.values(planOf(t)).map((r) => r[1] + r[3])), room = innerHeight - g.offsetTop - (t === 'x' ? 32 : 24), u = (room - (rows - 1) * gap()) / rows;
   g.style.gridAutoRows = Math.max(t === 'x' ? 22 : 18, Math.min(t === 'x' ? 44 : 30, u)).toFixed(2) + 'px';
   clearTimeout(keepSoon);
   if (fresh) keepSoon = setTimeout(() => { if (st.tier === t && !st.trial) { loc.setup.spots[t] = { ...loc.setup.spots[t], ...now1 }; tell(true); } }, 4000); // once modules have had time to say hello
@@ -110,14 +143,15 @@ function glide(f, skip) {
   for (const [id, [x, y]] of was) { const c = cards[id]; if (!c || c.hidden || id === skip) continue; const dx = x - c.offsetLeft, dy = y - c.offsetTop; if (dx || dy) c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' }); }
 }
 /** Sends the arrangement to Orpheus. auto: Orpheus or the page worked it out, you didn't choose it. */
-function tell(auto) { send({ t: 'layout', order: loc.setup.order, hidden: loc.setup.hidden, spots: loc.setup.spots, auto: !!auto }); }
+function tell(auto) { send({ t: 'layout', order: loc.setup.order, hidden: loc.setup.hidden, spots: loc.setup.spots, hero: loc.setup.hero, placed: loc.setup.placed, auto: !!auto }); }
 
 // ------------------------------------------------------------ changing it
 const past = [];
-const snap = () => ({ order: [...(loc.setup.order || [])], hidden: [...(loc.setup.hidden || [])], spots: JSON.parse(JSON.stringify(loc.setup.spots || {})) });
+const snap = () => ({ order: [...(loc.setup.order || [])], hidden: [...(loc.setup.hidden || [])], spots: JSON.parse(JSON.stringify(loc.setup.spots || {})), hero: { ...loc.setup.hero }, placed: { ...loc.setup.placed } });
 function restore(s) { glide(() => { Object.assign(loc.setup, JSON.parse(JSON.stringify(s))); tell(); place(); }); draw(); }
-function keep(L) { // a new arrangement for this screen size; the order follows it, top left to bottom right
+function keep(L, was = now1) { // a new arrangement for this screen size; the order follows it, top left to bottom right
   past.push(snap()); if (past.length > 40) past.shift();
+  if (L.hero && now1.hero && String(L.hero) !== String(was.hero)) { const k = heroKey().split(':')[0] + ':own', side = st.tier === 'x' ? 'x' : 'm'; loc.setup.hero = { ...loc.setup.hero, [side]: k }; loc.setup.placed = { ...loc.setup.placed, [st.tier]: k }; if (side === 'm') loc.setup.placed.m = loc.setup.placed.s = k; }
   loc.setup.spots[st.tier] = { ...loc.setup.spots[st.tier], ...L };
   const on = reading(L), off = full().filter((id) => !on.includes(id)); loc.setup.hidden = [...hidden()]; loc.setup.order = [...on, ...off]; tell(); place(); tray();
 }
@@ -173,7 +207,7 @@ function letGo(drop) {
   const h = held; if (!h) return; held = null;
   const L = st.trial; st.trial = null; h.c.classList.remove('held');
   const x = h.c.offsetLeft, y = h.c.offsetTop, t = h.c.style.transform; h.c.style.transform = '';
-  if (drop && L) keep(L); else glide(() => show(h.from), h.id);
+  if (drop && L) keep(L, h.from); else glide(() => show(h.from), h.id);
   if (t && !still.matches) h.c.animate([{ transform: `translate(${x - h.c.offsetLeft}px, ${y - h.c.offsetTop}px) ${t}` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.05,.7,.1,1)' });
   soon();
 }

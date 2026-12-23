@@ -1,5 +1,5 @@
-// The background behind the panels: Orpheus's Helix 2.0, drawn here because the frosted panels can only blur what's in this
-// page. Any other background set in Settings shows here as a soft glow in the theme's two colours.
+// The background behind the panels: Helix 2.0, Embers or Laurel leaves, drawn here because the frosted panels can only blur
+// what's in this page. Any other background set in Settings shows here as a soft glow in the theme's two colours.
 'use strict';
 const scene = (() => {
   const N = 540, CL = 620, r = seeded(23), cu = [], cp = [], cr = [], cd = [], cb = [];
@@ -26,14 +26,54 @@ const scene = (() => {
     g.globalCompositeOperation = 'source-over';
     for (const [x, y, q, c] of [[.92, .06, .75, c1], [.08, .98, .7, c2]]) { const G = g.createRadialGradient(w * x, h * y, 0, w * x, h * y, Math.max(w, h) * q); G.addColorStop(0, col(c, (light ? .14 : .2) * power)); G.addColorStop(1, col(c, 0)); g.fillStyle = G; g.fillRect(0, 0, w, h); }
   }
+  // ---- Embers: sparks lifting off a low fire
+  const rn = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }, pale = [255, 236, 196], many = (w, h, per, lo, hi) => Math.max(lo, Math.min(hi, Math.round(w * h / per)));
+  function embers(g, w, h, { c1, c2, light, power }) {
+    const K = Math.min(1.2, power) * (light ? .7 : 1), gold = mixv(c1, light ? [120, 60, 0] : pale, light ? .25 : .45), sp = [glow(c1), glow(c2)];
+    g.globalCompositeOperation = light ? 'source-over' : 'lighter';
+    g.save(); g.translate(w / 2, h * 1.05); g.scale(1, .42);
+    for (const [x, R, c, a] of [[0, w * .72, c1, .42 + .03 * Math.sin(T * 1.1)], [w * .18 * Math.sin(T * .13), w * .4, c2, .22]]) { const G = g.createRadialGradient(x, 0, 0, x, 0, R); G.addColorStop(0, col(c, a * K * (light ? .6 : 1))); G.addColorStop(.4, col(c, a * .35 * K)); G.addColorStop(1, col(c, 0)); g.fillStyle = G; g.fillRect(-w / 2, -h * 2.6, w, h * 2.6); }
+    g.restore(); g.lineCap = 'round';
+    for (let i = 0, n = many(w, h, 5200, 90, 420); i < n; i++) {
+      const d = rn(i + 300), life = 11 + rn(i) * 15, at = T / life + rn(i + 60), k = at % 1, go = Math.floor(at), x = (rn(i + 7 + go * 3.1) * 1.1 - .05) * w + Math.sin(k * 7 + i) * 26 * (.4 + d) + Math.sin(k * 17 + i * 2) * 7, y = h * 1.02 - k * h * (.6 + .7 * rn(i + 90));
+      const a = Math.min(1, k * 8) * Math.pow(1 - k, .8) * (.75 + .25 * Math.sin(T * 3 * rn(i + 4) + i)) * K, s = 1 + 2.3 * d * d, late = k > .5;
+      if (d > .72) { const q = s * 9; g.globalAlpha = Math.min(1, a * .9); g.drawImage(sp[+late], x - q, y - q, q * 2, q * 2); g.globalAlpha = 1; }
+      g.strokeStyle = col(mixv(gold, late ? c2 : c1, Math.min(1, k * 1.7)), Math.min(1, a * (.65 + .3 * d))); g.lineWidth = s; g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(k * 7 + i) * 3, y + 3 + 5 * d); g.stroke();
+    }
+  }
+
+  // ---- Laurel leaves: the smaller, the further away: more of them, slower, fainter and more out of focus
+  const TONES = 6, FAR = 6; let leafs = [], leafKey = '';
+  function bake({ c1, c2, light }) { // each leaf once per colour and distance; a frame only places them
+    const ramp = [mixv(c1, light ? [120, 80, 0] : [255, 225, 130], .5), c1, c2, mixv(c2, [120, 60, 170], .45)], hi = light ? [0, 0, 0] : [255, 255, 255];
+    leafs = Array.from({ length: TONES }, (_, t) => { const f = t / (TONES - 1) * 2.999, c = mixv(ramp[f | 0], ramp[(f | 0) + 1], f % 1); return Array.from({ length: FAR }, (_, b) => {
+      const s = document.createElement('canvas'), x = s.getContext('2d'); s.width = s.height = 160; x.translate(80, 76); const far = b / (FAR - 1); if (far) x.filter = `blur(${(1.5 + far * 12.5).toFixed(1)}px)`;
+      x.beginPath(); x.moveTo(0, -48); x.bezierCurveTo(28, -19, 21, 24, 0, 42); x.bezierCurveTo(-21, 24, -28, -19, 0, -48); const G = x.createLinearGradient(-20, -38, 20, 38); G.addColorStop(0, col(mixv(c, hi, .18), .95)); G.addColorStop(1, col(c, .68 + .27 * far)); x.fillStyle = G; x.fill();
+      x.beginPath(); x.moveTo(0, -38); x.lineTo(0, 55); x.strokeStyle = col(mixv(c, hi, .4), .7); x.lineWidth = 2.2; x.stroke(); return s; }); });
+  }
+  function leaves(g, w, h, look) {
+    const k = [look.c1, look.c2, look.light].join(); if (k !== leafKey) { leafKey = k; bake(look); }
+    const K = Math.min(1.15, look.power) * (look.light ? .6 : .72), n = many(w, h, 5600, 110, 460);
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < n; i++) { // from the furthest to the nearest
+      const d = Math.pow((i + .5) / n, 2.8), s = (8 + 23 * d) / 48, y = (rn(i) * 1.2 * h + T * (5 + 24 * d)) % (h * 1.2) - h * .1, x = ((rn(i + 50) * 1.15 * w + T * (1.5 + 4 * d)) % (w * 1.15)) - w * .075 + Math.sin(T * .3 * (.6 + rn(i + 3)) + i) * (10 + 40 * d);
+      const turn = Math.sin(T * .4 + i * 1.9) * .8 + rn(i + 8) * TAU, flip = .3 + .7 * Math.abs(Math.cos(T * .34 * (.6 + rn(i + 4)) + i));
+      g.globalAlpha = K * (.62 + .3 * Math.min(1, d * 1.6)); g.setTransform(Math.cos(turn) * s * flip, Math.sin(turn) * s * flip, -Math.sin(turn) * s, Math.cos(turn) * s, x, y);
+      g.drawImage(leafs[(rn(i + 21) * TONES) | 0][Math.max(0, Math.round((1 - Math.min(1, d / .55)) * (FAR - 1)))], -80, -76);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  }
+  const DRAW = { helix, helix2: helix, embers, leaves };
   /** Draws a frame. Returns false when there was nothing new to draw. */
-  return (cv, dt, look, hold) => {
-    const w = cv.clientWidth, h = cv.clientHeight, k = [w, h, look.c1, look.c2, look.light, look.fx, look.power].join(), moving = look.fx.startsWith('helix');
+  const paint = (cv, dt, look, hold) => {
+    const w = cv.clientWidth, h = cv.clientHeight, k = [w, h, look.c1, look.c2, look.light, look.fx, look.power].join(), moving = !!DRAW[look.fx];
     if (!w || !h || (k === key && (hold || !moving))) return false;
     if (cv.width !== w) cv.width = w; if (cv.height !== h) cv.height = h;
     key = k; if (!hold) T += dt;
     const g = cv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
-    if (moving) helix(g, w, h, look); else if (look.fx !== 'none') haze(g, w, h, look);
+    if (moving) DRAW[look.fx](g, w, h, look); else if (look.fx !== 'none') haze(g, w, h, look);
     return true;
   };
+  paint.quick = (fx) => fx === 'embers' || fx === 'leaves'; // small things crossing the screen need more frames than the helix
+  return paint;
 })();

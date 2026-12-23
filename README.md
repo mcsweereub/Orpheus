@@ -65,7 +65,10 @@ clock, calendar, quick note, countdown, quick launch, web search, daylight, air 
 modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** lets you drag any
 panel, including the swarm, and resize it by its corner (or use the arrow keys, with Shift to resize). Ctrl+Z undoes. Laptop and
 ultrawide positions are saved separately. Tabs, panels and buttons move slightly as you use them, unless Windows'
-animation effects are off. Backgrounds other than the helix show on this page as a soft glow for now.
+animation effects are off. **Settings → Dashboard** (or a right-click on the swarm)
+chooses how the swarm is shown, separately for normal screens and ultrawides: its card beside it, under it, or the original single
+panel, on the left, in the centre or on the right. Helix, Embers and Laurel leaves are drawn in full behind this page; other backgrounds
+show here as a soft glow.
 
 **Today** (Ctrl+7): three lists around the swarm: what needs you, what's been done for you, and a timeline of today and
 tomorrow. Both pages only *read* from your modules and never start one; a panel for a stopped module shows its last data with

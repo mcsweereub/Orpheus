@@ -91,6 +91,11 @@ select option { background: var(--panel); font-family: var(--hub-font); }
 .tools button:not(.go), .word .acts button:not(.go), .word .st { background-color: var(--glass); backdrop-filter: var(--blur); } .word .st { padding: .2em .9em; border-radius: 2em; }
 .core .word { background: radial-gradient(50% 60% at 50% 50%, color-mix(in srgb, var(--bg) 90%, transparent) 45%, transparent 100%); padding-top: 1em; padding-bottom: 1em; }
 .hero .asking .word { left: 3%; right: 3%; bottom: .5em; padding: .9em 1.2em; max-height: 66%; background: var(--glass); backdrop-filter: var(--blur); border: 1px solid var(--edge); border-radius: var(--r); } .hero .asking .ans { min-height: 1.6em; }
+/* The original look: the Swarm and what's new side by side in one panel. */
+.hero.classic { border-color: var(--edge); backdrop-filter: var(--blur); box-shadow: inset 0 1px 0 var(--shine), 0 14px 34px rgba(0, 0, 0, .3) !important; background: radial-gradient(70% 100% at 25% 45%, var(--glow), transparent 70%), radial-gradient(60% 90% at 95% 100%, var(--glow2), transparent 65%), var(--glass); }
+.classic .say { display: contents; } .classic .st { position: absolute; left: 1.1em; top: .9em; }
+.brief { font-size: clamp(1em, 1.55cqw, 1.4em); position: relative; pointer-events: none; display: flex; flex-direction: column; gap: .7em; margin-left: 45%; padding: 1.2em 1.6em 1.2em 0; justify-content: center; height: 100%; min-height: 0; } .brief > * { pointer-events: auto; } .brief .ans { flex: 0 1 auto; }
+.brief p { margin: 0; color: var(--text-2); text-wrap: pretty; pointer-events: none; } .brief p b { color: var(--text); font-weight: 600; }
 /* The focal card: the same glass, with the third accent on its edge, its headline and its button. */
 .focus { container-type: size; padding: 0 1.6em; justify-content: center; border-color: color-mix(in srgb, var(--a3) 50%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--a3) 10%, transparent), color-mix(in srgb, var(--a3) 2%, transparent) 60%), var(--glass); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--a3) 22%, transparent), 0 14px 34px rgba(0, 0, 0, .3); }
 .focus .head { position: absolute; right: .9em; top: .5em; } .focus .h { display: none; }

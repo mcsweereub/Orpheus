@@ -470,7 +470,7 @@ public static class DevTools
                     report.AppendLine($"{key,-14} step {step.Elapsed.TotalMilliseconds / 60:0.00} ms, draw {draw.Elapsed.TotalMilliseconds / 60:0.00} ms at {bg.ActualWidth:0}x{bg.ActualHeight:0}");
                     // The same effect on a full-width ultrawide.
                     var big = Controls.Backgrounds.BackgroundEffects.All.First(e => e.Key == key).Create();
-                    big.SetPalette(new Controls.Backgrounds.Palette(Colors.OrangeRed, Colors.White, Color.FromRgb(20, 20, 24)));
+                    big.SetPalette(new Controls.Backgrounds.Palette(Colors.OrangeRed, Colors.White, Color.FromRgb(20, 20, 24), Colors.HotPink));
                     big.Resize(3440, 1390);
                     big.Advance(0.02, 1, null);
                     step.Reset(); draw.Reset();
@@ -669,6 +669,7 @@ public static class DevTools
             await v.TestScript(click + "('#tools button','Done')");
             await Task.Delay(700);
             Check(set.Hidden.Count == 0, "everything can be put back");
+            await HeroTest(w, dir, v, Check);
 
             w.Navigate("Today");
             await Task.Delay(3000);
@@ -767,6 +768,52 @@ public static class DevTools
         Check(await v.TestScript("JSON.stringify(sorted(now1))") == first, "Undo goes all the way back: " + await Now("hero"));
         await v.TestScript("st.arrange||arranging(true)");
         Check(await v.TestScript("(()=>{let bad=0;const r=seeded(9);for(let i=0;i<400;i++){const ids=Object.keys(now1),id=ids[r()*ids.length|0],c=COLS[st.tier],n=r()<.6?shift(now1,id,r()*c|0,r()*30|0,c):stretch(now1,id,1+r()*c|0,1+r()*14|0,c),v=Object.entries(n);if(v.length!==ids.length||v.some(([a,p])=>p[0]<0||p[1]<0||p[0]+p[2]>c||v.some(([b,q])=>a!==b&&hit(p,q))))bad++;now1=n}layout();return bad})()") == "0", "400 random moves and resizes never overlap or lose a panel");
+    }
+
+    /// <summary>Every way of showing the Swarm, picked as Settings does, on an untouched dashboard and on a rearranged one.</summary>
+    static async Task HeroTest(MainWindow w, string dir, Views.Pages.DashView v, Action<bool, string> Check)
+    {
+        var set = ConfigService.Current.Dash;
+        const string tidy = "(()=>{const v=Object.entries(now1);return v.length===visible().length&&v.every(([a,r])=>r[0]>=0&&r[1]>=0&&r[0]+r[2]<=COLS[st.tier]&&v.every(([b,q])=>a===b||!hit(r,q)))})()";
+        string tier = (await v.TestScript("st.tier")).Trim('"'), screen = tier == "x" ? "x" : "m", first = await v.TestScript("JSON.stringify(sorted(now1))");
+        foreach (var (style, _, _) in DashPanels.HeroStyles)
+            foreach (var (side, _) in DashPanels.HeroSides)
+            {
+                DashPanels.SetHero(screen, style, side);
+                await Task.Delay(500);
+                var want = DashPanels.Plan(tier, style, side);
+                bool ok = await v.TestScript(tidy) == "true" && await v.TestScript("JSON.stringify(now1.hero)") == $"\"[{string.Join(",", want["hero"])}]\""
+                    && await v.TestScript("!cards.focus.hidden") == (style == "classic" ? "false" : "true") && await v.TestScript("!!cards.hero.querySelector('.brief')") == (style == "classic" ? "true" : "false");
+                Check(ok, $"Swarm: {style}, {side} ({tier}): {await v.TestScript("JSON.stringify(now1.hero)")}");
+                if (side == "left") await v.TestPicture(Path.Combine(dir, $"Hero-{style}.png"));
+            }
+        await Task.Delay(300);
+        Check(set.Hero.GetValueOrDefault(screen) == "classic:right" && set.Placed.GetValueOrDefault(tier) == "classic:right", "the choice is saved");
+        DashPanels.SetHero(screen, "beside", "right");
+        await Task.Delay(500);
+        if (screen == "m") Check(await v.TestScript("JSON.stringify(sorted(now1))") == first, "and back again puts every panel where it started");
+
+        // Rearranged by hand: the other panels keep their places as far as they can.
+        await v.TestScript("keep(shift(now1,'night',0,30,COLS[st.tier]))");
+        await v.TestScript("setHero('beside:left')");
+        await Task.Delay(500);
+        Check(await v.TestScript(tidy) == "true" && await v.TestScript("now1.hero[0]===0") == "true", "on a rearranged dashboard the Swarm still moves and nothing overlaps");
+        await v.TestScript("$('toast').querySelector('button').click()");
+        await Task.Delay(500);
+        Check(await v.TestScript("now1.hero[0]>0&&heroKey()==='beside:right'") == "true" && DashPanels.Hero(screen) == ("beside", "right"), "and Undo takes it back");
+        await v.TestScript("nudge('hero',-1,0)");
+        await Task.Delay(400);
+        Check(DashPanels.Hero(screen).Side == "own", "moving the Swarm by hand is remembered as your own place");
+        Check(await v.TestScript("(()=>{let bad=0;const r=seeded(4),T=st.tier;for(const t of ['m','x','s'])for(const key of Object.keys(PLANS[t]))for(let i=0;i<12;i++){let L=copy(PLANS[t][t==='x'?'under:centre':'beside:right']);for(let k=0;k<5;k++){const ids=Object.keys(L);L=shift(L,ids[r()*ids.length|0],r()*COLS[t]|0,r()*25|0,COLS[t])}const h=loc.setup.hero;loc.setup.hero={m:key,x:key};const n=around(t,L,Object.keys(L)),v=Object.entries(n);loc.setup.hero=h;if(v.length!==Object.keys(L).length||v.some(([a,p])=>p[0]<0||p[1]<0||p[0]+p[2]>COLS[t]||v.some(([b,q])=>a!==b&&hit(p,q))))bad++}return bad})()") == "0", "no overlaps from any arrangement, on any size of screen");
+        w.Navigate("Settings");
+        await Task.Delay(700);
+        FindAll<System.Windows.Controls.TextBlock>(w).FirstOrDefault(t => t.Text == "General" && t.IsVisible)?.BringIntoView();
+        await Task.Delay(700);
+        Render(w, Path.Combine(dir, "Settings-hero.png"));
+        w.Navigate("Dashboard");
+        await v.TestScript("resetPanels();$('toast')?.remove()");
+        await Task.Delay(600);
+        Check(await v.TestScript("JSON.stringify(sorted(now1))") == first && set.Hero.Count == 0, "Put everything back also puts the Swarm back");
     }
 
     const string CutOff = "[...document.querySelectorAll('.card:not([hidden]) svg')].flatMap(s=>{const r=s.getBoundingClientRect();return [...s.querySelectorAll('text')].filter(t=>{const b=t.getBoundingClientRect();return b.left<r.left-2||b.right>r.right+2}).map(t=>s.closest('.card').dataset.id+':'+t.textContent)}).join(', ')";

@@ -68,6 +68,7 @@ public partial class SettingsView : UserControl
         BuildStartPage();
         BuildIdleAndBackupChoices();
         BuildLocalAi();
+        IsVisibleChanged += (_, _) => { if (IsVisible) ShowHeroes(); }; // it may have been dragged since
         LoadValues();
         _healthTimer.Tick += (_, _) => BuildHealth();
         IsVisibleChanged += (_, _) =>
@@ -419,6 +420,7 @@ public partial class SettingsView : UserControl
             var c = ConfigService.Current;
             BuildPresets();
             ShowColors();
+            ShowHeroes();
 
             RadiusSlider.Value = T.CornerRadius;
             RadiusValue.Text = $"{T.CornerRadius:0}";

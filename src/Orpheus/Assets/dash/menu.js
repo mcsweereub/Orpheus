@@ -73,11 +73,14 @@ const swarmRows = () => [
   { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },
   null, { t: 'What Claude changed, and undo…', f: () => send({ t: 'changes' }) },
 ];
+const heroRows = () => { const [k, side] = heroKey().split(':'); return st.tier === 'xs' ? [] : [null, { h: st.tier === 'x' ? 'On this ultrawide' : 'On this screen' },
+  { n: 'Swarm', chips: [['beside', 'Card beside'], ['under', 'Card under'], ['classic', 'One panel']], cur: k, f: (v) => setHero(v + ':' + (side === 'own' ? SIDE[v] : side)) },
+  { n: 'Where', chips: [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']], cur: side, f: (v) => setHero(k + ':' + v) }]; };
 const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }];
 function menuFor(id) {
   if (st.page === 'today') return id === 'core' ? swarmRows() : [{ t: 'Refresh', f: () => send({ t: 'refresh' }) }, { t: 'Open the dashboard', f: () => send({ t: 'open', page: 'Dashboard' }) }];
   if (!id) return [...pageRows(), { t: 'Put everything back', f: resetPanels }];
-  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? swarmRows() : OPTS[q.type]?.(q) || [], r = now1[id], t = st.tier, grid = t !== 'xs' && r, same = (o, v) => Object.keys(o).find((k) => o[k][t] === v);
+  const q = pan(id), p = P[q.type], own = q.type === 'hero' ? [...swarmRows(), ...heroRows()] : OPTS[q.type]?.(q) || [], r = now1[id], t = st.tier, grid = t !== 'xs' && r, same = (o, v) => Object.keys(o).find((k) => o[k][t] === v);
   return [{ h: nameOf(id) }, ...own, ...(p.open ? [{ t: 'Open ' + ({ Apps: 'Apps', Notes: 'Notes', LocalAI: 'Local AI' }[p.open] || mod(p.open.slice(7))?.name || 'it'), f: () => send({ t: 'open', page: p.open }) }] : []), null,
     ...(grid ? [{ n: 'Width', chips: [['s', 'S'], ['m', 'M'], ['l', 'L'], ['f', 'Full']], cur: same(SIZES, r[2]), f: (v) => resize(id, SIZES[v][t], 0) },
       { n: 'Height', chips: [['s', 'Short'], ['n', 'Normal'], ['t', 'Tall']], cur: same(TALLS, r[3]), f: (v) => resize(id, 0, TALLS[v][t]) }] : []),
@@ -118,7 +121,7 @@ function removePanel(id) {
     if (!P[id]) { send({ t: 'panel', id, type: q.type }); for (const [k, v] of Object.entries(q.s)) opt(id, k, v); if (q.text) send({ t: 'note', id, text: q.text }); }
   });
 }
-function resetPanels() { const was = snap(); past.push(was); loc.setup.spots = {}; save([], new Set()); soon(); toast('The usual panels are back in their usual places. Any you added are still here.', 'Undo', () => restore(was)); }
+function resetPanels() { const was = snap(); past.push(was); loc.setup.spots = {}; loc.setup.hero = {}; loc.setup.placed = {}; save([], new Set()); soon(); toast('The usual panels are back in their usual places. Any you added are still here.', 'Undo', () => restore(was)); }
 function toast(text, label, f) {
   $('toast')?.remove(); const t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.append(text);
   if (label) { const b = document.createElement('button'); b.textContent = label; b.onclick = (e) => { e.stopPropagation(); t.remove(); f(); }; t.append(b); }

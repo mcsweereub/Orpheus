@@ -163,6 +163,12 @@ public class DashSettings
     /// again; a width or height of 0 asks for the panel's usual one.
     /// </summary>
     public Dictionary<string, Dictionary<string, int[]>> Spots { get; set; } = new();
+    /// <summary>
+    /// How the Swarm is shown on a laptop ("m") and an ultrawide ("x"): "style:side" (Assets/dash/heroes.js), or "style:own" once
+    /// it's been dragged. Missing = the usual one. Placed is the last one each screen size was arranged for; the page catches up.
+    /// </summary>
+    public Dictionary<string, string> Hero { get; set; } = new();
+    public Dictionary<string, string> Placed { get; set; } = new();
     /// <summary>Goes up whenever a panel is moved, so undoing an old change never undoes your arranging since.</summary>
     public int Moves { get; set; }
     /// <summary>A Yahoo Finance symbol from DashData.Markets, and the periods last picked.</summary>

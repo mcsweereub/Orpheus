@@ -24,10 +24,14 @@ public class AnimatedBackground : FrameworkElement
     public static readonly DependencyProperty BackdropProperty = DependencyProperty.Register(
         nameof(Backdrop), typeof(Brush), typeof(AnimatedBackground), new PropertyMetadata(null, (d, _) => ((AnimatedBackground)d).RebuildPalette()));
 
+    public static readonly DependencyProperty SecondAccentProperty = DependencyProperty.Register(
+        nameof(SecondAccent), typeof(Brush), typeof(AnimatedBackground), new PropertyMetadata(null, (d, _) => ((AnimatedBackground)d).RebuildPalette()));
+
     public string Mode { get => (string)GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
     public double Strength { get => (double)GetValue(StrengthProperty); set => SetValue(StrengthProperty, value); }
     public Brush? Primary { get => (Brush?)GetValue(PrimaryProperty); set => SetValue(PrimaryProperty, value); }
     public Brush? Secondary { get => (Brush?)GetValue(SecondaryProperty); set => SetValue(SecondaryProperty, value); }
+    public Brush? SecondAccent { get => (Brush?)GetValue(SecondAccentProperty); set => SetValue(SecondAccentProperty, value); }
     public Brush? Backdrop { get => (Brush?)GetValue(BackdropProperty); set => SetValue(BackdropProperty, value); }
 
     BgEffect? _effect;
@@ -46,10 +50,12 @@ public class AnimatedBackground : FrameworkElement
     public AnimatedBackground()
     {
         IsHitTestVisible = false;
+        ClipToBounds = true;
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.Linear);
         SetResourceReference(PrimaryProperty, "AccentBrush");
         SetResourceReference(SecondaryProperty, "TextBrush");
         SetResourceReference(BackdropProperty, "BgBrush");
+        SetResourceReference(SecondAccentProperty, "Accent2Brush");
         SetResourceReference(ModeProperty, "BgEffect");
         SetResourceReference(StrengthProperty, "BgEffectStrength");
         IsVisibleChanged += (_, _) => UpdateRunning();
@@ -75,7 +81,7 @@ public class AnimatedBackground : FrameworkElement
     void RebuildPalette()
     {
         static Color Col(Brush? b, Color fallback) => b is SolidColorBrush s ? s.Color : fallback;
-        _palette = new Palette(Col(Primary, Color.FromRgb(0x7C, 0x8C, 0xFF)), Col(Secondary, Colors.White), Col(Backdrop, Color.FromRgb(20, 20, 24)));
+        _palette = new Palette(Col(Primary, Color.FromRgb(0x7C, 0x8C, 0xFF)), Col(Secondary, Colors.White), Col(Backdrop, Color.FromRgb(20, 20, 24)), (SecondAccent as SolidColorBrush)?.Color);
         _effect?.SetPalette(_palette);
         InvalidateVisual();
     }

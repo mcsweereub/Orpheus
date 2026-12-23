@@ -12,6 +12,8 @@ public static class BackgroundEffects
     {
         ("helix", "Double helix", () => new HelixEffect()),
         ("helix2", "Helix 2.0", () => new Helix2Effect()),
+        ("embers", "Embers", () => new EmbersEffect()),
+        ("leaves", "Laurel leaves", () => new LeavesEffect()),
         ("constellation", "Constellation", () => new ConstellationEffect()),
         ("flow", "Flow field", () => new FlowFieldEffect()),
         ("topo", "Topographic", () => new TopographicEffect()),
@@ -31,16 +33,17 @@ public static class BackgroundEffects
 public sealed class Palette
 {
     public const int Steps = 32;
-    public readonly Color Accent, Mix, Text, Bg, Alt;
+    public readonly Color Accent, Accent2, Mix, Text, Bg, Alt;
     public readonly Brush[] A = new Brush[Steps], B = new Brush[Steps], T = new Brush[Steps], C = new Brush[Steps];
     public readonly Pen[] PA = new Pen[Steps], PB = new Pen[Steps], PT = new Pen[Steps];
     public readonly bool Dark;
 
-    public Palette(Color accent, Color text, Color bg)
+    public Palette(Color accent, Color text, Color bg, Color? accent2 = null)
     {
         Accent = accent; Text = text; Bg = bg;
         Mix = Lerp(accent, text, 0.5);
         Alt = HueShift(accent, 0.12);
+        Accent2 = accent2 ?? Alt;
         Dark = (0.2126 * bg.R + 0.7152 * bg.G + 0.0722 * bg.B) < 140;
         for (int i = 0; i < Steps; i++)
         {

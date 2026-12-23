@@ -65,7 +65,7 @@ const stamp = (t, period) => (i) => { const d = (t[Math.min(i, t.length - 1)] ||
 // ------------------------------------------------------------ panels (w: a usual width that isn't the common one; see layout.js)
 const P = {
   hero: { n: 'The Swarm', cls: 'hero', raw: 1 },
-  focus: { n: 'Needs you', cls: 'focus', draw() {
+  focus: { n: 'Needs you', cls: 'focus', has: () => !classic(), draw() {
     const all = focusList(), v = all.filter((x) => !st.later.has(x.a)), x = v[0];
     if (!x) return { b: `<div class="fh" style="--n:18">${all.length ? 'That can all wait.' : 'Nothing needs you.'}</div><p>${all.length ? `${plural(all.length, 'thing')} put off for now` : esc(calm())}</p><div class="acts">${all.length ? '<button data-ui="unlater">Show them again</button>' : act({ t: 'open', page: 'Today' }, 'See today')}</div>` };
     return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="clip">${esc(x.b)}</p><div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>` };
@@ -248,6 +248,11 @@ const view = {}; // where the Swarm sits in its panel, easing over when there's 
 window.orpheusCore = { setState: (s) => voice(['listening', 'talking'].includes(s) ? s : 'idle'), setLevel: (v) => swarm.level(v), word: (w) => swarm.word(w) };
 let look = { c1: [255, 138, 61], c2: [255, 92, 147], light: false };
 function heroHtml() {
+  if (classic()) {
+    const b = brief(), m = toMerge().length, label = { idle: loc.setup.claude ? 'Click to talk' : '', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' }[st.voice];
+    const say = st.voice === 'listening' ? askBox() : st.qa ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}${readBtn()}</div>`;
+    return `<div class="brief">${say}</div>${label ? `<div class="st"><i></i>${label}</div>` : ''}`;
+  }
   const label = { idle: loc.setup.claude ? 'Click to talk' : '', listening: '', thinking: 'Thinking', talking: 'Talking' }[st.voice];
   if (st.voice === 'listening') return `<div class="word">${askBox()}</div>`;
   if (st.qa) return `<div class="word">${qaBox()}</div>`;
@@ -287,12 +292,14 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (!st.showing || document.hidden || now - last < 38) return;
   const dt = last ? Math.min(.08, (now - last) / 1000) : .04; last = now; back += dt;
-  if (back > .066 || !drew) { scene($('bg'), Math.min(back, .2), look, still.matches); back = 0; } // it drifts, so 15 times a second is plenty
+  if (back > (scene.quick(look.fx) ? .03 : .066) || !drew) { scene($('bg'), Math.min(back, .2), look, still.matches); back = 0; } // the helix drifts, so 15 times a second is plenty
   if (still.matches && drew > 3 && st.voice === 'idle') return; // hold still unless it's telling you something
   const id = st.page === 'today' ? 'core' : 'hero', cv = document.querySelector(`.w-${id} canvas`), b = cv?.getBoundingClientRect();
   if (!b || !b.width || b.bottom <= 0 || b.top >= innerHeight) return;
   if (id === 'hero') {
-    const to = cv.parentElement.querySelector('.asking') ? [.27, .185] : [.45, .285], k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
+    const one = classic(), to = one ? [.47, .31] : cv.parentElement.querySelector('.asking') ? [.27, .185] : [.45, .285];
+    if (view.one !== one) { view.one = one; view.y = 0; Object.assign(cv.dataset, one ? { cx: .23, rw: .15, floor: 1 } : { cx: .5, rw: .3, floor: 0 }); }
+    const k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
     view.y = (view.y || 0) + (to[0] - (view.y || 0)) * k; view.r = (view.r || 0) + (to[1] - (view.r || 0)) * k; cv.dataset.cy = view.y; cv.dataset.rh = view.r;
   }
   hearSelf(); swarm.draw(cv, dt, st.voice, look); drew++;
@@ -361,6 +368,7 @@ function place() {
   arrange(); arrive();
 }
 function topBar() {
+  $('hi').hidden = st.page === 'dashboard' && classic() && !hidden().has('hero'); // the panel says it instead
   $('hi').textContent = greeting() + (loc.setup.name ? ', ' + loc.setup.name : '');
   $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); $('clock').textContent = hm(Date.now());
   const h = (st.page === 'dashboard' ? `<button data-ui="gallery">Add widget</button><button data-ui="arrange" class="${st.arrange ? 'go' : ''}">${st.arrange ? 'Done' : 'Arrange'}</button>` : '') + '<button data-do=\'{"t":"refresh"}\'>Refresh</button>';

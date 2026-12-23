@@ -116,10 +116,12 @@ public static partial class DashPanels
     static bool SpotOk(string id, int[]? r) => IdRx().IsMatch(id) && r is { Length: 4 } && r[0] is >= -1 and < 24 && r[1] is >= -1 and < 1000 && r[2] is >= 0 and <= 24 && r[3] is >= 0 and <= 40;
 
     /// <summary>Keeps the arrangement the page sent. Anything that isn't a panel and four sensible numbers is left out.</summary>
-    public static void SaveLayout(List<string> order, List<string> hidden, JsonElement spots, bool auto)
+    public static void SaveLayout(List<string> order, List<string> hidden, JsonElement spots, bool auto, JsonElement hero = default, JsonElement placed = default)
     {
         Settings.Order = order;
         Settings.Hidden = hidden;
+        if (hero.ValueKind == JsonValueKind.Object) Settings.Hero = Heroes(hero, "m", "x");
+        if (placed.ValueKind == JsonValueKind.Object) Settings.Placed = Heroes(placed, Tiers);
         if (spots.ValueKind == JsonValueKind.Object)
         {
             var all = new Dictionary<string, Dictionary<string, int[]>>();
@@ -137,6 +139,55 @@ public static partial class DashPanels
         }
         if (!auto) Settings.Moves++;
         ConfigService.SaveSoon();
+    }
+
+    // ------------------------------------------------------------ the Swarm: how it's shown, and on which side
+
+    /// <summary>The ways to show the Swarm, as Settings names them.</summary>
+    public static readonly (string Key, string Label, string About)[] HeroStyles =
+    {
+        ("beside", "Card beside", "The Swarm in the open, what needs you next to it"),
+        ("under", "Card under", "The Swarm in the open, what needs you below it"),
+        ("classic", "One panel", "The original: the Swarm and a summary together"),
+    };
+    public static readonly (string Key, string Label)[] HeroSides = { ("left", "Left"), ("centre", "Centre"), ("right", "Right") };
+
+    [GeneratedRegex("^(beside|under|classic):(left|centre|right|own)$")] private static partial Regex HeroRx();
+
+    static Dictionary<string, string> Heroes(JsonElement e, params string[] keys) => e.EnumerateObject()
+        .Where(p => keys.Contains(p.Name) && p.Value.ValueKind == JsonValueKind.String && HeroRx().IsMatch(p.Value.GetString()!))
+        .ToDictionary(p => p.Name, p => p.Value.GetString()!);
+
+    static (string Style, string Side) Split(string key) => (key.Split(':')[0], key.Split(':')[1]);
+    static string UsualSide(string screen, string style) => style == "beside" ? "right" : "centre";
+
+    /// <summary>What's chosen for a laptop ("m") or an ultrawide ("x"). The side is "own" once it's been dragged.</summary>
+    public static (string Style, string Side) Hero(string screen) => Split(Settings.Hero.GetValueOrDefault(screen) ?? (screen == "x" ? "under:centre" : "beside:right"));
+
+    /// <summary>Shows the Swarm another way. The page rearranges when it next lays that size of screen out.</summary>
+    public static void SetHero(string screen, string style, string side)
+    {
+        var key = style + ":" + (side == "own" ? UsualSide(screen, style) : side);
+        if (screen is not ("m" or "x") || !HeroRx().IsMatch(key)) return;
+        Settings.Hero[screen] = key;
+        Settings.Hidden.Remove("hero");
+        if (style != "classic") Settings.Hidden.Remove("focus");
+        ConfigService.SaveSoon();
+        Outside?.Invoke();
+    }
+
+    static Dictionary<string, Dictionary<string, Dictionary<string, int[]>>>? _plans;
+
+    /// <summary>The starting arrangements the page uses, for the small pictures in Settings.</summary>
+    public static Dictionary<string, int[]> Plan(string screen, string style, string side)
+    {
+        if (_plans == null)
+        {
+            using var r = new System.IO.StreamReader(typeof(DashPanels).Assembly.GetManifestResourceStream("dash/heroes.js")!);
+            var js = r.ReadToEnd();
+            _plans = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, Dictionary<string, int[]>>>>(js[(js.IndexOf("PLANS =", StringComparison.Ordinal) + 7)..].Trim().TrimEnd(';'))!;
+        }
+        return _plans[screen][style + ":" + (side == "own" ? UsualSide(screen, style) : side)];
     }
 
     static Dictionary<string, Dictionary<string, int[]>> CopySpots() => Settings.Spots.ToDictionary(t => t.Key, t => t.Value.ToDictionary(p => p.Key, p => (int[])p.Value.Clone()));
@@ -378,6 +429,8 @@ public static partial class DashPanels
     public static void Clean(DashSettings d)
     {
         d.Panels ??= new();
+        d.Hero = (d.Hero ?? new()).Where(h => h.Key is "m" or "x" && h.Value != null && HeroRx().IsMatch(h.Value)).ToDictionary(h => h.Key, h => h.Value);
+        d.Placed = (d.Placed ?? new()).Where(h => Tiers.Contains(h.Key) && h.Value != null && HeroRx().IsMatch(h.Value)).ToDictionary(h => h.Key, h => h.Value);
         d.Spots = (d.Spots ?? new()).Where(t => Tiers.Contains(t.Key) && t.Value != null).ToDictionary(t => t.Key, t => t.Value.Where(p => SpotOk(p.Key, p.Value)).ToDictionary(p => p.Key, p => p.Value));
         d.Panels.RemoveAll(p => p?.Id == null || !Types.Contains(p.Type) || (p.Id != p.Type && (!IdRx().IsMatch(p.Id) || Types.Contains(p.Id))));
         d.Panels = d.Panels.DistinctBy(p => p.Id).ToList();

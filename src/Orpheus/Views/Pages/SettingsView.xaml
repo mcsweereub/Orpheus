@@ -77,6 +77,17 @@
                 </StackPanel>
             </Border>
 
+            <!-- Dashboard -->
+            <TextBlock Text="Dashboard" Style="{StaticResource SectionHeader}"/>
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="How the Swarm is shown, and where. The small pictures show the usual layout; if you've arranged panels yourself, only the Swarm and its card move and the others make room."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"/>
+                    <StackPanel x:Name="HeroPanel"/>
+                    <Button Content="Open the dashboard" HorizontalAlignment="Left" Click="OpenDashboard_Click"/>
+                </StackPanel>
+            </Border>
+
             <!-- General -->
             <TextBlock Text="General" Style="{StaticResource SectionHeader}"/>
             <Border Style="{StaticResource Card}">
