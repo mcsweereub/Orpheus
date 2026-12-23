@@ -66,7 +66,7 @@ src/Orpheus/
 another for ultrawides. **Needs you** is the card that stands out, and the swarm is the moving core that stands for Orpheus. Panels: weather, a
 market, the pound, Night Shift, this month's spending, this PC, to-dos, flight deals, habits, Claude spend, home and away,
 internet speed, local model tokens (your chats and Night Shift apart) and budgets. Hover a graph for exact values. This PC also lists the busiest programs, by processor or memory. **Needs you** also shows how much of your
-Claude plan is used, and small figures by the swarm show Night Shift and to-dos (right-click either to hide them). Everything else is under **Options**, top right. **Right-click a panel** (or use its ⋯) for its
+Claude plan is used, and a small figure by the swarm shows your to-dos (right-click either to hide them). Everything else is under **Options**, top right. **Right-click a panel** (or use its ⋯) for its
 options: what it shows, width and height, name, position, removing. **Add widget** lists every panel, including
 clock, calendar, quick note, countdown, quick launch, web search, daylight, air and pollen, key numbers, lights, security,
 modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** lets you drag any

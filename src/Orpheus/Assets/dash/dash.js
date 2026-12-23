@@ -278,12 +278,11 @@ function useHtml() {
   const use = pan('focus').s?.facts === '0' ? [] : planUse(); if (!use.length) return '';
   return `<button class="use" data-do="${esc('{"t":"open","page":"module:nightshift"}')}" aria-label="Claude used: ${use.map((x) => `${x.n.toLowerCase()} ${x.v}%${x.t ? ', resets ' + x.t : ''}`).join('; ')}" title="How much of your Claude plan's limits is used, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => x.t).map((x) => ` ${x.n}: resets ${x.t}.`).join('')}"><span class="ul">Claude used</span>${use.map((x) => `<span class="fu"><span>${x.n}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b>${x.t ? `<small>resets ${x.t}</small>` : ''}</span>`).join('')}</button>`;
 }
-/** Small figures in the Swarm's corners: Night Shift and your to-dos. */
+/** The one small figure in the Swarm's corner: your to-dos. */
 function facts() {
   if (pan('hero').s?.facts === '0') return '';
-  const go = (page) => esc(JSON.stringify({ t: 'open', page })), j = running(), m = toMerge().length, q = jobs().filter((x) => x.status === 'queued').length, left = loc.todo.filter((x) => !x.done).length;
-  return (get('jobs') ? `<button class="fact bl" data-do="${go('module:nightshift')}"><small>Night Shift</small><b>${j ? `#${esc(j.id)} running` : m ? `${m} to merge` : q ? `${q} queued` : 'Nothing waiting'}</b></button>` : '') +
-    (loc.todo.length ? `<button class="fact br" data-do="${go('Today')}"><small>To do</small><b>${left ? `${left} left` : 'All done'}</b></button>` : '');
+  const left = loc.todo.filter((x) => !x.done).length;
+  return loc.todo.length ? `<button class="fact br" data-do="${esc('{"t":"open","page":"Today"}')}"><small>To do</small><b>${left ? `${left} left` : 'All done'}</b></button>` : '';
 }
 /** The one thing under the Swarm: what it's doing, or that you can talk to it. It does the same as clicking the Swarm. */
 function pill() {

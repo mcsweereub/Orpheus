@@ -79,7 +79,7 @@ const swarmRows = () => [
   { t: 'Read answers out', on: loc.voice.speak, off: !loc.voice.here, f: () => setVoice('speak', !loc.voice.speak) },
   null, { t: 'What Claude changed, and undo…', f: () => send({ t: 'changes' }) },
 ];
-const factsRow = (q) => ({ t: 'Show the small figures', on: q.s.facts !== '0', f: () => opt(q.id, 'facts', q.s.facts === '0' ? '' : '0') });
+const factsRow = (q) => ({ t: 'Show to-dos left', on: q.s.facts !== '0', f: () => opt(q.id, 'facts', q.s.facts === '0' ? '' : '0') });
 const heroRows = () => { const [k, side] = heroKey().split(':'); return st.tier === 'xs' ? [] : [null, { h: st.tier === 'x' ? 'On this ultrawide' : 'On this screen' },
   { n: 'Swarm', chips: [['beside', 'Card beside'], ['under', 'Card under'], ['classic', 'One panel']], cur: k, f: (v) => setHero(v + ':' + (side === 'own' ? SIDE[v] : side)) },
   { n: 'Where', chips: [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']], cur: side, f: (v) => setHero(k + ':' + v) }]; };
