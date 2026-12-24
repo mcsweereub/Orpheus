@@ -56,6 +56,10 @@ public static partial class DevTools
         var market = await v.TestScript("cards.market.querySelector('.kept')?.textContent+'|'+cards.market.textContent.includes('7,431')");
         Check(!market.Contains("undefined") && market.Contains("|true"), "offline, a market shows its last price and from when: " + market);
         await v.TestPicture(Path.Combine(dir, "Kept-market.png"));
+        DashData.SetForTest("m:^GSPC:1M", """{"price":7431,"from":7183,"currency":"USD","t":[1,2,3,4],"v":[7183,7300,7250,7431]}""", DateTime.Now.AddDays(-30));
+        DashData.ReopenForTest();
+        Check(DashData.Cached("deals")?.AsArray().Count == 3 && DashData.Cached("m:^GSPC:1M") != null, "closed and opened again, even a month later, the last figures are still there");
+        Check(w.BrandName.FontSize == w.Greeting.FontSize, "the greeting is the size of the name");
         ConfigService.Current.Modules.Remove(entry);
         Modules.ModuleManager.Reload();
     }

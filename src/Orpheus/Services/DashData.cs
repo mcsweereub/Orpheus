@@ -375,8 +375,9 @@ public static class DashData
         if (!_loaded) return;
         try
         {
-            // Markets and places looked at once don't stay for ever.
-            foreach (var k in _cache.Where(e => e.Key.Contains(':') && DateTime.Now - e.Value.At > TimeSpan.FromDays(14)).Select(e => e.Key).ToList()) _cache.Remove(k);
+            // Markets and places looked at once don't stay for ever. What's on the dashboard does, however long ago Orpheus was last open.
+            var keep = Shown.SelectMany(DashPanels.Sources).ToHashSet();
+            foreach (var k in _cache.Where(e => Shown.Count > 0 && !keep.Contains(e.Key) && e.Key.Contains(':') && DateTime.Now - e.Value.At > TimeSpan.FromDays(14)).Select(e => e.Key).ToList()) _cache.Remove(k);
             Directory.CreateDirectory(ConfigService.LocalDataDir);
             File.WriteAllText(CachePath + ".tmp", JsonSerializer.Serialize(_cache));
             File.Move(CachePath + ".tmp", CachePath, true);
@@ -385,6 +386,9 @@ public static class DashData
     }
 
 #if DEBUG
+    /// <summary>As if Orpheus had been closed and opened: only what was saved is left.</summary>
+    internal static void ReopenForTest() { Save(); _cache = new(); Errors.Clear(); _loaded = false; }
+
     internal static void SetErrorForTest(string key, string error) { Errors[key] = error; Changed?.Invoke(key); }
 
     /// <summary>Capture and self-test: made-up figures instead of real ones.</summary>
