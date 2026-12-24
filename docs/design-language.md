@@ -127,7 +127,8 @@ accent. On the first run of this version a listed theme is refreshed to its new 
 
 ### Two accents and graph colours
 
-- The **gradient** (`--hub-accent-gradient`) is for the one main button, the selected chip or nav item, and progress. Never behind
+- Buttons and selected chips are **solid** `--hub-accent`. The selected page in the sidebar is clear glass with an accent edge.
+- The **gradient** (`--hub-accent-gradient`) is for progress only. Never on a button, never behind
   body text, never on a whole panel.
 - `--hub-accent` alone is still the focus ring, selection and links.
 - **Graphs use `--hub-chart-1` to `-3`**, not the accents: same hues, but adjusted so that marks reach 3:1 on the panel and the

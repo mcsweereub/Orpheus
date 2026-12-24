@@ -167,7 +167,7 @@
 
     <!-- The one primary action in a view. -->
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{DynamicResource AccentGradient}"/>
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -283,7 +283,7 @@
         </Setter>
     </Style>
 
-    <!-- Sidebar navigation: flat; the page you're on gets a soft tint and an accent edge that wraps round its left corners and fades. -->
+    <!-- Sidebar navigation: flat; the page you're on gets a pane of clear glass and an accent edge that wraps round its left corners and fades. -->
     <Style x:Key="NavButton" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -294,10 +294,11 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid Margin="0,0,0,4" MinHeight="36">
                         <Border x:Name="Over" Background="{DynamicResource HoverSolidBrush}" CornerRadius="8" Opacity="0"/>
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="12,8">
+                        <Border x:Name="Glass" Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed"/>
+                        <Border Background="Transparent" CornerRadius="8" Padding="12,8">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
-                        <Border x:Name="Bar" CornerRadius="8" BorderThickness="3,1.5,0,1.5" BorderBrush="{DynamicResource AccentGradient}"
+                        <Border x:Name="Bar" CornerRadius="8" BorderThickness="3,1.5,0,1.5" BorderBrush="{DynamicResource AccentBrush}"
                                 HorizontalAlignment="Left" Width="30" IsHitTestVisible="False" Opacity="0" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
                             <Border.OpacityMask>
@@ -321,7 +322,7 @@
                                 <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Bar" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"><DiscreteDoubleKeyFrame KeyTime="0" Value="0.3"/><SplineDoubleKeyFrame KeyTime="0:0:0.2" Value="1" KeySpline="{StaticResource EaseOut}"/></DoubleAnimationUsingKeyFrames>
                             </Storyboard></BeginStoryboard></Trigger.EnterActions>
                             <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentGradientSoft}"/>
+                            <Setter TargetName="Glass" Property="Visibility" Value="Visible"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -351,7 +352,7 @@
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentGradient}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
                         </Trigger>

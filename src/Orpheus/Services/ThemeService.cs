@@ -89,8 +89,9 @@ public static class ThemeService
         r["AccentBrush"] = B(accent);
         r["Accent2Brush"] = B(accent2);
         r["Accent3Brush"] = B(Helpers.ChartColors.Focal(TryParseColor(t.Accent3, out var focal) ? focal : null, accent, accent2, bg, light)); // for the one thing to look at first
-        r["AccentGradient"] = Gradient(accent, accent2, 0xFF);
-        r["AccentGradientSoft"] = Gradient(accent, accent2, 0x26);
+        // The page you're on, in the sidebar: a pane of clear glass, lighter at the top, with a lit edge. No colour of its own.
+        r["GlassBrush"] = light ? Fade(Colors.White, 0xE6, 0x80) : Fade(Colors.White, 0x24, 0x0D);
+        r["GlassEdgeBrush"] = light ? Fade(text, 0x1C, 0x2E) : Fade(Colors.White, 0x3D, 0x12);
         r["Chart1Brush"] = B(c1); r["Chart2Brush"] = B(c2); r["Chart3Brush"] = B(c3);
         r["AccentSoftBrush"] = B(WithAlpha(accent, 0x30));
         r["AccentGlowBrush"] = B(WithAlpha(accent, 0x2E));
@@ -129,9 +130,10 @@ public static class ThemeService
         return Worst(dark) >= Worst(Colors.White) ? dark : Colors.White;
     }
 
-    static LinearGradientBrush Gradient(Color a, Color b, byte alpha)
+    /// <summary>One colour, more see-through towards the bottom (or the top).</summary>
+    static LinearGradientBrush Fade(Color c, byte top, byte bottom)
     {
-        var g = new LinearGradientBrush(WithAlpha(a, alpha), WithAlpha(b, alpha), new Point(0, 0), new Point(1, 1));
+        var g = new LinearGradientBrush(WithAlpha(c, top), WithAlpha(c, bottom), new Point(0, 0), new Point(0, 1));
         g.Freeze();
         return g;
     }
