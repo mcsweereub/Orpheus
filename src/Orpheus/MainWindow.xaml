@@ -124,7 +124,7 @@
                     <DockPanel x:Name="SidebarHead" DockPanel.Dock="Top" Margin="12,0,0,16" LastChildFill="False">
                         <StackPanel x:Name="Brand" DockPanel.Dock="Left" Orientation="Horizontal" Height="52">
                             <ctl:LaurelLogo x:Name="Logo" Width="28" Height="28" Margin="-2,0,0,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="BrandName" Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="16" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="BrandName" Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="20" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <!-- Just the icons, or icons and names. -->
                         <Button x:Name="SidebarToggle" DockPanel.Dock="Right" Style="{StaticResource IconButton}" VerticalAlignment="Center"
@@ -235,10 +235,10 @@
                 <Border x:Name="TopBar"/>
                 <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBlock x:Name="DateText" FontSize="13" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="TimeText" FontSize="13" Margin="12,0,0,0" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
+                    <TextBlock x:Name="DateText" FontSize="19.5" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TimeText" FontSize="19.5" Margin="14,0,0,0" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
                                Typography.NumeralAlignment="Tabular"/>
-                    <Button x:Name="ProfileButton" Style="{StaticResource ProfileButton}" Margin="12,0,8,0" Click="ProfileButton_Click"
+                    <Button x:Name="ProfileButton" Style="{StaticResource ProfileButton}" Margin="16,0,8,0" Click="ProfileButton_Click"
                             ToolTip="Settings, keys, devices and updates" AutomationProperties.Name="Profile and settings">
                         <Grid>
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"

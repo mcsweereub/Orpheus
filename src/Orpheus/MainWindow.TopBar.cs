@@ -47,7 +47,8 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized) return;
         var now = DateTime.Now;
         var gb = CultureInfo.GetCultureInfo("en-GB");
-        DateText.Text = now.ToString(TopBar.ActualWidth is > 0 and < 640 ? "ddd d MMM" : "dddd d MMMM", gb);
+        DateText.Text = now.ToString(TopBar.ActualWidth is > 0 and < 820 ? "ddd d MMM" : "dddd d MMMM", gb);
+        DateText.Visibility = TopBar.ActualWidth is > 0 and < 620 ? Visibility.Collapsed : Visibility.Visible; // the greeting needs the room
         TimeText.Text = now.ToString("HH:mm", gb);
         _clock.Interval = TimeSpan.FromMilliseconds(Math.Max(200, 60_050 - now.Second * 1000 - now.Millisecond)); // just after the minute turns
         _clock.Start();

@@ -116,6 +116,18 @@ public static partial class DevTools
             double Mid(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight / 2), w.Root).Y;
             var line = new FrameworkElement[] { w.Logo, w.BrandName, w.SidebarToggle, w.Greeting, w.DateText, w.TimeText, w.ProfileButton, w.MaxButton };
             Check(w.Greeting.IsVisible && line.All(e => Math.Abs(Mid(e) - Mid(w.Logo)) < 0.6), "the top line is level: " + string.Join(" ", line.Select(e => $"{Mid(e):0.#}")));
+            foreach (var wide in new[] { 760.0, 855, 1040, 1060, 1280 })
+            {
+                w.Width = wide;
+                await Task.Delay(400);
+                w.Greeting.Measure(new Size(double.PositiveInfinity, 60));
+                double needs = w.Greeting.DesiredSize.Width, has = (w.DateText.IsVisible ? w.DateText : w.TimeText).TranslatePoint(new Point(), w.TopBar).X;
+                w.Greeting.InvalidateMeasure();
+                Check(needs <= has + 1 && w.BrandName.TranslatePoint(new Point(w.BrandName.ActualWidth, 0), w.SidebarHead).X < w.SidebarToggle.TranslatePoint(new Point(), w.SidebarHead).X, $"{wide:0} wide: the greeting ({needs:0}) fits beside the date ({has:0})");
+                await Task.Delay(100);
+                Render(w, Path.Combine(dir, $"Shell-top-{wide:0}.png"));
+            }
+            w.Width = width;
             w.WindowState = WindowState.Maximized;
             w.MaxButton.Tag = "hover";
             await Task.Delay(700);
