@@ -11,36 +11,52 @@
     <!-- Our own title bar: the sidebar runs to the top edge, and the window buttons are drawn below.
          The 1px glass edge keeps Windows' shadow and rounded corners. -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
+        <!-- Orpheus's own window icons: round-ended lines, lit in the theme's accent under the pointer. -->
+        <Geometry x:Key="MinimiseIcon">M1.5,6 H10.5</Geometry>
+        <Geometry x:Key="MaximiseIcon">M3.75,1.25 H8.25 A2.5,2.5 0 0 1 10.75,3.75 V8.25 A2.5,2.5 0 0 1 8.25,10.75 H3.75 A2.5,2.5 0 0 1 1.25,8.25 V3.75 A2.5,2.5 0 0 1 3.75,1.25 Z</Geometry>
+        <Geometry x:Key="RestoreIcon">M3,3.75 H6.5 A1.75,1.75 0 0 1 8.25,5.5 V9 A1.75,1.75 0 0 1 6.5,10.75 H3 A1.75,1.75 0 0 1 1.25,9 V5.5 A1.75,1.75 0 0 1 3,3.75 Z M4.75,1.25 H8.25 A2.5,2.5 0 0 1 10.75,3.75 V7.25</Geometry>
+        <Geometry x:Key="CloseIcon">M2,2 L10,10 M10,2 L2,10</Geometry>
+        <Style x:Key="CaptionIcon" TargetType="Path">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="StrokeStartLineCap" Value="Round"/>
+            <Setter Property="StrokeEndLineCap" Value="Round"/>
+            <Setter Property="StrokeLineJoin" Value="Round"/>
+        </Style>
+        <!-- The whole height of the bar is the button; the glass under the pointer is the size of the profile circle. -->
         <Style x:Key="CaptionButton" TargetType="Button">
-            <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="40"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="52"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
-            <Setter Property="FontSize" Value="10"/>
             <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Bd" Width="36" Height="36" CornerRadius="18" Background="{TemplateBinding Background}"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <!-- Set from code for the maximise button, whose mouse input goes to Windows for Snap layouts. -->
                             <Trigger Property="Tag" Value="hover">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -48,20 +64,17 @@
             </Setter>
         </Style>
         <Style x:Key="CloseCaptionButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <!-- Red under the pointer, where the others take the accent. -->
             <Style.Resources>
-                <!-- Overrides the theme hover brush for this button only. -->
                 <SolidColorBrush x:Key="HoverBrush" Color="#C42B1C"/>
+                <SolidColorBrush x:Key="PressedBrush" Color="#A52417"/>
+                <SolidColorBrush x:Key="AccentBrush" Color="White"/>
             </Style.Resources>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
-            </Style.Triggers>
         </Style>
         <!-- A quiet circle; brighter under the pointer, and lit while Settings is open. -->
         <Style x:Key="ProfileButton" TargetType="Button">
-            <Setter Property="Width" Value="28"/>
-            <Setter Property="Height" Value="28"/>
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="36"/>
             <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -73,7 +86,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid>
-                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="14"/>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="18"/>
                             <ContentPresenter/>
                         </Grid>
                         <ControlTemplate.Triggers>
@@ -107,10 +120,10 @@
             <!-- Sidebar: flat, on the page background (opaque, so a background effect never shows behind the nav),
                  with a quiet line on its right edge. -->
             <Border Background="{DynamicResource BgBrush}" BorderBrush="{DynamicResource TrackBrush}" BorderThickness="0,0,1,0">
-                <DockPanel x:Name="SidebarContent" Margin="16,24,16,16">
-                    <DockPanel x:Name="SidebarHead" DockPanel.Dock="Top" Margin="12,0,0,24" LastChildFill="False">
-                        <StackPanel x:Name="Brand" DockPanel.Dock="Left" Orientation="Horizontal">
-                            <ctl:LaurelLogo x:Name="Logo" Width="40" Height="40" Margin="-4,-6,0,-6" VerticalAlignment="Center"/>
+                <DockPanel x:Name="SidebarContent" Margin="16,0,16,16">
+                    <DockPanel x:Name="SidebarHead" DockPanel.Dock="Top" Margin="12,0,0,16" LastChildFill="False">
+                        <StackPanel x:Name="Brand" DockPanel.Dock="Left" Orientation="Horizontal" Height="52">
+                            <ctl:LaurelLogo x:Name="Logo" Width="28" Height="28" Margin="-2,0,0,0" VerticalAlignment="Center"/>
                             <TextBlock x:Name="BrandName" Text="Orpheus" FontFamily="{DynamicResource HeadingFont}" FontSize="16" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <!-- Just the icons, or icons and names. -->
@@ -211,32 +224,42 @@
             </Border>
 
             <!-- Pages and modules sit below the top bar (where Windows' title bar used to be; drag it to move the window):
-                 the date, the time, the profile button and the window buttons.
+                 the page's greeting, the date, the time, the profile button and the window buttons, all on one line with the logo.
                  A real row rather than an overlay, because embedded browsers would draw over the buttons. -->
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="40"/>
+                    <RowDefinition Height="52"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <Border x:Name="TopBar"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <TextBlock x:Name="DateText" FontSize="13" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
                     <TextBlock x:Name="TimeText" FontSize="13" Margin="12,0,0,0" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
                                Typography.NumeralAlignment="Tabular"/>
                     <Button x:Name="ProfileButton" Style="{StaticResource ProfileButton}" Margin="12,0,8,0" Click="ProfileButton_Click"
                             ToolTip="Settings, keys, devices and updates" AutomationProperties.Name="Profile and settings">
                         <Grid>
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{Binding Foreground, ElementName=ProfileButton}"/>
-                            <Ellipse x:Name="ProfileDot" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
+                            <Ellipse x:Name="ProfileDot" Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
                                      Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource BgBrush}" StrokeThickness="1" Visibility="Collapsed"/>
                         </Grid>
                     </Button>
-                    <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimise" Click="MinimizeButton_Click"/>
-                    <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximise" Click="MaxButton_Click"/>
-                    <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" ToolTip="Close" Click="CloseButton_Click"/>
+                    <Button Style="{StaticResource CaptionButton}" ToolTip="Minimise" AutomationProperties.Name="Minimise" Click="MinimizeButton_Click">
+                        <Path Style="{StaticResource CaptionIcon}" Data="{StaticResource MinimiseIcon}"/>
+                    </Button>
+                    <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" ToolTip="Maximise" AutomationProperties.Name="Maximise" Click="MaxButton_Click">
+                        <Path x:Name="MaxIcon" Style="{StaticResource CaptionIcon}" Data="{StaticResource MaximiseIcon}"/>
+                    </Button>
+                    <Button Style="{StaticResource CloseCaptionButton}" ToolTip="Close" AutomationProperties.Name="Close" Click="CloseButton_Click">
+                        <Path Style="{StaticResource CaptionIcon}" Data="{StaticResource CloseIcon}"/>
+                    </Button>
                 </StackPanel>
+                <TextBlock x:Name="Greeting" FontFamily="{DynamicResource HeadingFont}" FontSize="20" FontWeight="SemiBold" Margin="24,0,16,0" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed"/>
+                </DockPanel>
 
                 <!-- Low-memory warning: a row of its own, because embedded browsers would draw over an overlay. -->
                 <Border x:Name="MemoryBanner" Grid.Row="1" Visibility="Collapsed" Margin="24,0,24,10" Padding="14,10"

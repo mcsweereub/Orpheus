@@ -216,6 +216,7 @@ public partial class MainWindow : Window
         if (_dash == null)
         {
             _dash = new DashView();
+            _dash.Greets += (text, left) => { Greeting.Text = text; Greeting.Margin = new Thickness(left, 0, 16, 0); ShowGreeting(); };
             ModuleLayer.Children.Add(_dash);
         }
         ShowInLayer(_dash);
@@ -430,12 +431,13 @@ public partial class MainWindow : Window
         bool icons = ConfigService.Current.SidebarIcons;
         var words = icons ? Visibility.Collapsed : Visibility.Visible;
         SidebarColumn.Width = new GridLength(icons ? 65 : 232); // 40 for a button, 12 each side, and the line
-        SidebarContent.Margin = icons ? new Thickness(12, 24, 12, 16) : new Thickness(16, 24, 16, 16);
+        SidebarContent.Margin = icons ? new Thickness(12, 0, 12, 16) : new Thickness(16, 0, 16, 16);
 
         // The logo and arrow stand in a column when there's no room for a row.
-        SidebarHead.Margin = icons ? new Thickness(0, 0, 0, 16) : new Thickness(12, 0, 0, 24);
+        SidebarHead.Margin = icons ? new Thickness(0, 0, 0, 16) : new Thickness(12, 0, 0, 16);
         BrandName.Visibility = words;
-        Logo.Margin = icons ? new Thickness(0, -6, 0, 6) : new Thickness(-4, -6, 0, -6);
+        Brand.HorizontalAlignment = icons ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        Logo.Margin = new Thickness(icons ? 0 : -2, 0, 0, 0);
         DockPanel.SetDock(Brand, icons ? Dock.Top : Dock.Left);
         DockPanel.SetDock(SidebarToggle, icons ? Dock.Top : Dock.Right);
         TodayDot.Margin = new Thickness(icons ? -2 : 8, 0, icons ? -4 : 0, icons ? 14 : 0); // takes no room beside an icon
@@ -619,7 +621,8 @@ public partial class MainWindow : Window
     void UpdateMaximized()
     {
         bool max = WindowState == WindowState.Maximized;
-        MaxButton.Content = max ? "" : "";
+        MaxIcon.Data = (Geometry)FindResource(max ? "RestoreIcon" : "MaximiseIcon");
+        System.Windows.Automation.AutomationProperties.SetName(MaxButton, max ? "Restore" : "Maximise");
         MaxButton.ToolTip = max ? "Restore" : "Maximise";
         if (!max) { Root.Margin = new Thickness(0); return; }
         var dpi = VisualTreeHelper.GetDpi(this);

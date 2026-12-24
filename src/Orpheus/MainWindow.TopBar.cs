@@ -27,6 +27,7 @@ public partial class MainWindow
         TopBar.SizeChanged += (_, _) => ShowClock();
         NavSettings.Checked += (_, _) => ProfileButton.Tag = "on";
         NavSettings.Unchecked += (_, _) => ProfileButton.Tag = null;
+        foreach (var nav in new[] { NavDashboard, NavToday }) { nav.Checked += (_, _) => ShowGreeting(); nav.Unchecked += (_, _) => ShowGreeting(); }
         ShowClock();
 
         Updates.Changed += () => Dispatcher.BeginInvoke(ShowUpdates);
@@ -59,6 +60,9 @@ public partial class MainWindow
         ProfileDot.Visibility = waiting > 0 ? Visibility.Visible : Visibility.Collapsed;
         ProfileButton.ToolTip = waiting > 0 ? $"Settings, keys, devices · {UpdateWords(waiting)}" : "Settings, keys, devices and updates";
     }
+
+    /// <summary>The dashboard and Today greet you from the bar; other pages have titles of their own.</summary>
+    void ShowGreeting() => Greeting.Visibility = Greeting.Text.Length > 0 && (NavDashboard.IsChecked == true || NavToday.IsChecked == true) ? Visibility.Visible : Visibility.Collapsed;
 
     static string UpdateWords(int n) => $"{n} {(n == 1 ? "update" : "updates")}";
 

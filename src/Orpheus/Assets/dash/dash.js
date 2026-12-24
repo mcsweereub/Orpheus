@@ -30,6 +30,8 @@ const jobs = () => get('jobs') || [];
 const jobTitle = (j) => { const s = String(j.title || '').replace(/^(Orpheus|Night Shift|Redo on current main): /, '').replace(/ \([^)]*\)$/, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
 const toMerge = () => { const seen = new Set(); return jobs().filter((j) => ['done', 'failed', 'stopped'].includes(j.status) && j.branch && !j.review && !seen.has(j.repo + j.branch) && seen.add(j.repo + j.branch)); };
 const toReview = () => (get('prs')?.list || []).filter((p) => !p.draft);
+/** A repository by its module's name when it has one: TheInformant is The Informant. */
+const prOf = (p) => { const k = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); return loc.modules.find((m) => k(m.name) === k(p.repo))?.name || p.repo; };
 const prBy = (p) => /^dependabot(\[bot\])?$/.test(p.by) ? 'Dependabot' : p.by;
 const running = () => jobs().find((j) => j.status === 'running');
 const localJob = (j) => j.kind === 'local';
@@ -68,9 +70,9 @@ const stamp = (t, period) => (i) => { const d = (t[Math.min(i, t.length - 1)] ||
 const P = {
   hero: { n: 'The Swarm', cls: 'hero', raw: 1 },
   focus: { n: 'Needs you', cls: 'focus', has: () => !classic(), draw() {
-    const all = focusList(), v = all.filter((x) => !st.later.has(x.a)), x = v[0];
+    const all = focusList(), v = all.filter((x) => !st.later.has(x.k || x.a)), x = v[0];
     if (!x) return { b: `<div class="fh" style="--n:18">${all.length ? 'That can all wait.' : 'Nothing needs you.'}</div><p>${all.length ? `${plural(all.length, 'thing')} put off for now` : esc(calm())}</p><div class="acts">${all.length ? '<button data-ui="unlater">Show them again</button>' : act({ t: 'open', page: 'Today' }, 'See today')}</div>${useHtml()}` };
-    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="clip">${esc(x.b)}</p><div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>${useHtml()}` };
+    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="${x.pr ? 'prt' : 'clip'}" title="${esc(x.b)}">${esc(x.b)}</p>${states(x)}<div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.k || x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>${useHtml()}` };
   } },
   weather: { n: 'Weather', tall: 1, draw(q) {
     const k = q.src[0] || 'weather', w = get(k), place = q.place;
@@ -176,7 +178,7 @@ P.ahead = { n: 'Coming up', draw() {
 } };
 { const { hero, focus, ...rest } = P; for (const k of Object.keys(P)) delete P[k]; Object.assign(P, { hero, focus, ...rest }); }
 const T = { // Today
-  needs: { n: 'Needs you', draw() { const v = needs(); return { r: v.length ? `<span class="v">${v.length}</span>` : '', b: v.length ? `<div class="list">${v.map((x, i) => `<div class="need"><div class="nt"><div><b>${esc(x.a)}</b><small>${esc(x.b)}</small></div>${act(x.o, x.go, i ? '' : 'go')}</div>${x.c ? ch('n' + i) : ''}</div>`).join('')}</div>` : none('Nothing needs you right now.'), c: Object.fromEntries(v.map((x, i) => ['n' + i, x.c]).filter((x) => x[1])) }; } },
+  needs: { n: 'Needs you', draw() { const v = needs(); return { r: v.length ? `<span class="v">${v.length}</span>` : '', b: v.length ? `<div class="list">${v.map((x, i) => `<div class="need"><div class="nt"><div><b>${esc(x.a)}</b><small>${esc(x.b)}</small>${states(x)}</div>${act(x.o, x.go, i ? '' : 'go')}</div>${x.c ? ch('n' + i) : ''}</div>`).join('')}</div>` : none('Nothing needs you right now.'), c: Object.fromEntries(v.map((x, i) => ['n' + i, x.c]).filter((x) => x[1])) }; } },
   core: { n: 'Orpheus', cls: 'core', raw: 1 },
   done: { n: 'Done for you', draw() { const v = done(); return { r: '<span>last 24 hours</span>', b: v.length ? `<div class="list">${v.map((x) => `<div class="dl"><span class="faint v">${hm(x.at)}</span><span class="two" title="${esc(x.a)}">${esc(x.a)}</span><small>${esc(x.b)}</small></div>`).join('')}</div>` : none('Jobs finished in the last day show here.') }; } },
   hz: { n: 'Now and next', draw() { return { r: '<span>today and tomorrow on one clock</span>', b: ch('z', 'Weather, jobs, this PC and good times to call, today and tomorrow'), c: { z: horizon() } }; } },
@@ -197,8 +199,8 @@ function needs() {
   for (const j of m.slice(0, 3)) o.push({ a: jobTitle(j), b: `Night Shift #${j.id} ${j.status === 'done' ? 'is ready to merge' : 'stopped early, with work to look at'}`, go: 'Review', o: open('module:nightshift') });
   if (m.length > 3) o.push({ a: plural(m.length - 3, 'more branch', 'more branches'), b: 'waiting in Night Shift', go: 'See all', o: open('module:nightshift') });
   const dec = get('nightstate')?.counts?.decisions; if (dec) o.push({ a: plural(dec, 'question') + ' from Night Shift', b: 'jobs are waiting on your answer', go: 'Answer', o: open('module:nightshift') });
-  const prs = toReview(), seen = { pass: 'checks passed', fail: 'checks failed', wait: 'checks running' };
-  for (const p of prs.slice(0, 3)) o.push({ a: p.title, b: [`Pull request in ${p.repo} #${p.n}`, p.by && 'from ' + prBy(p), seen[p.checks], p.conflict && 'has conflicts'].filter(Boolean).join(', '), go: 'Open', o: { t: 'pr', url: p.url }, pr: 1 });
+  const prs = toReview(), seen = { pass: ['Checks passed', 'up'], fail: ['Checks failed', 'down'], wait: ['Checks running', 'warn'] };
+  for (const p of prs.slice(0, 3)) o.push({ a: `Update ${prOf(p)}${p.by ? ' from ' + prBy(p) : ''}`, b: p.title, s: [seen[p.checks], p.conflict && ['Has conflicts', 'warn']].filter(Boolean), k: p.url, go: 'Open', o: { t: 'pr', url: p.url }, pr: 1 });
   if (prs.length > 3) o.push({ a: plural(prs.length - 3, 'more pull request'), b: 'open on GitHub', go: 'See all', o: { t: 'prs' }, pr: 1 });
   if (money?.is_current) for (const b of (money.budgets || []).filter((b) => b.budget_p > 0 && b.spent_p > b.budget_p).slice(0, 2)) o.push({ a: `${b.category} is ${gbp((b.spent_p - b.budget_p) / 100)} over`, b: `${gbp(b.spent_p / 100)} of a ${gbp(b.budget_p / 100)} budget`, go: 'Look', o: open('module:finigan'), c: { k: 'hbar', r: [{ n: 'Spent', v: b.spent_p, goal: b.budget_p, c: 'var(--c2)', t: gbp(b.spent_p / 100) }] } });
   if (cards?.due) o.push({ a: plural(cards.due, 'card') + ' to review', b: 'in Scholar', go: 'Start', o: open('module:scholar') });
@@ -212,11 +214,13 @@ function focusList() {
   const m = toMerge(), p = toReview(); let v = needs();
   if (p.length > 1) {
     const at = v.findIndex((x) => x.pr); v = v.filter((x) => !x.pr);
-    v.splice(at, 0, { a: `${p.length} pull requests to review`, b: [...new Set(p.map((x) => x.repo))].join(', '), go: 'See them', o: { t: 'prs' } });
+    v.splice(at, 0, { a: `${p.length} pull requests to review`, b: [...new Set(p.map(prOf))].join(', '), go: 'See them', o: { t: 'prs' } });
   }
-  if (m.length > 1) v = [{ a: `${plural(m.length, 'job')} ready to merge`, b: m.map(jobTitle).join(', '), go: 'Review', o: { t: 'open', page: 'module:nightshift' } }, ...v.filter((x) => !/^Night Shift #|^waiting in Night Shift/.test(x.b))];
+  if (m.length > 1) v = [{ a: `${plural(m.length, 'job')} ready to merge`, b: m.map(jobTitle).join(', '), go: 'Review', o: { t: 'open', page: 'module:nightshift' } }, ...v.filter((x) => x.pr || !/^Night Shift #|^waiting in Night Shift/.test(x.b))];
   return v;
 }
+/** Whether a pull request's checks passed, on a line of its own. */
+const states = (x) => x.s?.length ? `<p class="prc">${x.s.map(([w, c]) => `<span><i class="dot ${c}"></i>${w}</span>`).join('')}</p>` : '';
 const calm = () => { const j = running(), w = get('weather'); return j ? `${jobTitle(j)} is running` : w ? `${Math.round(w.current.temperature_2m)}° and ${sky(w.current.weather_code).toLowerCase()} outside` : 'Enjoy the quiet.'; };
 /** What's ahead, soonest first: only things Orpheus really knows. */
 function ahead() {
@@ -336,10 +340,14 @@ function place() {
   arrange(); arrive();
 }
 function topBar() {
-  $('hi').hidden = st.page === 'dashboard' && classic() && !hidden().has('hero'); // the panel says it instead
-  $('hi').textContent = greeting() + (loc.setup.name ? ', ' + loc.setup.name : '');
+  // The greeting is drawn in Orpheus's own top bar, level with the logo and the window buttons; here it's only the heading for a screen reader.
+  const said = st.page === 'dashboard' && classic() && !hidden().has('hero'), hi = greeting() + (loc.setup.name ? ', ' + loc.setup.name : ''); // the original look says it in its panel
+  $('hi').textContent = hi;
+  const bar = { t: 'greet', text: said ? '' : hi, left: parseFloat(getComputedStyle(document.body).paddingLeft) || 0 }, key = JSON.stringify(bar);
+  if (loc.setup.panels && topBar.sent !== key) { topBar.sent = key; send(bar); }
   const h = st.arrange ? '<button class="go" data-ui="arrange">Done</button>' : ''; // the rest is in the profile menu, in Orpheus's own top bar
   if ($('tools').__h !== h) { $('tools').__h = h; $('tools').innerHTML = h; }
+  document.querySelector('.top').classList.toggle('bare', !h);
 }
 const full = () => { const o = order(); return o.concat(allIds().filter((id) => !o.includes(id) && !(P[id]?.off))); };
 
@@ -407,4 +415,4 @@ function theme() {
 const redraw = () => { theme(); Object.values(cards).forEach((c) => charts(c, true)); };
 addEventListener('hubtheme', () => { redraw(); document.fonts.ready.then(redraw); });
 document.fonts.addEventListener?.('loadingdone', redraw);
-let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { layout(); arrange(); if (loc.setup.panels) visible().forEach((id) => charts(cards[id])); }); });
+let rz = 0; addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { layout(); arrange(); topBar(); if (loc.setup.panels) visible().forEach((id) => charts(cards[id])); }); });

@@ -307,13 +307,22 @@ public static partial class DevTools
             Check(await v.TestScript("(()=>{const b=['Never mind','Cancel.','Um, forget it','What time is it? Actually never mind.','Stop listening','Cancel that, please'],g=['Cancel my alarm','Stop the music in the kitchen','Remind me to cancel that','What does never mind the gap mean','Forget it was raining'];mic.held=false;mic.text='x';const r=b.filter(x=>!calledOff(x)).concat(g.filter(calledOff));mic.text='';return r.join('|')})()") == "\"\"", "the ways of calling it off, and what only sounds like one");
             await v.TestScript("{const c=document.querySelector('.w-hero canvas'),b=c.getBoundingClientRect();c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:b.left+b.width*c.dataset.cx,clientY:b.top+b.height*c.dataset.cy}))}");
             await Task.Delay(2500);
-            var fast = await v.TestScript("swarm.pace().toFixed(2)");
+            var fast = await v.TestScript("swarm.pace()+' '+!!document.querySelector('.w-hero.near')+getComputedStyle(document.querySelector('.w-hero .st')).opacity");
             await v.TestScript("ptr.on=null");
             await Task.Delay(2500);
-            Check(fast == "\"1.33\"" && await v.TestScript("swarm.pace().toFixed(2)") == "\"1.00\"", "a third faster under the pointer, and back again: " + fast);
+            Check(fast == "\"1.33 1.73 1.40 true1\"" && await v.TestScript("swarm.pace()+' '+!!document.querySelector('.w-hero.near')+getComputedStyle(document.querySelector('.w-hero .st')).opacity") == "\"1.00 1.00 1.00 false0\"", "pointing at the Swarm: faster, with Click to talk, and back again: " + fast);
 
-            await v.TestScript("__lv=0");
+            // Asked in Orpheus's own voice: with test data the real microphone is never opened.
+            var question = await TrainTest.Speak("What is two plus two? Answer in one short sentence.");
+            v.TestSound = true;
+            await v.TestScript("__lv=0;__fakeMic=false");
             await v.TestClick(".w-hero canvas");
+            for (int i = 0; i < 20 && await v.TestScript("mic.on&&!!mic.stream") != "true"; i++) await Task.Delay(200);
+            Check(await v.TestScript("__fakeMic") == "true", "the microphone is a stand-in");
+            _ = Task.Run(async () =>
+            {
+                foreach (var p in question.Chunk(3200).Concat(Enumerable.Repeat(new byte[3200], 80))) { await w.Dispatcher.InvokeAsync(() => v.TestHear(p)); await Task.Delay(100); }
+            });
             string box = "";
             for (int i = 0; i < 24 && await v.TestScript("st.voice") == "\"listening\""; i++)
             {

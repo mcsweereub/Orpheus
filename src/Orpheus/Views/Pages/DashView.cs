@@ -28,6 +28,8 @@ public sealed partial class DashView : UserControl
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(10) };
     readonly DispatcherTimer _programs = new();
     WebView2? _web;
+    /// <summary>The greeting for Orpheus's top bar ("" when the page says it itself), and how far in the page's panels start.</summary>
+    public event Action<string, double>? Greets;
     bool _initialising, _ready, _today, _testing;
     string? _themeScriptId;
 
@@ -150,6 +152,9 @@ public sealed partial class DashView : UserControl
             var core = web.CoreWebView2;
             Lockdown(core);
             _themeScriptId = await EmbeddedWeb.ApplyTheme(core, null, runNow: false);
+#if DEBUG
+            if (ConfigService.IsScratch) await core.AddScriptToExecuteOnDocumentCreatedAsync(NoMicrophone);
+#endif
             // Every request is answered from inside the exe, so the page can't reach the network.
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (_, e) => e.Response = EmbeddedWeb.Serve(core.Environment, e.Request.Uri, Origin, "dash");
@@ -271,6 +276,9 @@ public sealed partial class DashView : UserControl
                 Orpheus.Voice.VoiceEngine.Prepare();
                 DashData.Refresh();
                 break;
+            case "greet":
+                Greets?.Invoke(S(m, "text", 200), m.TryGetProperty("left", out var left) && left.TryGetDouble(out var px) ? Math.Clamp(px, 0, 200) : 24);
+                break;
             case "open":
                 var page = S(m, "page");
                 if (Pages.Contains(page) || (page.StartsWith("module:") && ModuleManager.Find(page["module:".Length..]) != null)) Main?.Navigate(page);
@@ -339,7 +347,10 @@ public sealed partial class DashView : UserControl
     internal async Task<string> TestScript(string js) => _web?.CoreWebView2 is { } core ? await core.ExecuteScriptAsync(js) : "null";
     internal bool TestReady => _ready;
 
-    /// <summary>Checks play their own sound: the page's microphone is ignored.</summary>
+    /// <summary>With test data the page gets a silent stand-in for the microphone, so no check can ever open the real one.</summary>
+    const string NoMicrophone = "navigator.mediaDevices.getUserMedia=async()=>{window.__fakeMic=true;return new AudioContext().createMediaStreamDestination().stream};";
+
+    /// <summary>Checks play their own sound: the page's (silent) microphone is ignored.</summary>
     internal bool TestSound;
     internal void TestHear(byte[] pcm) => _dictation?.Add(pcm);
 

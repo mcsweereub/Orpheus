@@ -2,11 +2,11 @@
 // {h: heading}, {t: label, on: ticked?, f: click}, {chips: [[value, label]], cur, f} or null for a line.
 'use strict';
 let menuFrom = null;
-function closeMenu(back) { const m = $('menu'); if (!m) return; m.remove(); if (back) menuFrom?.focus?.(); menuFrom = null; }
+function closeMenu(back) { const m = $('menu'); if (!m) return; m.remove(); if (menuFrom?.matches?.('.dots')) menuFrom.setAttribute('aria-expanded', 'false'); if (back) menuFrom?.focus?.(); menuFrom = null; }
 let menuAt = [0, 0];
 function openMenu(x, y, rows, from) {
   menuAt = [x, y];
-  closeMenu(); menuFrom = from || document.activeElement;
+  closeMenu(); menuFrom = from || document.activeElement; if (menuFrom?.matches?.('.dots')) menuFrom.setAttribute('aria-expanded', 'true'); // which keeps them showing
   const m = document.createElement('div'); m.id = 'menu'; m.setAttribute('role', 'menu'); m.tabIndex = -1;
   rows.forEach((r) => {
     let e;

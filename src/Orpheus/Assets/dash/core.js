@@ -31,7 +31,7 @@ const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
 
 function makeSwarm() {
   const hist = new Float32Array(90), cloud = makeCloud();
-  const S = { t: 40 * Math.random(), e: 0, lvl: 0, body: 0, ext: 0, pace: 1, beats: [], th: [], hop: 0, acc: 0, rnd: seeded(5) };
+  const S = { t: 40 * Math.random(), e: 0, lvl: 0, body: 0, ext: 0, pace: 1, spin: 1, net: 1, turn: 0, beats: [], th: [], hop: 0, acc: 0, rnd: seeded(5) };
   const spawn = () => ({ at: (S.rnd() * NEU.length) | 0, tr: [], life: 10 + ((S.rnd() * 14) | 0), hue: S.rnd() });
   const think = (want) => {
     while (S.th.length < want) S.th.push(spawn());
@@ -52,15 +52,16 @@ function makeSwarm() {
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const cx = w * +cv.dataset.cx, cy = h * +cv.dataset.cy, R = Math.min(h * +cv.dataset.rh, w * +cv.dataset.rw);
     const { c1, c2, light } = look, hot = light ? mixv(c1, [0, 0, 0], .25) : [255, 243, 230];
-    // A third faster while you point at it. The thoughts keep their own slow pace, and talking keeps time with the sound.
-    S.pace += ((near && voice !== 'talking' ? 4 / 3 : 1) - S.pace) * Math.min(1, dt * 4);
-    S.t += dt * S.pace; S.e += ((voice === 'listening' ? 1 : voice === 'thinking' ? .55 : 0) - S.e) * Math.min(1, dt * 3);
+    // Livelier while you point at it: the surface a third faster, the turning 1.73 times, and the net of thoughts 1.4 times. Talking keeps time with the sound.
+    const on = near && voice !== 'talking', to = (v, fast) => v + ((on ? fast : 1) - v) * Math.min(1, dt * 4);
+    S.pace = to(S.pace, 4 / 3); S.spin = to(S.spin, 4 / 3 * 1.3); S.net = to(S.net, 1.4);
+    S.t += dt * S.pace; S.turn += dt * S.spin; S.e += ((voice === 'listening' ? 1 : voice === 'thinking' ? .55 : 0) - S.e) * Math.min(1, dt * 3);
     const want = voice === 'talking' ? loud() : voice === 'listening' ? S.ext * .45 : 0; // it stirs with your voice too
     S.acc += dt;
     while (S.acc > 1 / 90) { S.acc -= 1 / 90; S.lvl += (want - S.lvl) * (want > S.lvl ? .22 : .08); S.body += (want - S.body) * .031; hist.copyWithin(1, 0); hist[0] = S.lvl; }
-    S.hop += dt; const hl = .55 - .15 * S.e; while (S.hop > hl) { S.hop -= hl; think(Math.round(6 + 5 * S.e)); }
+    S.hop += dt * S.net; const hl = .55 - .15 * S.e; while (S.hop > hl) { S.hop -= hl; think(Math.round(6 + 5 * S.e)); }
     const u0 = Math.min(1, S.hop / hl), hopT = u0 * u0 * (3 - 2 * u0), t = S.t, e = S.e;
-    const ct = Math.cos(.38), st = Math.sin(.38), cr = Math.cos(t * .1), sr = Math.sin(t * .1), ps = Math.max(.75, R / 150);
+    const ct = Math.cos(.38), st = Math.sin(.38), cr = Math.cos(S.turn * .1), sr = Math.sin(S.turn * .1), ps = Math.max(.75, R / 150);
     const o = { w, h, dpr, cx, cy, R, ps, ct, st, cr, sr, t, hist, body: S.body, lvl: S.lvl, light, c1, c2, inner: mixv(hot, c1, .3) };
     /** Where a point of the skin is right now: x, y and depth. The same sums as skin() in points.js, for the few points thoughts pass through. */
     const at = (i) => {
@@ -107,7 +108,7 @@ function makeSwarm() {
         rz = rx * .16;
       g.lineWidth = 1; g.strokeStyle = col(c, a * .35); g.beginPath(); g.ellipse(cx, y, rx, rz, 0, 0, TAU); g.stroke();
       g.lineWidth = 1.8; g.strokeStyle = col(c, a);
-      for (let k = 0; k < 3; k++) { const q = t * sp + k * 2.1; g.beginPath(); g.ellipse(cx, y, rx, rz, 0, q, q + .5 + .2 * k); g.stroke(); }
+      for (let k = 0; k < 3; k++) { const q = S.turn * sp + k * 2.1; g.beginPath(); g.ellipse(cx, y, rx, rz, 0, q, q + .5 + .2 * k); g.stroke(); }
     }
     const ring = Math.max(R * 1.12, Math.min(R * 1.36, Math.min(cx, w - cx, cy, h - cy) / 1.07 - 2));
     if (e > .02) for (let L = 0; L < 2; L++) { // listening ring
@@ -117,7 +118,7 @@ function makeSwarm() {
     }
   }
   return {
-    draw, pace: () => S.pace,
+    draw, pace: () => [S.pace, S.spin, S.net].map((v) => v.toFixed(2)).join(' '),
     level(v) { S.ext = Math.max(0, Math.min(1, +v || 0)); },
     word(text) { // one beat a syllable, the first strongest
       const n = Math.max(1, (String(text).toLowerCase().replace(/e\b/, '').match(/[aeiouy]+/g) || []).length);

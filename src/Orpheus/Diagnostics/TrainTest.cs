@@ -9,7 +9,7 @@ namespace Orpheus.Diagnostics;
 /// <summary>ORPHEUS_TEST_DASH=train: the learning rules on made-up mishearings, then two whole sessions read by the built-in voice.</summary>
 static class TrainTest
 {
-    static async Task<byte[]> Speak(string text)
+    internal static async Task<byte[]> Speak(string text)
     {
         var pcm = new List<byte>();
         int rate = 0;

@@ -112,6 +112,18 @@ public static partial class DevTools
             }
             w.Navigate("Dashboard");
             await Task.Delay(1500);
+            // The logo, its name, the greeting, the date, the profile and the window buttons share one middle line.
+            double Mid(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight / 2), w.Root).Y;
+            var line = new FrameworkElement[] { w.Logo, w.BrandName, w.SidebarToggle, w.Greeting, w.DateText, w.TimeText, w.ProfileButton, w.MaxButton };
+            Check(w.Greeting.IsVisible && line.All(e => Math.Abs(Mid(e) - Mid(w.Logo)) < 0.6), "the top line is level: " + string.Join(" ", line.Select(e => $"{Mid(e):0.#}")));
+            w.WindowState = WindowState.Maximized;
+            w.MaxButton.Tag = "hover";
+            await Task.Delay(700);
+            Check(w.MaxIcon.Data == w.FindResource("RestoreIcon"), "maximised, the middle button is Restore");
+            Render(w, Path.Combine(dir, "Shell-max.png"));
+            w.MaxButton.Tag = null;
+            w.WindowState = WindowState.Normal;
+            await Task.Delay(500);
             w.ShowUpdates(3);
             Menu("Profile-dash.png");
             w.ProfileButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

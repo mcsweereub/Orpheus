@@ -31,7 +31,7 @@ function facts() {
 /** The one thing under the Swarm: what it's doing, or that you can talk to it. It does the same as clicking the Swarm. */
 function pill() {
   const t = { idle: loc.setup.claude ? 'Click to talk' : '', thinking: 'Thinking', talking: 'Talking' }[st.voice];
-  return t ? `<button class="st" data-ui="talk" ${st.voice === 'idle' ? '' : 'title="Click to stop"'}><i></i>${t}</button>` : '';
+  return t ? `<button class="st ${st.voice}" data-ui="talk" ${st.voice === 'idle' ? '' : 'title="Click to stop"'}><i></i>${t}</button>` : '';
 }
 function coreHtml() {
   const n = needs().length, money = get('money'), cards = get('cards')?.cards, S = [];
@@ -90,9 +90,12 @@ function frame(now) {
   if (!st.showing || document.hidden || now - last < 38) return;
   const dt = last ? Math.min(.08, (now - last) / 1000) : .04; last = now; back += dt;
   if (back > (scene.quick(look.fx) ? .03 : .066) || !drew) { scene($('bg'), Math.min(back, .2), look, still.matches); back = 0; } // the helix drifts, so 15 times a second is plenty
-  if (still.matches && drew > 3 && st.voice === 'idle') return; // hold still unless it's telling you something
   const id = st.page === 'today' ? 'core' : 'hero', cv = document.querySelector(`.w-${id} canvas`), b = cv?.getBoundingClientRect();
   if (!b || !b.width || b.bottom <= 0 || b.top >= innerHeight) return;
+  // Pointing at the Swarm shows Click to talk under it, and for a moment after, so you can move down to press it.
+  const near = pointing(cv, b), card = cv.parentElement; if (near || (card.contains(ptr.on) && ptr.on.closest?.('.st'))) view.near = now;
+  card.classList.toggle('near', now - (view.near ?? -1e9) < 700);
+  if (still.matches && drew > 3 && st.voice === 'idle') return; // hold still unless it's telling you something
   // It fills the room it has: all of the panel, or what the words under it leave.
   const kind = id === 'core' ? 'core' : classic() ? 'one' : 'open', words = kind === 'one' ? null : cv.parentElement.querySelector('.asking .word');
   let to = { core: [.4, .265], one: [.47, .35], open: [.45, .355] }[kind];
@@ -100,5 +103,5 @@ function frame(now) {
   if (view.kind !== kind) { view.kind = kind; view.y = 0; Object.assign(cv.dataset, { core: { cx: .5, rw: .22, floor: 0 }, one: { cx: .235, rw: .17, floor: 1 }, open: { cx: .5, rw: .42, floor: 0 } }[kind]); }
   const k = still.matches || !view.y ? 1 : Math.min(1, dt * 6);
   view.y = (view.y || 0) + (to[0] - (view.y || 0)) * k; view.r = (view.r || 0) + (to[1] - (view.r || 0)) * k; cv.dataset.cy = view.y; cv.dataset.rh = view.r;
-  hearSelf(); swarm.draw(cv, dt, st.voice, look, pointing(cv, b)); drew++;
+  hearSelf(); swarm.draw(cv, dt, st.voice, look, near); drew++;
 }
