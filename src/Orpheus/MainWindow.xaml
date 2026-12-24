@@ -235,8 +235,8 @@
                 <Border x:Name="TopBar"/>
                 <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <TextBlock x:Name="DateText" FontSize="19.5" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="TimeText" FontSize="19.5" Margin="14,0,0,0" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
+                    <TextBlock x:Name="DateText" FontSize="15.6" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TimeText" FontSize="15.6" Margin="14,0,0,0" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
                                Typography.NumeralAlignment="Tabular"/>
                     <Button x:Name="ProfileButton" Style="{StaticResource ProfileButton}" Margin="16,0,8,0" Click="ProfileButton_Click"
                             ToolTip="Settings, keys, devices and updates" AutomationProperties.Name="Profile and settings">
