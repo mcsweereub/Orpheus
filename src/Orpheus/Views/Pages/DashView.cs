@@ -269,6 +269,8 @@ public sealed partial class DashView : UserControl
                 if (Pages.Contains(page) || (page.StartsWith("module:") && ModuleManager.Find(page["module:".Length..]) != null)) Main?.Navigate(page);
                 break;
             case "search": Main?.OpenSearch(); break;
+            case "pr": PullRequests.Open(DashData.Cached("prs"), S(m, "url", 300)); break;
+            case "prs": PullRequests.Browser(PullRequests.AllUrl); break;
             case "clearnotes": NotificationCenter.Clear(); break;
             case "start":
                 if (ModuleManager.Find(S(m, "id")) is { } host) await ModuleManager.StartAsync(host, Main);

@@ -175,6 +175,7 @@ public static partial class DevTools
     static async Task CaptureLocalAi(MainWindow w, string dir)
     {
         LocalAi.NightShiftCli.TestExe = "nightshift.exe (capture)";
+        Services.PullRequests.TestOff = true;
         LocalAi.ChatStore.InMemory = true;
         var log = new System.Text.StringBuilder();
         w.Navigate("LocalAI");

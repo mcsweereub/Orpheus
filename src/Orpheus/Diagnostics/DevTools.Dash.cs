@@ -148,6 +148,7 @@ public static partial class DevTools
             await v.TestPicture(Path.Combine(dir, "Gallery.png"));
             await v.TestScript("document.querySelector('dialog').close()");
             await v.TestClick("#tools");
+            await PullRequestPageTest(w, dir, v, Check); // last: it rearranges the dashboard
             w.Navigate("Settings");
             await Task.Delay(1200);
             Render(w, Path.Combine(dir, "Settings.png"));

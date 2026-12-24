@@ -84,6 +84,15 @@ Object.assign(P, {
   } },
 });
 
+/** Pull requests: one word for where each stands, worst news first. Titles are other people's words. */
+const prState = (p) => p.checks === 'fail' ? ['Checks failed', 'down'] : p.checks === 'wait' ? ['Checks running', 'warn'] : p.conflict ? ['Conflicts', 'warn'] : p.draft ? ['Draft', ''] : p.approved ? ['Approved', 'up'] : ['Ready', 'up'];
+P.prs = { n: 'Pull requests', has() { const d = get('prs'); return d?.state === 'ok' || pan('prs').s.show === '1'; }, draw() {
+  const d = get('prs'); if (!d) return { b: wait('prs') };
+  if (d.state === 'nogh') return { b: none('Install the GitHub command line (gh) and sign in to see your pull requests here.') };
+  if (d.state === 'signin') return { b: none('Not signed in to GitHub. Run “gh auth login” in a terminal.') };
+  return { r: `<span>${d.list.length} open</span>`, b: d.list.length ? `<div class="list">${d.list.map((p) => { const [word, c] = prState(p); return `<div class="row pull"><i class="dot ${c}"></i><div><button class="plain clip" data-do="${esc(JSON.stringify({ t: 'pr', url: p.url }))}" title="${esc(p.title)}">${esc(p.title)}</button><span class="faint clip">${esc(word)}, ${esc(p.repo)} #${esc(p.n)}${p.by ? ', from ' + esc(prBy(p)) : ''}</span></div></div>`; }).join('')}</div>` : none('No open pull requests.') };
+} };
+
 // The sun's height through the day: above the line it's up.
 F.sun = (el, d) => {
   const [w, h, fs] = dim(el), B = fs * 1.7, T = fs * .6, hi = Math.max(12, ...d.alt), lo = Math.min(-12, ...d.alt), X = (v) => w * v / 24, Y = (v) => T + (h - T - B) * (1 - (v - lo) / (hi - lo)), id = 'g' + (++UID);

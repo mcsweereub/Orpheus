@@ -29,6 +29,8 @@ const mod = (id) => loc.modules.find((m) => m.id === id);
 const jobs = () => get('jobs') || [];
 const jobTitle = (j) => { const s = String(j.title || '').replace(/^(Orpheus|Night Shift|Redo on current main): /, '').replace(/ \([^)]*\)$/, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
 const toMerge = () => { const seen = new Set(); return jobs().filter((j) => ['done', 'failed', 'stopped'].includes(j.status) && j.branch && !j.review && !seen.has(j.repo + j.branch) && seen.add(j.repo + j.branch)); };
+const toReview = () => (get('prs')?.list || []).filter((p) => !p.draft);
+const prBy = (p) => /^dependabot(\[bot\])?$/.test(p.by) ? 'Dependabot' : p.by;
 const running = () => jobs().find((j) => j.status === 'running');
 const localJob = (j) => j.kind === 'local';
 const byDay = (n, f) => { const from = midnight(1 - n), v = Array(n).fill(0); for (const j of jobs()) { const t = (j.finished_at || 0) * 1000; if (t >= from) { const i = Math.floor((new Date(t).setHours(12, 0, 0, 0) - from) / DAY); if (i >= 0 && i < n) v[i] += f(j); } } return v; };
@@ -195,6 +197,9 @@ function needs() {
   for (const j of m.slice(0, 3)) o.push({ a: jobTitle(j), b: `Night Shift #${j.id} ${j.status === 'done' ? 'is ready to merge' : 'stopped early, with work to look at'}`, go: 'Review', o: open('module:nightshift') });
   if (m.length > 3) o.push({ a: plural(m.length - 3, 'more branch', 'more branches'), b: 'waiting in Night Shift', go: 'See all', o: open('module:nightshift') });
   const dec = get('nightstate')?.counts?.decisions; if (dec) o.push({ a: plural(dec, 'question') + ' from Night Shift', b: 'jobs are waiting on your answer', go: 'Answer', o: open('module:nightshift') });
+  const prs = toReview(), seen = { pass: 'checks passed', fail: 'checks failed', wait: 'checks running' };
+  for (const p of prs.slice(0, 3)) o.push({ a: p.title, b: [`Pull request in ${p.repo} #${p.n}`, p.by && 'from ' + prBy(p), seen[p.checks], p.conflict && 'has conflicts'].filter(Boolean).join(', '), go: 'Open', o: { t: 'pr', url: p.url }, pr: 1 });
+  if (prs.length > 3) o.push({ a: plural(prs.length - 3, 'more pull request'), b: 'open on GitHub', go: 'See all', o: { t: 'prs' }, pr: 1 });
   if (money?.is_current) for (const b of (money.budgets || []).filter((b) => b.budget_p > 0 && b.spent_p > b.budget_p).slice(0, 2)) o.push({ a: `${b.category} is ${gbp((b.spent_p - b.budget_p) / 100)} over`, b: `${gbp(b.spent_p / 100)} of a ${gbp(b.budget_p / 100)} budget`, go: 'Look', o: open('module:finigan'), c: { k: 'hbar', r: [{ n: 'Spent', v: b.spent_p, goal: b.budget_p, c: 'var(--c2)', t: gbp(b.spent_p / 100) }] } });
   if (cards?.due) o.push({ a: plural(cards.due, 'card') + ' to review', b: 'in Scholar', go: 'Start', o: open('module:scholar') });
   const h = habitsLeft(); if (h) o.push({ a: plural(h, 'habit') + ' left today', b: 'in Momentum', go: 'Log', o: open('module:momentum') });
@@ -202,10 +207,15 @@ function needs() {
   for (const x of loc.todo.map((t, i) => ({ ...t, i })).filter((t) => !t.done).slice(0, 3)) o.push({ a: x.text, b: 'on your to-do list', go: 'Done', o: { t: 'todo', op: 'tick', i: x.i, text: x.text } });
   return o;
 }
-/** The same for the dashboard's focal card: one headline at a time, with the merges counted together. */
+/** The same for the dashboard's focal card: one headline at a time, with the merges and the pull requests each counted together. */
 function focusList() {
-  const m = toMerge(), v = needs(); if (m.length < 2) return v;
-  return [{ a: `${plural(m.length, 'job')} ready to merge`, b: m.map(jobTitle).join(', '), go: 'Review', o: { t: 'open', page: 'module:nightshift' } }, ...v.filter((x) => !/^Night Shift #|^waiting in Night Shift/.test(x.b))];
+  const m = toMerge(), p = toReview(); let v = needs();
+  if (p.length > 1) {
+    const at = v.findIndex((x) => x.pr); v = v.filter((x) => !x.pr);
+    v.splice(at, 0, { a: `${p.length} pull requests to review`, b: [...new Set(p.map((x) => x.repo))].join(', '), go: 'See them', o: { t: 'prs' } });
+  }
+  if (m.length > 1) v = [{ a: `${plural(m.length, 'job')} ready to merge`, b: m.map(jobTitle).join(', '), go: 'Review', o: { t: 'open', page: 'module:nightshift' } }, ...v.filter((x) => !/^Night Shift #|^waiting in Night Shift/.test(x.b))];
+  return v;
 }
 const calm = () => { const j = running(), w = get('weather'); return j ? `${jobTitle(j)} is running` : w ? `${Math.round(w.current.temperature_2m)}° and ${sky(w.current.weather_code).toLowerCase()} outside` : 'Enjoy the quiet.'; };
 /** What's ahead, soonest first: only things Orpheus really knows. */
@@ -245,6 +255,8 @@ function horizon() {
 const brief = (share) => { // share: only what may be passed to Claude with a question, so never money; what's true right now, most useful first; also what "Read it out" says
   const o = [], m = toMerge().length, j = running(), w = get('weather'), r = nextRain(), money = get('money'), h = habitsLeft();
   if (m || j) o.push([m ? `${count(m)} Night Shift ${m === 1 ? 'job is' : 'jobs are'} ready to merge.` : '', j ? `${jobTitle(j)} is running now.` : '']);
+  const prs = toReview().length; // only the number: the titles aren't ours to pass on
+  if (prs) o.push([`${count(prs)} pull ${prs === 1 ? 'request is' : 'requests are'} waiting.`, '']);
   if (w) o.push(r !== null ? [`Rain is likely ${r === new Date().getHours() ? 'now' : at24(r)}.`, `It’s ${Math.round(w.current.temperature_2m)} degrees outside.`] : [`It’s ${Math.round(w.current.temperature_2m)} degrees and ${sky(w.current.weather_code).toLowerCase()}.`, 'No rain likely in the next day.']);
   if (!share && money?.is_current && money.left_to_spend !== null && money.left_to_spend !== undefined) o.push([money.left_to_spend >= 0 ? `${gbp(money.left_to_spend / 100)} left to spend` : `${gbp(-money.left_to_spend / 100)} over budget`, 'this month.']);
   if (h) o.push([`${count(h)} ${h === 1 ? 'habit' : 'habits'} left today.`, '']);
