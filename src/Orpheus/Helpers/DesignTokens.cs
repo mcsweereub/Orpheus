@@ -29,10 +29,10 @@ public static class DesignTokens
         ["--hub-space-3xl"] = "64px",
 
         // Type: CSS `font` shorthands (weight size/line-height family), used as `font: var(--hub-type-ui)`.
-        ["--hub-type-caption"] = "400 12px/16px var(--hub-font)",
-        ["--hub-type-ui-dense"] = "400 13px/18px var(--hub-font)",
-        ["--hub-type-ui"] = "400 14px/20px var(--hub-font)",
-        ["--hub-type-reading"] = "400 16px/24px var(--hub-font)",
+        ["--hub-type-caption"] = "400 12px/18px var(--hub-font)",
+        ["--hub-type-ui-dense"] = "400 13px/20px var(--hub-font)",
+        ["--hub-type-ui"] = "400 14px/23px var(--hub-font)",
+        ["--hub-type-reading"] = "400 16px/26px var(--hub-font)",
         ["--hub-type-subtitle"] = "600 20px/28px var(--hub-font-heading)",
         ["--hub-type-title"] = "600 24px/32px var(--hub-font-heading)",
         ["--hub-type-headline"] = "600 32px/40px var(--hub-font-heading)",

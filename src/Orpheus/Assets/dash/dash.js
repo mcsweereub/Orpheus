@@ -290,14 +290,13 @@ function pill() {
   return t ? `<button class="st" data-ui="talk" ${st.voice === 'idle' ? '' : 'title="Click to stop"'}><i></i>${t}</button>` : '';
 }
 function coreHtml() {
-  const n = needs().length, money = get('money'), cards = get('cards')?.cards, m = toMerge().length, j = running(), S = [];
+  const n = needs().length, money = get('money'), cards = get('cards')?.cards, S = [];
   const sat = (id, v) => { const x = mod(id); if (x) S.push([id, x.name, v ?? x.state]); };
-  sat('nightshift', j ? `#${j.id} running` : m ? `${m} to merge` : 'nothing waiting');
   sat('finigan', money?.kpis ? gbp(money.kpis.spend / 100) + ' this month' : null);
   sat('scholar', cards ? (cards.due ? cards.due + ' to review' : 'reviews done') : null);
   sat('momentum', get('habitsToday') ? (habitsLeft() ? habitsLeft() + ' left today' : 'habits done') : null);
   sat('dealer', get('deals') ? plural(get('deals').length, 'deal') : null);
-  for (const x of loc.modules) { if (S.length >= 5) break; if (!S.some((s) => s[0] === x.id)) S.push([x.id, x.name, x.state]); }
+  for (const x of loc.modules) { if (S.length >= 5) break; if (x.id !== 'nightshift' && !S.some((s) => s[0] === x.id)) S.push([x.id, x.name, x.state]); }
   const at = [[14, 22], [86, 13], [12, 60], [90, 42], [86, 72]];
   const say = st.voice === 'listening' ? askBox() : (answering() ? qaBox() : `<div class="greet">${greeting()}. ${n ? `${count(n)} ${n === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'}</div>`) + pill();
   return `<svg class="wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${S.map((_, i) => `<path d="M50 40Q${(50 + at[i][0]) / 2} ${at[i][1]} ${at[i][0]} ${at[i][1]}" fill="none" stroke="var(--line-strong)" stroke-opacity=".7" vector-effect="non-scaling-stroke"/>`).join('')}</svg>` +

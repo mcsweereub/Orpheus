@@ -180,10 +180,10 @@ Each type role is a CSS `font` shorthand (weight, size / line-height, family), s
 
 | Variable (**new**) | Value | Use |
 |---|---|---|
-| `--hub-type-caption` | 400 12px/16px | Labels, captions, timestamps. **12px is the floor** |
-| `--hub-type-ui-dense` | 400 13px/18px | Busy tables, sidebars |
-| `--hub-type-ui` | 400 14px/20px | **Default app text**: buttons, forms, lists |
-| `--hub-type-reading` | 400 16px/24px | Notes, reports, anything read for more than a few lines |
+| `--hub-type-caption` | 400 12px/18px | Labels, captions, timestamps. **12px is the floor** |
+| `--hub-type-ui-dense` | 400 13px/20px | Busy tables, sidebars |
+| `--hub-type-ui` | 400 14px/23px | **Default app text**: buttons, forms, lists |
+| `--hub-type-reading` | 400 16px/26px | Notes, reports, anything read for more than a few lines |
 | `--hub-type-subtitle` | 600 20px/28px | Card and section titles |
 | `--hub-type-title` | 600 24px/32px | Page title |
 | `--hub-type-headline` | 600 32px/40px | Rare: big page headers |
@@ -296,10 +296,10 @@ body { background: #15171c; color: #e6e8ec; font: 15px "Segoe UI"; }
 /* After */
 body {
   background: var(--hub-bg, #0E1014); color: var(--hub-text, #E9EBF1);
-  font: var(--hub-type-ui, 400 14px/20px "Segoe UI", system-ui, sans-serif);
+  font: var(--hub-type-ui, 400 14px/23px "Segoe UI", system-ui, sans-serif);
 }
-.hint { color: var(--hub-subtext, #8A91A5); font: var(--hub-type-caption, 400 12px/16px "Segoe UI", sans-serif); }
-.article { font: var(--hub-type-reading, 400 16px/24px "Segoe UI", sans-serif); max-width: var(--hub-measure, 70ch); }
+.hint { color: var(--hub-subtext, #8A91A5); font: var(--hub-type-caption, 400 12px/18px "Segoe UI", sans-serif); }
+.article { font: var(--hub-type-reading, 400 16px/26px "Segoe UI", sans-serif); max-width: var(--hub-measure, 70ch); }
 ```
 
 ### Card
@@ -373,7 +373,7 @@ button.ghost:hover { background: var(--hub-hover, rgba(233,235,241,.07)); }
 .error { color: red; }
 
 /* After: colour + icon + words, next to the field */
-.error { color: var(--hub-danger, #F2545B); font: var(--hub-type-caption, 400 12px/16px sans-serif);
+.error { color: var(--hub-danger, #F2545B); font: var(--hub-type-caption, 400 12px/18px sans-serif);
          display: flex; gap: var(--hub-space-2xs, 4px); }
 .error::before { content: "⚠"; }
 ```
