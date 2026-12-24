@@ -53,6 +53,13 @@ const tone = (x) => x >= 0 ? 'up' : 'down', pct = (x, d = 2) => (x >= 0 ? '▲ '
 const SPAN = { '1D': 'today', '1W': 'this week', '1M': 'this month', '3M': 'in 3 months', '1Y': 'this year', '5Y': 'in 5 years' };
 const wait = (k, text) => src[k]?.error ? none(src[k].error, act({ t: 'refresh' }, 'Try again')) : none(text || 'Loading…');
 
+/** Where a fare goes, by name; the airport's code only if Dealer has no name for it. */
+const dest = (d) => String(d.destination_name || d.destination || '?'), short = (s, n = 17) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
+/** Figures kept from before, when their source can't be reached now: how old they are, or nothing. */
+function kept(q) {
+  const k = (q.src?.length ? q.src : [{ prs: 'prs' }[q.type]]).find((k) => src[k]?.error && src[k].data && Date.now() - src[k].at > 6e5);
+  return k ? `<span class="kept" title="${esc(src[k].error)} These are the last figures.">${age(src[k].at)}</span>` : '';
+}
 /** A panel fed by a module: says so when it's stopped, and marks old figures with their age. */
 function fromModule(id, key, build) {
   const m = mod(id); if (!m) return { b: none('This needs a module that isn’t in Orpheus yet.') };
@@ -132,7 +139,7 @@ const P = {
   fares: { n: 'Flight deals', open: 'module:dealer', mod: 'dealer', draw: () => fromModule('dealer', 'deals', (d) => {
     const v = d.filter((x) => x.price > 0 && x.baseline > 0).slice(0, 5);
     if (!v.length) return { b: none('No deals below the usual price right now.') };
-    return { r: '<span>line: the usual price</span>', b: ch('f', 'Today’s fares against the usual price'), c: { f: { k: 'hbar', max: 108, r: v.map((x) => ({ n: String(x.destination || '?').slice(0, 14), v: 100 * x.price / x.baseline, goal: 100, t: cash(x.price, x.currency || 'GBP'), c: x.price / x.baseline < .6 ? 'var(--c1)' : 'var(--c3)' })) } } };
+    return { r: '<span>line: the usual price</span>', b: ch('f', 'Today’s fares against the usual price'), c: { f: { k: 'hbar', max: 108, r: v.map((x) => ({ n: short(dest(x)), v: 100 * x.price / x.baseline, goal: 100, t: cash(x.price, x.currency || 'GBP'), c: x.price / x.baseline < .6 ? 'var(--c1)' : 'var(--c3)' })) } } };
   }) },
   habits: { n: 'Habits', open: 'module:momentum', mod: 'momentum', draw: () => fromModule('momentum', 'habits', (d) => {
     const S = { met: 1, partial: .5 }, v = (d.habits || []).filter((h) => (h.recent || []).length > 1).slice(0, 6);
@@ -205,7 +212,7 @@ function needs() {
   if (money?.is_current) for (const b of (money.budgets || []).filter((b) => b.budget_p > 0 && b.spent_p > b.budget_p).slice(0, 2)) o.push({ a: `${b.category} is ${gbp((b.spent_p - b.budget_p) / 100)} over`, b: `${gbp(b.spent_p / 100)} of a ${gbp(b.budget_p / 100)} budget`, go: 'Look', o: open('module:finigan'), c: { k: 'hbar', r: [{ n: 'Spent', v: b.spent_p, goal: b.budget_p, c: 'var(--c2)', t: gbp(b.spent_p / 100) }] } });
   if (cards?.due) o.push({ a: plural(cards.due, 'card') + ' to review', b: 'in Scholar', go: 'Start', o: open('module:scholar') });
   const h = habitsLeft(); if (h) o.push({ a: plural(h, 'habit') + ' left today', b: 'in Momentum', go: 'Log', o: open('module:momentum') });
-  if (deal) o.push({ a: `${deal.destination}, ${cash(deal.price, deal.currency || 'GBP')}`, b: `usually ${cash(deal.baseline, deal.currency || 'GBP')}${deal.depart_date ? ', leaving ' + dm(deal.depart_date) : ''}`, go: 'Look', o: open('module:dealer'), c: { k: 'hbar', max: 108, r: [{ n: 'Fare', v: 100 * deal.price / deal.baseline, goal: 100, t: cash(deal.price, deal.currency || 'GBP') }] } });
+  if (deal) o.push({ a: `${dest(deal)}, ${cash(deal.price, deal.currency || 'GBP')}`, b: `usually ${cash(deal.baseline, deal.currency || 'GBP')}${deal.depart_date ? ', leaving ' + dm(deal.depart_date) : ''}`, go: 'Look', o: open('module:dealer'), c: { k: 'hbar', max: 108, r: [{ n: 'Fare', v: 100 * deal.price / deal.baseline, goal: 100, t: cash(deal.price, deal.currency || 'GBP') }] } });
   for (const x of loc.todo.map((t, i) => ({ ...t, i })).filter((t) => !t.done).slice(0, 3)) o.push({ a: x.text, b: 'on your to-do list', go: 'Done', o: { t: 'todo', op: 'tick', i: x.i, text: x.text } });
   return o;
 }
@@ -292,6 +299,7 @@ function render(id) {
   const q = pan(id), p = P[q.type] || T[id], el = cards[id]; if (!el || !p || el.__hold) return; // held: you're dragging something in it
   if (p.raw) return cores();
   let v; try { v = p.draw(q); } catch (e) { console.error(id, e); v = { b: none('This panel’s data didn’t look right.') }; }
+  v.r = kept(q) + (v.r || '');
   const h = v.h || (p.open ? `<button class="plain" data-do="${esc(JSON.stringify({ t: 'open', page: p.open }))}" title="Open"><h2>${esc(nameOf(id))}</h2></button>` : `<h2>${esc(nameOf(id))}</h2>`);
   const key = h + (v.r || '') + v.b;
   el.__c = v.c || {};

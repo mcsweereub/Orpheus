@@ -24,7 +24,7 @@ static class AgentTools
     /// <summary>Each kind of panel: its name, what it shows, its own options, and the module it needs.</summary>
     static readonly Dictionary<string, (string Name, string About, string Options, string Module)> Kinds = new()
     {
-        ["hero"] = ("The Swarm", "the animated core, and where the user talks to you", "facts (0 = hide the small figures round it)", ""),
+        ["hero"] = ("The Swarm", "the animated core, and where the user talks to you", "facts (0 = hide how much of the Claude plan is used; only the original look shows it)", ""),
         ["focus"] = ("Needs you", "the one thing that needs the user most, as a headline", "", ""),
         ["ahead"] = ("Coming up", "rain, jobs, events and good times to call, today and tomorrow", "", ""),
         ["weather"] = ("Weather", "now, rain and the next seven days", "", ""),

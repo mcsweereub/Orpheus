@@ -15,8 +15,8 @@ namespace Orpheus.Services;
 /// <summary>
 /// What the dashboard and Today page show. Each source (weather, a market, a module's API...) is fetched on its own
 /// timetable while a page is on screen, and the last answer is kept in %LOCALAPPDATA%\Orpheus\dash-cache.json so the
-/// panels fill at once next time. Module data is only read while that module is running: nothing here starts one, and a
-/// stopped module's panel shows its last figures with their age. Everything runs on the UI thread; only the waiting is async.
+/// panels fill at once next time, and still show something offline. Module data is only read while that module is running, on
+/// whichever page you are: nothing here starts one, and a stopped module's panel shows its last figures with their age. Everything runs on the UI thread; only the waiting is async.
 /// </summary>
 public static class DashData
 {
@@ -47,7 +47,7 @@ public static class DashData
         ("money", "finigan", "/api/overview", n => Pick(n, "empty", "month", "day", "days_in_month", "last_date", "days_old", "is_current", "kpis", "pace", "budgets", "left_to_spend", "per_day")),
         ("habits", "momentum", "/api/habits", n => Pick(n, "habits")),
         ("habitsToday", "momentum", "/api/today", n => Pick(n, "due", "done")),
-        ("deals", "dealer", "/api/deals?show=rated&sort=score", n => n["deals"] is JsonArray a ? new JsonArray(a.Take(6).Select(d => Pick(d!, "destination", "origin_airport", "price", "currency", "baseline", "discount", "grade", "depart_date", "return_date")).ToArray()) : null),
+        ("deals", "dealer", "/api/deals?show=rated&sort=score", n => n["deals"] is JsonArray a ? new JsonArray(a.Take(6).Select(d => Pick(d!, "destination", "destination_name", "origin_airport", "price", "currency", "baseline", "discount", "grade", "depart_date", "return_date")).ToArray()) : null),
         ("cards", "scholar", "/api/today", n => Pick(n, "cards")),
         ("security", "guardian", "/api/status", Security),
     };
@@ -80,9 +80,25 @@ public static class DashData
             foreach (var key in DashPanels.Sources(id)) _ = FetchFor(id, key, now);
         if (NightShiftCli.FindExe() != null) _ = Fetch("jobs", TimeSpan.FromSeconds(60), Jobs, now);
         if (!PullRequests.TestOff) _ = Fetch("prs", PrsEvery, PullRequests.Read, now); // "Needs you" uses them, shown or not
+        FromModules(TimeSpan.FromMinutes(2), now);
+    }
+
+    /// <summary>Reads what the running modules have for the dashboard; one module's only, if it's named.</summary>
+    static void FromModules(TimeSpan every, bool now = false, string? only = null)
+    {
         foreach (var (key, module, path, trim) in ModuleSources)
-            if (ModuleManager.Find(module) is { State: ModuleState.Running } host)
-                _ = Fetch(key, TimeSpan.FromMinutes(2), async () => JsonNode.Parse(await ModuleApi.GetAsync(host, path)) is { } n ? trim(n) : null, now);
+            if ((only == null || module == only) && ModuleManager.Find(module) is { State: ModuleState.Running } host)
+                _ = Fetch(key, every, async () => JsonNode.Parse(await ModuleApi.GetAsync(host, path)) is { } n ? trim(n) : null, now);
+    }
+
+    static readonly HashSet<ModuleHost> Watched = new();
+
+    /// <summary>A module's figures are kept as soon as it has started, even if you open it on its own page and never see the dashboard.</summary>
+    static void WatchModules()
+    {
+        foreach (var h in ModuleManager.All)
+            if (Watched.Add(h))
+                h.StateChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => { if (h.State == ModuleState.Running) FromModules(TimeSpan.FromMinutes(2), now: true, only: h.Entry.Id); });
     }
 
     static readonly TimeSpan PrsEvery = TimeSpan.FromMinutes(10);
@@ -274,8 +290,10 @@ public static class DashData
         if (_pc != null) return;
         Load();
         Native.GetSystemTimes(out _idle, out _kernel, out _user);
+        ModuleManager.ModulesChanged += WatchModules;
+        WatchModules();
         _pc = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; // the first reading comes quickly
-        _pc.Tick += (_, _) => { _pc.Interval = TimeSpan.FromMinutes(1); Sample(); };
+        _pc.Tick += (_, _) => { _pc.Interval = TimeSpan.FromMinutes(1); Sample(); FromModules(TimeSpan.FromMinutes(5)); };
         _pc.Start();
     }
 
@@ -367,6 +385,8 @@ public static class DashData
     }
 
 #if DEBUG
+    internal static void SetErrorForTest(string key, string error) { Errors[key] = error; Changed?.Invoke(key); }
+
     /// <summary>Capture and self-test: made-up figures instead of real ones.</summary>
     internal static void SetForTest(string key, string json, DateTime? at = null)
     {

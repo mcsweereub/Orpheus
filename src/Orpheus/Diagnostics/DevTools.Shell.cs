@@ -16,6 +16,50 @@ namespace Orpheus.Diagnostics;
 // ORPHEUS_TEST_SHELL=1: the sidebar with more modules than fit, the top bar, the profile menu, the logo in each theme and every Settings section.
 public static partial class DevTools
 {
+    /// <summary>A module's figures are kept when it runs, whatever page you're on, and still show once it has stopped or its source can't be reached.</summary>
+    static async Task KeptFigures(MainWindow w, string dir, Action<bool, string> Check)
+    {
+        var folder = Path.Combine(dir, "fake-dealer");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "manifest.json"), """{"manifestVersion":1,"id":"dealer","name":"Dealer","backend":{"kind":"exe","command":["powershell.exe","-NoProfile","-ExecutionPolicy","Bypass","-File","serve.ps1","{port}"],"health":"/health"},"ui":{"iframe":{"path":"/#token={token}"}}}""");
+        File.WriteAllText(Path.Combine(folder, "serve.ps1"), """
+            $l = [Net.HttpListener]::new(); $l.Prefixes.Add("http://127.0.0.1:$($args[0])/"); $l.Start()
+            while ($true) {
+              $c = $l.GetContext()
+              $b = [Text.Encoding]::UTF8.GetBytes('{"status":"ok","deals":[{"destination":"OSL","destination_name":"Oslo","price":34,"currency":"GBP","baseline":154,"grade":"great"},{"destination":"PMI","destination_name":"Palma de Mallorca","price":27,"currency":"GBP","baseline":113,"grade":"great"},{"destination":"XQZ","price":90,"currency":"GBP","baseline":120,"grade":"good"}]}')
+              $c.Response.ContentType = 'application/json'; $c.Response.OutputStream.Write($b, 0, $b.Length); $c.Response.Close()
+            }
+            """);
+        var entry = new ModuleEntry { Id = "dealer", Name = "Dealer", Icon = "\uE709", Folder = folder, ApprovedHash = Modules.ModuleManifest.Load(folder).Hash };
+        ConfigService.Current.Modules.Add(entry);
+        Modules.ModuleManager.Reload();
+        var host = Modules.ModuleManager.Find("dealer")!;
+        w.Navigate("Settings");
+        await Task.Delay(300);
+        await host.StartAsync(_ => false);
+        await Task.Delay(2500);
+        Check(host.State == Modules.ModuleState.Running && DashData.Cached("deals")?.AsArray().Count == 3, $"a module's figures are kept while you're on another page ({host.State} {host.Message})");
+        host.Stop();
+        w.Navigate("Dashboard");
+        await Task.Delay(1800);
+        var v = FindAll<DashView>(w).First();
+        await v.TestScript("cards.fares.scrollIntoView({block:'center'})");
+        await Task.Delay(500);
+        var fares = await v.TestScript("cards.fares.textContent");
+        Check(fares.Contains("Oslo") && fares.Contains("Palma de Mallorca") && fares.Contains("XQZ") && !fares.Contains("OSL") && fares.Contains("Start"), "stopped, the last deals still show, by place name: " + fares);
+        await v.TestPicture(Path.Combine(dir, "Kept-deals.png"));
+        DashData.SetForTest("m:^GSPC:1M", """{"price":7431,"from":7183,"currency":"USD","t":[1,2,3,4],"v":[7183,7300,7250,7431]}""", DateTime.Now.AddHours(-5));
+        DashData.SetErrorForTest("m:^GSPC:1M", "Couldn't reach it just now.");
+        await Task.Delay(600);
+        await v.TestScript("cards.market.scrollIntoView({block:'center'})");
+        await Task.Delay(400);
+        var market = await v.TestScript("cards.market.querySelector('.kept')?.textContent+'|'+cards.market.textContent.includes('7,431')");
+        Check(!market.Contains("undefined") && market.Contains("|true"), "offline, a market shows its last price and from when: " + market);
+        await v.TestPicture(Path.Combine(dir, "Kept-market.png"));
+        ConfigService.Current.Modules.Remove(entry);
+        Modules.ModuleManager.Reload();
+    }
+
     static async Task CaptureShell(MainWindow w, string dir)
     {
         if (!ConfigService.IsScratch) return; // adds made-up modules
@@ -175,6 +219,8 @@ public static partial class DevTools
             Check(FindAll<ChoiceButton>(s).Any(b => b.IsVisible && b.Value == "Keys"), "a narrow window has the sections in a drop-down");
             Render(w, Path.Combine(dir, "Set-narrow.png"));
             w.Width = width;
+
+            await KeptFigures(w, dir, Check);
 
             // The logo in the colours of each theme.
             var before = c.Theme.Clone();

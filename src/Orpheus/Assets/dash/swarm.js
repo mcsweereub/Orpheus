@@ -9,7 +9,7 @@ function heroHtml() {
     const b = brief(), m = toMerge().length, say = st.voice === 'listening' ? askBox() : answering() ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}</div>${pan('hero').s?.facts === '0' || !planUse().length ? '' : `<p class="fc">Claude used: ${planUse().map((x) => `<b>${x.v}%</b> ${x.wk ? 'this week' : 'these 5 hours'}`).join(', ')}</p>`}`;
     return `<div class="brief">${say}</div>${pill()}`;
   }
-  return `<div class="word">${st.voice === 'listening' ? askBox() : (answering() ? qaBox() : '') + pill()}</div>${st.voice === 'listening' || answering() ? '' : facts()}`;
+  return `<div class="word">${st.voice === 'listening' ? askBox() : (answering() ? qaBox() : '') + pill()}</div>`;
 }
 /** How much of your Claude plan is used, as Night Shift last saw it. */
 function planUse() {
@@ -21,12 +21,6 @@ function planUse() {
 function useHtml() {
   const use = pan('focus').s?.facts === '0' ? [] : planUse(); if (!use.length) return '';
   return `<button class="use" data-do="${esc('{"t":"open","page":"module:nightshift"}')}" aria-label="Claude used: ${use.map((x) => `${x.n.toLowerCase()} ${x.v}%${x.t ? ', resets ' + x.t : ''}`).join('; ')}" title="How much of your Claude plan's limits is used, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => x.t).map((x) => ` ${x.n}: resets ${x.t}.`).join('')}"><span class="ul">Claude used</span>${use.map((x) => `<span class="fu"><span>${x.n}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b>${x.t ? `<small>resets ${x.t}</small>` : ''}</span>`).join('')}</button>`;
-}
-/** The one small figure in the Swarm's corner: your to-dos. */
-function facts() {
-  if (pan('hero').s?.facts === '0') return '';
-  const left = loc.todo.filter((x) => !x.done).length;
-  return loc.todo.length ? `<button class="fact br" data-do="${esc('{"t":"open","page":"Today"}')}"><small>To do</small><b>${left ? `${left} left` : 'All done'}</b></button>` : '';
 }
 /** The one thing under the Swarm: what it's doing, or that you can talk to it. It does the same as clicking the Swarm. */
 function pill() {
