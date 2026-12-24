@@ -251,6 +251,12 @@ public static partial class DevTools
         await Task.Delay(300);
 
         // "1" = panels and their menus, "looks" = every theme and font set, "sessions" = the Sessions tab and projects, "voice" = speaking, dictation and answers, "train" = voice training.
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_SHELL") == "1")
+        {
+            await CaptureShell(w, dir);
+            Application.Current.Shutdown();
+            return;
+        }
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
         {
             if (part == "layouts") await LayoutTest.Run(w, dir); else if (part == "focal") await FocalTest(w, dir); else if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "train") { w.Navigate("Dashboard"); await Task.Delay(6000); await TrainTest.Run(w, FindAll<Views.Pages.DashView>(w).First(), dir); } else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
@@ -287,7 +293,7 @@ public static partial class DevTools
             File.WriteAllText(Path.Combine(dir, "claude.txt"),
                 $"send {send.ActualWidth}x{send.ActualHeight}; arrow {glyph.ActualWidth:F1}x{glyph.ActualHeight:F1} at {at.X:F1},{at.Y:F1}\n" +
                 $"chat model: {Claude.ClaudeModels.Chat}; finigan: {Claude.ClaudeModels.ForModule("finigan")}; chat for finigan: {Claude.ClaudeModels.ChatFor("finigan")}; for momentum: {Claude.ClaudeModels.ChatFor("momentum")}\n");
-            w.Navigate("Settings");
+            w.Navigate("Settings:Claude");
             await Task.Delay(700);
             if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.FindName("ModuleModelsList") is FrameworkElement list)
             {
@@ -307,8 +313,9 @@ public static partial class DevTools
             w.Navigate("Settings");
             await Task.Delay(1500);
             var sv = FindAll<Views.Pages.SettingsView>(w).FirstOrDefault();
-            foreach (var name in new[] { "HealthList", "PopupsBox", "UsageGrid", "BackupStatus" })
+            foreach (var (section, name) in new[] { ("Modules", "HealthList"), ("Notifications", "PopupsBox"), ("Claude", "UsageGrid"), ("Data", "BackupStatus") })
             {
+                w.Navigate("Settings:" + section);
                 if (sv?.FindName(name) is not FrameworkElement el) continue;
                 el.BringIntoView(new Rect(0, -260, 10, el.ActualHeight + 300));
                 await Task.Delay(name == "UsageGrid" ? 4000 : 600);
@@ -341,10 +348,11 @@ public static partial class DevTools
             var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
             int Hit(Point screen) => (int)SendMessage(hwnd, 0x0084, IntPtr.Zero, (IntPtr)(((int)screen.Y << 16) | ((int)screen.X & 0xFFFF)));
             var max = w.MaxButton.PointToScreen(new Point(w.MaxButton.ActualWidth / 2, w.MaxButton.ActualHeight / 2));
-            var strip = w.MaxButton.PointToScreen(new Point(-300, 16));
+            var strip = w.MaxButton.PointToScreen(new Point(-420, 16));
+            var profile = w.ProfileButton.PointToScreen(new Point(14, 14));
             var page = w.MaxButton.PointToScreen(new Point(-300, 120));
             File.WriteAllText(Path.Combine(dir, "chrome.txt"),
-                $"max button: {Hit(max)} (want 9)\ncaption strip: {Hit(strip)} (want 2)\npage: {Hit(page)} (want 1)\n" +
+                $"max button: {Hit(max)} (want 9)\ncaption strip: {Hit(strip)} (want 2)\nprofile button: {Hit(profile)} (want 1)\npage: {Hit(page)} (want 1)\n" +
                 $"window rect: {WinSize(hwnd)}  content: {w.Root.ActualWidth * VisualTreeHelper.GetDpi(w).DpiScaleX:0}x{w.Root.ActualHeight * VisualTreeHelper.GetDpi(w).DpiScaleY:0}  window: {w.ActualWidth}x{w.ActualHeight} dpi {VisualTreeHelper.GetDpi(w).DpiScaleX}\n");
             // The actual pixels on screen (PrintWindow can leave junk where a borderless window used to have a frame).
             w.Topmost = true; w.Activate();
@@ -418,7 +426,7 @@ public static partial class DevTools
         var original = ConfigService.Current.Theme.Clone();
         ConfigService.Current.Theme.CopyColorsFrom(ThemePresets.Find("Paper")!);
         ThemeService.Apply(ConfigService.Current.Theme);
-        w.Navigate("Settings");
+        w.Navigate("Settings:Appearance");
         await Task.Delay(900);
         Render(w, Path.Combine(dir, "Settings-light.png"));
         ConfigService.Current.Theme = original;
@@ -449,7 +457,7 @@ public static partial class DevTools
             for (int i = 0; i < 120 && host.State is Modules.ModuleState.Starting or Modules.ModuleState.Stopped; i++) await Task.Delay(500);
             await Task.Delay(8000); // let the page load its data
             CaptureScreen(w, Path.Combine(dir, "Module.png"));
-            w.Navigate("Settings");
+            w.Navigate("Settings:Modules");
             await Task.Delay(800);
             if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.FindName("ModulesList") is FrameworkElement modules)
             {
@@ -499,7 +507,7 @@ public static partial class DevTools
                 File.AppendAllText(Path.Combine(dir, "notes.txt"), "---- saved after typing: " + saved.Contains("Typed by the capture test.") + "\n" + saved);
             }
             CaptureScreen(w, Path.Combine(dir, "Notes-trip.png"));
-            w.Navigate("Settings");
+            w.Navigate("Settings:Notes");
             await Task.Delay(800);
             if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.FindName("NotesFolderText") is FrameworkElement nf)
             {

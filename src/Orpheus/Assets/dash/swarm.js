@@ -35,12 +35,12 @@ function pill() {
 }
 function coreHtml() {
   const n = needs().length, money = get('money'), cards = get('cards')?.cards, S = [];
-  const sat = (id, v) => { const x = mod(id); if (x) S.push([id, x.name, v ?? x.state]); };
+  const sat = (id, v) => { const x = mod(id); if (x) S.push([id, x.name, v ?? x.word]); };
   sat('finigan', money?.kpis ? gbp(money.kpis.spend / 100) + ' this month' : null);
-  sat('scholar', cards ? (cards.due ? cards.due + ' to review' : 'reviews done') : null);
-  sat('momentum', get('habitsToday') ? (habitsLeft() ? habitsLeft() + ' left today' : 'habits done') : null);
+  sat('scholar', cards ? (cards.due ? cards.due + ' to review' : 'Reviews done') : null);
+  sat('momentum', get('habitsToday') ? (habitsLeft() ? habitsLeft() + ' left today' : 'Habits done') : null);
   sat('dealer', get('deals') ? plural(get('deals').length, 'deal') : null);
-  for (const x of loc.modules) { if (S.length >= 5) break; if (x.id !== 'nightshift' && !S.some((s) => s[0] === x.id)) S.push([x.id, x.name, x.state]); }
+  for (const x of loc.modules) { if (S.length >= 5) break; if (x.id !== 'nightshift' && !S.some((s) => s[0] === x.id)) S.push([x.id, x.name, x.word]); }
   const at = [[14, 22], [86, 13], [12, 60], [90, 42], [86, 72]];
   const say = st.voice === 'listening' ? askBox() : (answering() ? qaBox() : `<div class="greet">${greeting()}. ${n ? `${count(n)} ${n === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'}</div>`) + pill();
   return `<svg class="wire" aria-hidden="true"></svg>` +

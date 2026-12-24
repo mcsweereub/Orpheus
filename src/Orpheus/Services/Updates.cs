@@ -79,13 +79,16 @@ public static class Updates
         return new UpdateState(DateTime.UtcNow, await projects, await toolStates);
     }
 
-    static bool _daily;
+    static bool _daily, _asked;
 
     /// <summary>Once a day, if you've left it on: looks for new versions of the projects. Never during tests or captures.</summary>
     public static async Task DailyCheck()
     {
         if (_daily || TestRun() || !ConfigService.Current.CheckForUpdates || Workspace.Source == null) return;
-        if (Last is { } s && DateTime.UtcNow - s.CheckedAt is var age && age >= TimeSpan.Zero && age < TimeSpan.FromHours(20)) return;
+        // Updates that were waiting when Orpheus last closed may be why it closed, so those are looked at again straight away.
+        bool again = !_asked && Count > 0;
+        _asked = true;
+        if (!again && Last is { } s && DateTime.UtcNow - s.CheckedAt is var age && age >= TimeSpan.Zero && age < TimeSpan.FromHours(20)) return;
         _daily = true;
         try
         {

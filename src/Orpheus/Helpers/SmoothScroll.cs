@@ -16,9 +16,15 @@ namespace Orpheus.Helpers;
 /// </summary>
 public static class SmoothScroll
 {
-    sealed class State { public double Target, LastSet; public bool Running; public TimeSpan Last; }
+    sealed class State { public double Target, LastSet, Raw; public bool Running; public TimeSpan Last; public long At; }
 
     static readonly ConditionalWeakTable<ScrollViewer, State> States = new();
+
+    /// <summary>Set on a ScrollViewer whose rows are all this tall: it always comes to rest on a whole row.</summary>
+    public static readonly DependencyProperty StepProperty =
+        DependencyProperty.RegisterAttached("Step", typeof(double), typeof(SmoothScroll), new PropertyMetadata(0.0));
+    public static double GetStep(DependencyObject d) => (double)d.GetValue(StepProperty);
+    public static void SetStep(DependencyObject d, double value) => d.SetValue(StepProperty, value);
 
     public static void Register() =>
         EventManager.RegisterClassHandler(typeof(ScrollViewer), UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(OnWheel));
@@ -46,8 +52,24 @@ public static class SmoothScroll
         var st = States.GetOrCreateValue(sv);
         // Start from where it is now, unless a glide is under way (then keep adding to it).
         if (!st.Running || Math.Abs(sv.VerticalOffset - st.LastSet) > 1) st.Target = sv.VerticalOffset;
-        st.Target = Math.Clamp(st.Target - px, 0, sv.ScrollableHeight);
+        double step = GetStep(sv);
+        if (step > 0)
+        {
+            // Small touchpad events add up to a row; each one alone would round back to where it was.
+            if (Environment.TickCount64 - st.At > 400) st.Raw = st.Target;
+            st.At = Environment.TickCount64;
+            st.Raw = Math.Clamp(st.Raw - px, 0, sv.ScrollableHeight);
+            Glide(sv, Math.Round(st.Raw / step) * step);
+            return;
+        }
+        Glide(sv, st.Target - px);
+    }
 
+    /// <summary>Glides to a place, or goes straight there when Windows' animations are off.</summary>
+    public static void Glide(ScrollViewer sv, double target)
+    {
+        var st = States.GetOrCreateValue(sv);
+        st.Target = Math.Clamp(target, 0, sv.ScrollableHeight);
         if (!SystemParameters.ClientAreaAnimation) { sv.ScrollToVerticalOffset(st.Target); return; }
         if (st.Running) return;
         st.Running = true;

@@ -14,7 +14,7 @@ namespace Orpheus.Link;
 
 /// <summary>
 /// Joins <see cref="LinkNode"/> to Orpheus: listens on this PC's Tailscale address while the link is on, syncs a
-/// module's data as it starts, and keeps a status per module for its title bar and Settings → Link.
+/// module's data as it starts, and keeps a status per module for its title bar and Settings → Devices.
 /// </summary>
 public static class LinkService
 {
@@ -42,7 +42,7 @@ public static class LinkService
     {
         if (_timer != null) return;
         Node.Paired += p => Ui?.BeginInvoke(() => NotificationCenter.Post($"Paired with {p.Name}",
-            "It can now fetch your modules' data over Tailscale. If this wasn't you, remove it in Settings → Link."));
+            "It can now fetch your modules' data over Tailscale. If this wasn't you, remove it in Settings → Devices."));
         // Tailscale can connect after Orpheus starts, or drop: follow its address.
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _timer.Tick += (_, _) => RefreshListener();
@@ -116,7 +116,7 @@ public static class LinkService
         SetStatus(e.Id, outcome);
         if (outcome.Kind == LinkOutcomeKind.NeedsChoice)
             NotificationCenter.Post(outcome.Compare == LinkCompare.FirstSync ? $"{e.Name}: choose which PC's data to use" : $"{e.Name} changed on both PCs",
-                $"This PC and {outcome.Peer!.Name} have different data. {e.Name} is using this PC's, and nothing was overwritten. Choose from {e.Name}'s title bar or Settings → Link.", moduleId: e.Id);
+                $"This PC and {outcome.Peer!.Name} have different data. {e.Name} is using this PC's, and nothing was overwritten. Choose from {e.Name}'s title bar or Settings → Devices.", moduleId: e.Id);
         else if (outcome.Kind == LinkOutcomeKind.Failed)
             NotificationCenter.Post($"{e.Name} wasn't synced", outcome.Detail + $"\nIt's using this PC's copy, which wasn't changed.", moduleId: e.Id);
     }

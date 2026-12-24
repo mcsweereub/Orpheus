@@ -9,7 +9,7 @@ using Orpheus.Views.Dialogs;
 
 namespace Orpheus.Views.Pages;
 
-// Settings → Link: pairing with another PC over Tailscale, which modules sync, sharing Ollama, and the transfer log.
+// Settings → Devices → Orpheus Link: pairing with another PC over Tailscale, which modules sync, sharing Ollama, and the transfer log.
 // Built in code into LinkPanel.
 public partial class SettingsView
 {
@@ -108,13 +108,6 @@ public partial class SettingsView
         _linkRefreshQueued = true;
         Dispatcher.BeginInvoke(() => { _linkRefreshQueued = false; if (IsVisible) RefreshLink(); }, System.Windows.Threading.DispatcherPriority.Background);
     }
-
-    /// <summary>Scrolls to the Link section (from a module's title bar).</summary>
-    public void ShowLink() => Dispatcher.BeginInvoke(() =>
-    {
-        // The section can be taller than the window, so put its heading at the top rather than "bring it into view".
-        if (Content is ScrollViewer sv) sv.ScrollToVerticalOffset(sv.VerticalOffset + LinkHeader.TranslatePoint(new Point(0, 0), sv).Y - 20);
-    }, System.Windows.Threading.DispatcherPriority.Loaded);
 
     void RefreshLink()
     {

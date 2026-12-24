@@ -220,9 +220,7 @@ public static partial class DevTools
         await Task.Delay(400);
         Check(DashPanels.Hero(screen).Side == "own", "moving the Swarm by hand is remembered as your own place");
         Check(await v.TestScript("(()=>{let bad=0;const r=seeded(4),T=st.tier;for(const t of ['m','x','s'])for(const key of Object.keys(PLANS[t]))for(let i=0;i<12;i++){let L=copy(PLANS[t][t==='x'?'under:centre':'beside:right']);for(let k=0;k<5;k++){const ids=Object.keys(L);L=shift(L,ids[r()*ids.length|0],r()*COLS[t]|0,r()*25|0,COLS[t])}const h=loc.setup.hero;loc.setup.hero={m:key,x:key};const n=around(t,L,Object.keys(L)),v=Object.entries(n);loc.setup.hero=h;if(v.length!==Object.keys(L).length||v.some(([a,p])=>p[0]<0||p[1]<0||p[0]+p[2]>COLS[t]||v.some(([b,q])=>a!==b&&hit(p,q))))bad++}return bad})()") == "0", "no overlaps from any arrangement, on any size of screen");
-        w.Navigate("Settings");
-        await Task.Delay(700);
-        FindAll<System.Windows.Controls.TextBlock>(w).FirstOrDefault(t => t.Text == "General" && t.IsVisible)?.BringIntoView();
+        w.Navigate("Settings:Dashboard");
         await Task.Delay(700);
         Render(w, Path.Combine(dir, "Settings-hero.png"));
         w.Navigate("Dashboard");
@@ -364,7 +362,7 @@ public static partial class DevTools
             {
                 t.CopyColorsFrom(ThemePresets.Find(name)!);
                 ThemeService.Apply(t);
-                w.Navigate("Settings");
+                w.Navigate("Settings:Appearance");
                 await Task.Delay(500);
                 var s = FindAll<Views.Pages.SettingsView>(w).First();
                 s.LoadValues();

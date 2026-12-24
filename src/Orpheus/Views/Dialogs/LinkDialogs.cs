@@ -49,7 +49,7 @@ public static class LinkDialogs
             status.Text = $"✓ Paired with {p.Name}.";
         });
         node.Paired += OnPaired;
-        try { HubDialog.Show(owner, "Pair another PC", "On your other PC, open Orpheus → Settings → Link, switch it on, and choose Enter a code.", panel, 480); }
+        try { HubDialog.Show(owner, "Pair another PC", "On your other PC, open Orpheus → Settings → Devices, switch it on, and choose Enter a code.", panel, 480); }
         finally { node.Paired -= OnPaired; node.CancelCode(); }
         return paired;
     }
@@ -72,7 +72,7 @@ public static class LinkDialogs
         }
         panel.Children.Add(address);
         panel.Children.Add(codeBox);
-        while (HubDialog.Form(owner, "Enter a code", "On your other PC, open Orpheus → Settings → Link and choose Pair another PC. It shows a code.", panel, "Pair", () =>
+        while (HubDialog.Form(owner, "Enter a code", "On your other PC, open Orpheus → Settings → Devices and choose Pair another PC. It shows a code.", panel, "Pair", () =>
                    address.Text.Trim().Length == 0 ? "Choose the other PC, or type its Tailscale address." :
                    Digits(codeBox.Text).Length != 6 ? "The code is 6 digits." : null))
         {
@@ -100,7 +100,7 @@ public static class LinkDialogs
             r.HorizontalAlignment = HorizontalAlignment.Stretch;
             panel.Children.Add(r);
         }
-        panel.Children.Add(Wrapped("The copy you don't choose stays in the link's backups (Settings → Link).", 12, top: 14));
+        panel.Children.Add(Wrapped("The copy you don't choose stays in the link's backups (Settings → Devices).", 12, top: 14));
         bool ok = HubDialog.Form(owner, first ? $"First sync: {module}" : $"{module} changed on both PCs",
             first ? $"This PC and {pc} haven't synced {module} before. Which data should both use?"
                   : $"{module} was changed here and on {pc} since they last matched. The two can't be merged, so choose which data both should use.",

@@ -5,6 +5,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Orpheus.Helpers;
 using Orpheus.Interop;
 using Orpheus.Modules;
@@ -78,8 +79,10 @@ public partial class MainWindow : Window
         NavToday.Checked += (_, _) => RefreshTodayDot();
         NavToday.Unchecked += (_, _) => RefreshTodayDot();
         RefreshTodayDot();
+        StartTopBar();
+        StartModulesArea();
 
-        // Everything launched from an elevated hub inherits admin rights, usually by accident (also in Settings → Status).
+        // Everything launched from an elevated hub inherits admin rights, usually by accident (also in Settings → Setup and updates).
         IsAdmin = IsElevated();
         AdminWarning.Visibility = IsAdmin ? Visibility.Visible : Visibility.Collapsed;
         ModulesHeader.Content = Ui.Label("Modules");
@@ -105,10 +108,14 @@ public partial class MainWindow : Window
         l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
         t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
 
-    /// <summary>Shows or hides the Apps page's place in the sidebar, and the search box, which only searches apps.</summary>
-    public void ShowAppsNav() => NavApps.Visibility = SearchBox.Visibility = HasApps ? Visibility.Visible : Visibility.Collapsed;
+    /// <summary>Shows or hides the Apps page's place in the sidebar, the apps you opened recently, and the search box, which only searches apps.</summary>
+    public void ShowAppsNav()
+    {
+        NavApps.Visibility = SearchBox.Visibility = HasApps ? Visibility.Visible : Visibility.Collapsed;
+        RefreshRecent();
+    }
 
-    /// <summary>Shows "Dashboard", "Today", "Apps", "Settings" or "module:&lt;id&gt;".</summary>
+    /// <summary>Shows "Dashboard", "Today", "Apps", "Settings", "Settings:&lt;section&gt;" (SettingsView.Sections) or "module:&lt;id&gt;".</summary>
     public void Navigate(string page)
     {
         if (page == "Apps" && !HasApps) page = "Settings:General"; // where it's switched on
@@ -119,7 +126,7 @@ public partial class MainWindow : Window
             "Settings" => NavSettings,
             "Claude" => NavClaude,
             "LocalAI" => NavLocalAi,
-            "Settings:LocalAi" or "Settings:Link" or "Settings:General" => NavSettings,
+            _ when page.StartsWith("Settings:") => NavSettings,
             "Notes" => NavNotes,
             _ when page.StartsWith("notes:") => NavNotes,
             _ when page.StartsWith("module:") => ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => (r.Tag as string) == page),
@@ -128,9 +135,7 @@ public partial class MainWindow : Window
         if (target.IsChecked == true) Nav_Checked(target, new RoutedEventArgs());
         else target.IsChecked = true;
         if (page.StartsWith("notes:")) _notes?.OpenNote(page["notes:".Length..]);
-        if (page == "Settings:LocalAi") SettingsPage.ShowLocalAi();
-        if (page == "Settings:Link") SettingsPage.ShowLink();
-        if (page == "Settings:General") SettingsPage.ShowGeneral();
+        if (page.StartsWith("Settings:")) SettingsPage.ShowSection(page["Settings:".Length..]);
     }
 
     void Nav_Checked(object sender, RoutedEventArgs e)
@@ -141,6 +146,7 @@ public partial class MainWindow : Window
         if (tag.StartsWith("module:"))
         {
             ShowModule(tag["module:".Length..]);
+            ShowPicked();
             return;
         }
         if (tag is "Dashboard" or "Today")
@@ -343,7 +349,7 @@ public partial class MainWindow : Window
             ModulesPanel.Children.Add(rb);
         }
 
-        var add = new Button { HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 7, 8, 7), ToolTip = "Add a hub module (a project folder with a manifest.json)" };
+        var add = new Button { HorizontalContentAlignment = HorizontalAlignment.Left, Height = 36, Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(12, 7, 8, 7), ToolTip = "Add a hub module (a project folder with a manifest.json)" };
         var addRow = new StackPanel { Orientation = Orientation.Horizontal };
         var plus = Ui.Glyph("\uE710", 12, "SubTextBrush");
         plus.Margin = new Thickness(2, 0, 16, 0);
@@ -374,16 +380,16 @@ public partial class MainWindow : Window
     /// <summary>One plain word for a module's state, as shown on the dashboard and in tooltips.</summary>
     public static string ModuleStateWord(ModuleState s) => s switch
     {
-        ModuleState.Running => "running",
-        ModuleState.Starting => "starting",
-        ModuleState.Failed => "failed",
-        _ => "stopped",
+        ModuleState.Running => "Running",
+        ModuleState.Starting => "Starting",
+        ModuleState.Failed => "Failed",
+        _ => "Stopped",
     };
 
     void RefreshRecent()
     {
         RecentPanel.Children.Clear();
-        var recent = ConfigService.Current.Apps
+        var recent = (HasApps ? ConfigService.Current.Apps : [])
             .Where(a => a.LastLaunched != null)
             .OrderByDescending(a => a.LastLaunched)
             .Take(6)
@@ -397,7 +403,7 @@ public partial class MainWindow : Window
             name.VerticalAlignment = VerticalAlignment.Center;
             name.MaxWidth = 140;
             row.Children.Add(name);
-            var b = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 7, 8, 7), ToolTip = app.Name };
+            var b = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Left, Height = 36, Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(12, 7, 8, 7), ToolTip = app.Name };
             b.Styled("GhostButton");
             var a = app;
             b.Click += (_, _) => Launcher.Launch(a);
@@ -437,7 +443,7 @@ public partial class MainWindow : Window
         SidebarToggle.ToolTip = icons ? "Show names" : "Show just the icons";
         System.Windows.Automation.AutomationProperties.SetName(SidebarToggle, (string)SidebarToggle.ToolTip);
 
-        foreach (var nav in new[] { NavDashboard, NavToday, NavApps, NavNotes, NavClaude, NavLocalAi, NavSettings })
+        foreach (var nav in new[] { NavDashboard, NavToday, NavApps, NavNotes, NavClaude, NavLocalAi })
             if (nav.Content is Panel row && row.Children[0] is TextBlock glyph && row.Children[1] is TextBlock name)
             {
                 name.Visibility = words;
@@ -463,8 +469,10 @@ public partial class MainWindow : Window
                 if (row.Children[1] is TextBlock t) System.Windows.Automation.AutomationProperties.SetName(b, t.Text);
             }
         ModulesHeader.Visibility = words;
-        RecentHeader.Visibility = RecentPanel.Children.Count > 0 ? words : Visibility.Collapsed;
-        ModulesPanel.Margin = RecentPanel.Margin = new Thickness(0, icons ? 16 : 0, 0, 0);
+        // With just the icons its words go but the gap stays, so the rows still come in steps of 40.
+        RecentHeader.Visibility = RecentPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (RecentHeader.Content is UIElement recent) recent.Visibility = words;
+        ModulesArea.Margin = new Thickness(0, icons ? 16 : 0, 0, 0);
 
         SearchWords.Visibility = words;
         SearchGlyph.Visibility = icons ? Visibility.Visible : Visibility.Collapsed;
@@ -473,6 +481,47 @@ public partial class MainWindow : Window
         AdminWarning.Text = icons ? "⚠" : AdminWords;
         AdminWarning.HorizontalAlignment = icons ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
         AdminWarning.Margin = new Thickness(icons ? 0 : 12, 0, 0, 12);
+    }
+
+    // ---------- the modules, scrolling under Orpheus's own pages ----------
+
+    const double RowStep = 40; // a 36px button and the 4px under it
+
+    void StartModulesArea()
+    {
+        ModulesArea.SizeChanged += (_, _) => FitModules();
+        ModulesList.SizeChanged += (_, _) => FitModules();
+        ModulesScroll.ScrollChanged += (_, _) => ShowMoreBelow();
+    }
+
+    /// <summary>
+    /// When the modules don't all fit, only whole rows are shown, with an arrow under them. The arrow keeps its place when
+    /// you reach the end, so nothing jumps.
+    /// </summary>
+    void FitModules()
+    {
+        double room = ModulesArea.ActualHeight, all = ModulesList.ActualHeight;
+        if (room <= 0 || all <= 0) return;
+        bool fits = all - 4 <= room; // the last row's gap may hang over
+        MoreBelow.Tag = fits ? null : "more";
+        ModulesScroll.Height = fits ? double.NaN : Math.Max(1, Math.Floor((room - MoreBelow.Height + 4) / RowStep)) * RowStep - 4;
+        ShowMoreBelow();
+        Dispatcher.BeginInvoke(ShowPicked, DispatcherPriority.Loaded);
+    }
+
+    void ShowMoreBelow() => MoreBelow.Visibility = MoreBelow.Tag == null ? Visibility.Collapsed
+        : ModulesScroll.VerticalOffset < ModulesScroll.ScrollableHeight - 1 ? Visibility.Visible : Visibility.Hidden;
+
+    void MoreBelow_Click(object sender, RoutedEventArgs e) =>
+        SmoothScroll.Glide(ModulesScroll, ModulesScroll.VerticalOffset + Math.Max(RowStep, ModulesScroll.ViewportHeight + 4 - RowStep));
+
+    /// <summary>Scrolls the module you're on into view, if it's out of sight.</summary>
+    void ShowPicked()
+    {
+        if (MoreBelow.Tag == null || ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true) is not { } on) return;
+        double top = on.TranslatePoint(new Point(), ModulesList).Y, at = ModulesScroll.VerticalOffset, view = ModulesScroll.ViewportHeight;
+        if (top < at - 1) SmoothScroll.Glide(ModulesScroll, top);
+        else if (top + RowStep - 4 > at + view + 1) SmoothScroll.Glide(ModulesScroll, top + RowStep - 4 - view);
     }
 
     /// <summary>Show, restore and focus the window (second launch, hotkey).</summary>
@@ -492,7 +541,7 @@ public partial class MainWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
         Native.UnregisterHotKey(hwnd, HotkeyId);
-        // A clash is reported in Settings → Status, not in the sidebar.
+        // A clash is reported in Settings → Setup and updates, not in the sidebar.
         HotkeyInUse = enabled && !Native.RegisterHotKey(hwnd, HotkeyId, Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, 0x48);
     }
 

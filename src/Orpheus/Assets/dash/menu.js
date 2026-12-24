@@ -84,9 +84,9 @@ const heroRows = () => { const [k, side] = heroKey().split(':'); return st.tier 
   { n: 'Swarm', chips: [['beside', 'Card beside'], ['under', 'Card under'], ['classic', 'One panel']], cur: k, f: (v) => setHero(v + ':' + (side === 'own' ? SIDE[v] : side)) },
   { n: 'Where', chips: [['left', 'Left'], ['centre', 'Centre'], ['right', 'Right']], cur: side, f: (v) => setHero(k + ':' + v) }]; };
 const refreshRow = { t: 'Refresh everything', f: () => send({ t: 'refresh' }) }, settingsRow = { t: 'Settings…', f: () => send({ t: 'open', page: 'Settings' }) };
-/** The Options button at the top, and the end of every panel's own menu. */
+/** The end of every panel's own menu. The profile menu in Orpheus's top bar has the same things, and asks for them by name (DO). */
 const pageRows = () => [{ t: 'Add a widget…', f: gallery }, { t: st.arrange ? 'Finish arranging' : 'Arrange panels', on: st.arrange, f: () => arranging(!st.arrange) }, { t: 'Layouts…', f: () => { const m = $('dashboard').getBoundingClientRect(); openMenu(menuAt[0] || m.left + 20, menuAt[1] || m.top + 20, layoutRows()); } }, null, refreshRow, settingsRow];
-const optionRows = () => st.page === 'today' ? [refreshRow, settingsRow] : pageRows();
+const DO = { add: () => gallery(), arrange: () => arranging(!st.arrange), layouts: () => openMenu(innerWidth - 20, 12, layoutRows()), refresh: () => send({ t: 'refresh' }) };
 function menuFor(id) {
   if (st.page === 'today') return id === 'core' ? swarmRows() : [{ t: 'Refresh', f: () => send({ t: 'refresh' }) }, { t: 'Open the dashboard', f: () => send({ t: 'open', page: 'Dashboard' }) }];
   if (!id) return [...pageRows(), { t: 'Put everything back', f: resetPanels }];

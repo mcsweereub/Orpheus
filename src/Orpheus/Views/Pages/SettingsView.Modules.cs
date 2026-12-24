@@ -34,7 +34,8 @@ public partial class SettingsView
 
         var byUse = new CheckBox
         {
-            Content = "Order the sidebar by how often I use each module (recent use counts more; re-sorted when Orpheus starts)",
+            Content = "Order the sidebar by how often I use each module",
+            ToolTip = "Recent use counts more. It's sorted again each time Orpheus starts.",
             IsChecked = ConfigService.Current.ModulesByUse,
             Margin = new Thickness(0, 0, 0, 14),
         };

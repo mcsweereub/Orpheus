@@ -108,7 +108,7 @@ public static partial class DevTools
         check(!Ignored(null), "keys: a git folder with no .gitignore is flagged");
 
         // Module folders: The Informant's keys live beside its GUI; only projects with a module appear.
-        var work = Path.Combine(root, "work");
+        var work = Path.GetFullPath(Path.Combine(root, "work"));
         foreach (var p in new[] { "TheInformant", "TheInformantGUI", "Finigan" }) Directory.CreateDirectory(Path.Combine(work, p));
         File.WriteAllText(Path.Combine(work, "TheInformant", ".env"), "GUARDIAN_API_KEY=abc\n");
         var modules = ConfigService.Current.Modules;

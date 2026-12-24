@@ -52,7 +52,7 @@ const wait = (k, text) => src[k]?.error ? none(src[k].error, act({ t: 'refresh' 
 /** A panel fed by a module: says so when it's stopped, and marks old figures with their age. */
 function fromModule(id, key, build) {
   const m = mod(id); if (!m) return { b: none('This needs a module that isn’t in Orpheus yet.') };
-  const d = get(key), on = m.state === 'running', go = on ? '' : m.state === 'starting' ? '<span>starting</span>' : act({ t: 'start', id }, 'Start');
+  const d = get(key), on = m.state === 'running', go = on ? '' : m.state === 'starting' ? '<span>Starting</span>' : act({ t: 'start', id }, 'Start');
   if (!d) return { b: on ? wait(key) : none(`${m.name} is ${m.state}. Start it to see this.`, m.state === 'starting' ? '' : act({ t: 'start', id }, 'Start ' + m.name)) };
   const p = build(d);
   if (!on) p.r = `<span>${age(src[key].at)}</span>${go}`;
@@ -326,8 +326,7 @@ function place() {
 function topBar() {
   $('hi').hidden = st.page === 'dashboard' && classic() && !hidden().has('hero'); // the panel says it instead
   $('hi').textContent = greeting() + (loc.setup.name ? ', ' + loc.setup.name : '');
-  $('date').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); $('clock').textContent = hm(Date.now());
-  const h = (st.arrange ? '<button class="go" data-ui="arrange">Done</button>' : '') + '<button data-ui="options" aria-haspopup="menu">Options <span aria-hidden="true">▾</span></button>';
+  const h = st.arrange ? '<button class="go" data-ui="arrange">Done</button>' : ''; // the rest is in the profile menu, in Orpheus's own top bar
   if ($('tools').__h !== h) { $('tools').__h = h; $('tools').innerHTML = h; }
 }
 const full = () => { const o = order(); return o.concat(allIds().filter((id) => !o.includes(id) && !(P[id]?.off))); };
@@ -359,7 +358,6 @@ document.addEventListener('click', (e) => {
   if (d.call) return CALL[d.call]?.(b);
   if (d.ui === 'arrange') return arranging(!st.arrange);
   if (d.ui === 'reset') return resetPanels();
-  if (d.ui === 'options') { const r = b.getBoundingClientRect(); return openMenu(r.left, r.bottom + 6, optionRows(), b); }
   voiceUi(d.ui);
 });
 document.addEventListener('keydown', (e) => {
@@ -384,6 +382,7 @@ function onMessage(m) {
   }
   else if (m.t === 'showing') { const was = st.showing; st.showing = m.on; if (!m.on) { quiet(); letGo(false); } else { soon(); if (!was && arrived) rise($(st.page)); } }
   else if (m.t === 'found') found(m);
+  else if (m.t === 'do') DO[m.what]?.();
   else voiceMessage(m);
 }
 const usableKey = () => allIds().filter(usable).join();

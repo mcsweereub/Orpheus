@@ -95,7 +95,7 @@ static class LayoutTest
             var read = ConfigService.Parse(JsonSerializer.Serialize(ConfigService.Current))!;
             DashPanels.Clean(read.Dash);
             Check(JsonSerializer.Serialize(read.Dash.Layouts) == saved, "they survive a restart");
-            w.Navigate("Settings");
+            w.Navigate("Settings:Dashboard");
             await Task.Delay(800);
             foreach (var p in DevTools.FindAll<System.Windows.Controls.StackPanel>(w).Where(p => p.Name == "LayoutPanel")) p.BringIntoView();
             await Task.Delay(500);
@@ -112,10 +112,17 @@ static class LayoutTest
             Check(await v.TestScript(look) == usual, "the renamed one still works");
 
             // ---- an ultrawide has its own panels and its own saved layouts (the page is told it's on one)
-            await v.TestClick("[data-ui=options]");
-            await Task.Delay(300);
-            Check(await v.TestScript("['Add a widget','Arrange','Layouts','Refresh','Settings'].every(t=>[...document.querySelectorAll('#menu .mi')].some(b=>b.textContent.startsWith(t)))&&document.querySelectorAll('#tools button').length===1") == "true", "everything is under Options");
+            Check(await v.TestScript("document.querySelectorAll('#tools button').length") == "0", "the page has no button of its own at the top");
+            async Task<bool> Asked(string what, string script) { v.Do(what); await Task.Delay(700); return await v.TestScript(script) == "true"; }
+            Check(await Asked("add", "!!document.querySelector('dialog[open]')"), "the profile menu's Add a widget opens the gallery");
+            await v.TestScript("document.querySelector('dialog').close()");
+            Check(await Asked("layouts", "document.querySelector('#menu .mh')?.textContent.startsWith('Saved for')&&$('menu').getBoundingClientRect().right<=innerWidth"), "Layouts opens the saved layouts");
             await v.TestPicture(Path.Combine(dir, "Options.png"));
+            await v.TestScript("closeMenu()");
+            Check(await Asked("arrange", "st.arrange&&$('tools').textContent==='Done'"), "Arrange panels starts arranging, with Done to finish");
+            await v.TestClick("#tools button");
+            await Task.Delay(300);
+            Check(await v.TestScript("!st.arrange") == "true", "and Done finishes it");
             await v.TestScript("closeMenu();window.__iw=Object.getOwnPropertyDescriptor(window,'innerWidth');Object.defineProperty(window,'innerWidth',{value:2600,configurable:true});layout()");
             await Task.Delay(700);
             Check(await v.TestScript("st.tier+JSON.stringify(loc.setup.hiddens.x)===`x${JSON.stringify(loc.setup.hiddens.m)}`") == "true" && set.WideHidden != null, "a first ultrawide starts with the laptop's panels");

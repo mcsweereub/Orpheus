@@ -31,7 +31,7 @@ hub-kit/                 the shared look for module pages: hub-kit.css, a small 
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
 src/Orpheus/
-  App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, global hotkey
+  App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, top bar (MainWindow.TopBar.cs), global hotkey
   Assets/                      app icon; claude/ (chat page, xterm.js), dash/ (Dashboard and Today), notes/ (built editor) and fonts/, embedded in the exe
   Themes/Styles.xaml           all control styles (colours come from ThemeService at runtime)
   Models/                      config, app entries, widget configs, themes, first-run defaults
@@ -60,13 +60,13 @@ src/Orpheus/
 - **Import** picks from everything in your Start Menu, including Microsoft Store apps.
 - Categories, search (Ctrl+F, Enter launches the top match), custom icons, arguments, "run as administrator".
 - Right-click an app to pin it to Quick Launch, open its file location, edit or remove it.
-- The sidebar lists your recently launched apps. The arrow beside its name folds it down to just the icons.
+- With the Apps page on, the sidebar also lists your recently launched apps.
 
 **Dashboard** (Ctrl+1): graphs of what's going on, on frosted glass over a slow helix. It has one layout for laptop windows and
 another for ultrawides. **Needs you** is the card that stands out, and the swarm is the moving core that stands for Orpheus. Panels: weather, a
 market, the pound, Night Shift, this month's spending, this PC, to-dos, flight deals, habits, Claude spend, home and away,
 internet speed, local model tokens (your chats and Night Shift apart) and budgets. Hover a graph for exact values. This PC also lists the busiest programs, by processor or memory. **Needs you** also shows how much of your
-Claude plan is used, and a small figure by the swarm shows your to-dos (right-click either to hide them). Everything else is under **Options**, top right. **Right-click a panel** (or use its ⋯) for its
+Claude plan is used, and a small figure by the swarm shows your to-dos (right-click either to hide them). Everything else is in the profile menu, top right. **Right-click a panel** (or use its ⋯) for its
 options: what it shows, width and height, name, position, removing. **Add widget** lists every panel, including
 clock, calendar, quick note, countdown, quick launch, web search, daylight, air and pollen, key numbers, lights, security,
 modules, and Docker and ports. Most can be added more than once with different settings. **Arrange** lets you drag any
@@ -93,13 +93,13 @@ quiet minutes to free its memory. Speaking uses [Phonon](https://huggingface.co/
 dictation uses [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) (NVIDIA, CC BY 4.0;
 [ONNX conversion](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) by istupakov).
 
-**Voice training** (Settings → Voice training, or right-click the swarm): read about a dozen short lines aloud, with names and
+**Voice training** (Settings → Voice, or right-click the swarm): read about a dozen short lines aloud, with names and
 words of your own worked in. Orpheus compares each line with what dictation wrote and offers a fix for each word it got wrong.
 You choose what to keep: **Always fix it** changes the words as you dictate; **Only when it fits** leaves ordinary words alone and
 tells Claude what you may have said. The speech model itself isn't changed, and Windows voice typing (the 🎤 button on the
 Claude page) isn't affected.
 
-**Layouts**: laptop and ultrawide screens each keep their own panels, places and swarm. **Options → Layouts → Save this layout…** (also in
+**Layouts**: laptop and ultrawide screens each keep their own panels, places and swarm. **Profile menu → Layouts → Save this layout…** (also in
 Settings → Dashboard) keeps the current one under a name, for that size of screen only; the other size has its own list. Pick one to switch to it, with Undo.
 
 **Themes**: 13 presets built on two accent colours (Ember is the default), every colour editable (with the Windows colour
@@ -111,7 +111,7 @@ three yourself from 25 bundled fonts (all under the SIL Open Font License, in `A
 Also corner roundness, card opacity, a background image, an animated generated background (Settings → Appearance), shown on Orpheus's own pages and never behind a module: double helix, Helix 2.0 (the helix in perspective, growing as it comes toward the right with its near end two-thirds up the screen, wrapped in a cloud of loose dots in random colours), constellation, flow field, topographic lines, aurora, ripple grid, orbits, falling glyphs, Voronoi cells, starfield, or live weather (rain, snow, clouds, fog, storms, stars or sunny motes from the Weather widget's current conditions). Each reacts gently to the mouse. They're built to stay light: each frame's work is a few milliseconds at most, even on an ultrawide; glow and trail effects draw into a small bitmap the GPU scales up; and they slow to ~12 fps behind other windows, pause when minimised, and hold still when Windows animations are off. The title bar follows the theme.
 
 **Hub modules**: your own programs with a web UI (for example TheInformantGUI) run *inside* Orpheus.
-Click **Add module** in the sidebar (or Settings → Hub modules) and pick the project folder containing
+Click **Add module** in the sidebar (or Settings → Modules) and pick the project folder containing
 its `manifest.json` (hub contract v1). Orpheus shows the command it will run and asks you to approve it.
 Opening the module starts its backend on a local port, waits for `/health`, then shows the UI in an
 embedded browser. Backends stop when Orpheus closes, and are killed even if Orpheus crashes.
@@ -190,9 +190,9 @@ chat, starting Ollama with Orpheus, and pulling (with progress) or removing mode
 Finigan and The Informant do this. Claude doesn't expose how much of a plan is left, so this shows use, not allowance.
 
 **Module reliability**: a module gets at least 60 seconds to start, and a failed start is retried once. Each start
-is logged in detail (Log button). **Settings → Module health** shows each module's typical start time, recent
+is logged in detail (Log button). **Settings → Modules** shows each module's typical start time, recent
 failures and current memory. Optionally, modules you haven't used for a set time are stopped to free memory
-(Settings → Hub modules; modules that start with Orpheus are kept). When free memory drops below 1.5 GB, a banner names
+(Settings → Modules; modules that start with Orpheus are kept). When free memory drops below 1.5 GB, a banner names
 the programs using the most and offers to stop running modules.
 
 **Notifications**: **Today** lists alerts from modules and Orpheus's own notices (a module that
@@ -214,7 +214,7 @@ tokens (`data-hub-design="3"`): `--hub-accent-2`, `--hub-accent-3`, `--hub-accen
 for values, before/after examples and a checklist for modules, and [hub-kit](hub-kit/README.md) for a stylesheet to copy
 into a module that already has all of it.
 
-**Automatic backups** (Settings → Your data): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
+**Automatic backups** (Settings → Data and backups): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
 Each is a zip of Orpheus's settings folder and your notes folder, plus, optionally, each module's `.<name>_data` folder (files over 100 MB are
 left out). **Restore from backup** accepts these zips.
 
@@ -261,11 +261,11 @@ def add_note(topic, markdown, title=None, tags=()):
 `notes_create`, `notes_edit` and `notes_delete`, so you can ask Claude to look something up in your notes or file a summary into a topic.
 `open_in_hub` with `notes:<path>` opens a note.
 
-**Orpheus Link** (Settings → Link, off by default): pairs two of your own PCs over [Tailscale](https://tailscale.com), so
+**Orpheus Link** (Settings → Devices, off by default): pairs two of your own PCs over [Tailscale](https://tailscale.com), so
 each module opens with the latest copy of its data, whichever PC last used it.
 
 *Pairing.* Both PCs need Tailscale (signed in to the same account), this version of Orpheus, and Orpheus open.
-1. On both PCs: Settings → Link → switch it on. It should say "On, at 100.…". If Windows Firewall asks about Orpheus, allow private networks.
+1. On both PCs: Settings → Devices → switch it on. It should say "On, at 100.…". If Windows Firewall asks about Orpheus, allow private networks.
 2. On one PC: **Pair another PC**. It shows a 6-digit code (10 minutes, 5 tries, one use).
 3. On the other: **Enter a code**, choose the first PC, type the code.
 4. **Sync with …** opens: every module's size and date on both sides, and what to do with each. Nothing is copied until you
@@ -300,6 +300,20 @@ removing or changing models). On the other PC, **Local AI uses models on** picks
 
 **Lights by hand**: the Lights widget's menu can add a bulb from its device ID and local key (no Tuya account),
 for keys you got another way.
+
+**Top bar and profile menu**: every page and module has the date, the time and a profile button at the top right. Its menu
+opens Settings, keys, devices, updates and backups, and on the dashboard also adds, arranges and refreshes panels.
+- **Settings** is split into sections: how Orpheus looks and behaves, your apps and AI, and you and this PC.
+- **Keys and subscriptions**: whether you're signed in to Claude, GitHub and Tailscale, and which API keys each module has.
+  A key you type is saved in that module's own `.env` file and never shown again.
+- **Devices**: your Tailscale devices, phones paired with Night Shift, and Orpheus Link.
+- **Setup and updates**: looks on GitHub once a day for new versions (it only looks; you can switch it off), updates
+  everything in one go, installs missing programs, and gives you the command that sets up another PC. A dot on the profile
+  button means something new is waiting.
+
+**Sidebar**: Orpheus's own pages stay at the top and the modules scroll under them. A small arrow at the bottom means there
+are more; scroll or click it. The arrow beside the name folds the sidebar down to just the icons. The logo takes the
+theme's two accent colours.
 
 **Windows integration**: Start Menu, desktop and start-with-Windows shortcuts (Settings page),
 a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from anywhere.
@@ -359,7 +373,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
 
 ## Data
 
-Settings live in `%APPDATA%\Orpheus\config.json`. Module logs and the embedded browser profile live in `%LOCALAPPDATA%\Orpheus`. Use **Settings → Your data** to back up and restore it.
+Settings live in `%APPDATA%\Orpheus\config.json`. Module logs and the embedded browser profile live in `%LOCALAPPDATA%\Orpheus`. Use **Settings → Data and backups** to back up and restore it.
 
 Orpheus used to be called MyHub. The first time Orpheus starts it renames the old `MyHub` folders in `%APPDATA%` and
 `%LOCALAPPDATA%` to `Orpheus`, so nothing is lost; install.ps1 replaces `MyHub.exe` and its shortcuts.

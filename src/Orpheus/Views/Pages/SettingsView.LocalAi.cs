@@ -168,10 +168,6 @@ public partial class SettingsView
         p.Children.Add(SettingRow("Remove a model", removeRow));
     }
 
-    /// <summary>Scrolls to the Local AI section (from the Local AI page's settings button).</summary>
-    public void ShowLocalAi() => Dispatcher.BeginInvoke(() =>
-        LocalAiHeader.BringIntoView(new Rect(0, 0, 10, LocalAiPanel.ActualHeight + 60)), System.Windows.Threading.DispatcherPriority.Loaded);
-
     async void RefreshLocalAi()
     {
         var was = _loading;

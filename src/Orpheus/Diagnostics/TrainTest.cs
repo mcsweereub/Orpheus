@@ -99,7 +99,7 @@ static class TrainTest
             await Task.Delay(800);
             await v.TestClick("[data-tr=start]");
             await Task.Delay(1200);
-            w.Navigate("Settings");
+            w.Navigate("Settings:Voice");
             await Task.Delay(900);
             Check(await v.TestScript("!mic.on&&!mic.stream&&!!tr.res") == "true", "leaving the page turns the microphone off");
             foreach (var p in DevTools.FindAll<System.Windows.Controls.StackPanel>(w).Where(p => p.Name == "VoicePanel")) p.BringIntoView();

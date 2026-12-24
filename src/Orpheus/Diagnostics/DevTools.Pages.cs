@@ -264,7 +264,7 @@ public static partial class DevTools
         LocalAi.NightShiftCli.TestExe = null;
     }
 
-    /// <summary>Settings → Link and its dialogs with made-up PCs. Only with a scratch data folder, as it writes link.json.</summary>
+    /// <summary>Settings → Devices and its dialogs with made-up PCs. Only with a scratch data folder, as it writes link.json.</summary>
     static async Task CaptureLink(MainWindow w, string dir)
     {
         if (!ConfigService.IsScratch) return;
@@ -289,7 +289,7 @@ public static partial class DevTools
         w.Navigate("Settings:Link");
         await Task.Delay(1200);
         Render(w, Path.Combine(dir, "Settings-link.png"));
-        if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.Content is System.Windows.Controls.ScrollViewer sv)
+        if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.FindName("SectionScroll") is System.Windows.Controls.ScrollViewer sv)
         {
             sv.ScrollToVerticalOffset(sv.VerticalOffset + 620);
             await Task.Delay(400);

@@ -57,7 +57,6 @@ public partial class SettingsView
 
     void BuildHealth()
     {
-        BuildAppStatus();
         HealthList.Children.Clear();
         var hosts = ModuleManager.All;
         if (hosts.Count == 0) { HealthList.Children.Add(Ui.Text("No modules yet.", 13, "SubTextBrush")); }

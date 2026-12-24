@@ -70,19 +70,10 @@ public partial class SettingsView : UserControl
         BuildIdleAndBackupChoices();
         BuildLocalAi();
         BuildLink();
-        IsVisibleChanged += (_, _) => { if (IsVisible) { ShowHeroes(); ShowVoice(); } }; // it may have been dragged since
         LoadValues();
+        BuildSections();
         _healthTimer.Tick += (_, _) => BuildHealth();
-        IsVisibleChanged += (_, _) =>
-        {
-            if (IsVisible)
-            {
-                RefreshShortcutStatus(); BuildModulesList(); RefreshClaude();
-                BuildHealth(); BuildNotifications(); RefreshUsage(); RefreshBackup(); RefreshNotes(); RefreshLocalAi(); RefreshLink();
-                _healthTimer.Start();
-            }
-            else _healthTimer.Stop();
-        };
+        IsVisibleChanged += (_, _) => RefreshSection();
         ModuleManager.ModulesChanged += BuildModulesList;
         BackupService.Changed += () => Dispatcher.BeginInvoke(RefreshBackup);
     }
@@ -275,12 +266,6 @@ public partial class SettingsView : UserControl
         ApplyTheme();
     }
 
-    /// <summary>Scrolls to General.</summary>
-    public void ShowGeneral() => Dispatcher.BeginInvoke(() =>
-    {
-        if (Content is ScrollViewer sv) sv.ScrollToVerticalOffset(sv.VerticalOffset + GeneralHeader.TranslatePoint(new Point(0, 0), sv).Y - 20);
-    }, System.Windows.Threading.DispatcherPriority.Loaded);
-
     void AppsPageBox_Click(object sender, RoutedEventArgs e)
     {
         var c = ConfigService.Current;
@@ -427,7 +412,7 @@ public partial class SettingsView : UserControl
 
             DataPath.Text = "Settings are stored in " + ConfigService.FilePath;
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            AboutText.Text = $"Orpheus {v?.ToString(3)}{(c.ShowAppsPage ? " · Ctrl+F search apps · Ctrl+N add app" : "")} · Ctrl+1 to 8 switch pages";
+            AboutText.Text = $"Orpheus {v?.ToString(3)}{(c.ShowAppsPage ? " · Ctrl+F search apps · Ctrl+N add app" : "")} · Ctrl+1 to 7 switch pages";
         }
         finally { _loading = false; }
     }

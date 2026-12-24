@@ -125,7 +125,7 @@ public static partial class BackupService
             var readme = zip.CreateEntry("README.txt");
             using var w = new StreamWriter(readme.Open());
             w.WriteLine($"Orpheus backup made {DateTime.Now:yyyy-MM-dd HH:mm}.");
-            w.WriteLine("orpheus/config.json: Orpheus's settings. Restore it from Settings → Your data → Restore from backup (choose this zip).");
+            w.WriteLine("orpheus/config.json: Orpheus's settings. Restore it from Settings → Data and backups → Restore from backup (choose this zip).");
             w.WriteLine("notes/: your notes folder (Markdown files). Copy them back into the notes folder to restore.");
             w.WriteLine("modules/<module>/<folder>: each module's data folder. To restore one, stop the module and copy the folder back into its project.");
             if (skipped.Count > 0) w.WriteLine("Left out (too large or in use): " + string.Join(", ", skipped.Take(50)));

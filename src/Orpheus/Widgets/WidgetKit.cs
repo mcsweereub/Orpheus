@@ -202,11 +202,14 @@ public static class ModuleApi
         MaxResponseContentBufferSize = 8 * 1024 * 1024,
     };
 
-    public static async Task<string> GetAsync(ModuleHost h, string path)
+    public static Task<string> GetAsync(ModuleHost h, string path) => SendAsync(h, HttpMethod.Get, path);
+    public static Task<string> DeleteAsync(ModuleHost h, string path) => SendAsync(h, HttpMethod.Delete, path);
+
+    static async Task<string> SendAsync(ModuleHost h, HttpMethod method, string path)
     {
         if (h.State != ModuleState.Running) throw new InvalidOperationException($"{h.Entry.Name} isn't running.");
         if (!path.StartsWith("/api/", StringComparison.Ordinal) || path.Contains("..")) throw new ArgumentException("Bad module path.");
-        using var req = new HttpRequestMessage(HttpMethod.Get, h.Origin + path);
+        using var req = new HttpRequestMessage(method, h.Origin + path);
         req.Headers.Add("X-Hub-Token", h.Token);
         using var resp = await Http.SendAsync(req);
         resp.EnsureSuccessStatusCode();

@@ -1,326 +1,367 @@
 <UserControl x:Class="Orpheus.Views.Pages.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="34,28,34,48" MaxWidth="940" HorizontalAlignment="Left">
-            <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="Make Orpheus yours. Changes apply instantly and save automatically." Style="{StaticResource PageSubtitle}" Margin="0,3,0,16"/>
+    <!-- A list of sections on the left, one section at a time on the right. In a narrow window the list becomes a drop-down. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <ScrollViewer x:Name="SectionNav" Width="232" VerticalScrollBarVisibility="Hidden" Focusable="False">
+            <StackPanel x:Name="SectionList" Margin="24,16,0,24"/>
+        </ScrollViewer>
+        <ScrollViewer x:Name="SectionScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="32,16,32,48">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="820"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <ContentControl x:Name="SectionPickHost" Focusable="False" HorizontalAlignment="Left" Margin="0,0,0,16" Visibility="Collapsed"/>
+                    <TextBlock x:Name="SectionTitle" Style="{StaticResource PageTitle}"/>
+                    <TextBlock x:Name="SectionAbout" Style="{StaticResource PageSubtitle}" Margin="0,4,0,20"/>
 
-            <!-- Themes -->
-            <TextBlock Text="Theme" Style="{StaticResource SectionHeader}"/>
-            <WrapPanel x:Name="PresetPanel"/>
-            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                <Button Click="SaveTheme_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;" FontSize="13" Margin="0,0,8,0"/>
-                        <TextBlock Text="Save current look as a theme…"/>
+                    <StackPanel x:Name="SecGeneral" Visibility="Collapsed">
+                    <!-- General -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="Your name" Width="190" VerticalAlignment="Center"/>
+                                <TextBox x:Name="NameBox" Width="240" HorizontalAlignment="Left" Tag="Used in the clock greeting" TextChanged="NameBox_TextChanged"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Open on" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                                <WrapPanel x:Name="StartPagePanel"/>
+                            </DockPanel>
+                            <CheckBox x:Name="AppsPageBox" Content="Show the Apps page and app search" Click="AppsPageBox_Click"/>
+                            <CheckBox x:Name="MinimizeBox" Content="Minimise Orpheus after launching an app" Click="MinimizeBox_Click"/>
+                            <CheckBox x:Name="HotkeyBox" Content="Bring Orpheus to the front with Ctrl + Alt + H" Click="HotkeyBox_Click"/>
+                            <CheckBox x:Name="StartupBox" Content="Start Orpheus (minimised) when I sign in to Windows" Click="StartupBox_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Shortcuts -->
+                    <TextBlock Text="Start Menu &amp; shortcuts" Style="{StaticResource SectionHeader}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button x:Name="StartMenuButton" DockPanel.Dock="Right" MinWidth="200" Click="StartMenuButton_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Start Menu"/>
+                                    <TextBlock x:Name="StartMenuStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button x:Name="DesktopButton" DockPanel.Dock="Right" MinWidth="200" Click="DesktopButton_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Desktop"/>
+                                    <TextBlock x:Name="DesktopStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="ExeHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
+                        </StackPanel>
+                    </Border>
                     </StackPanel>
-                </Button>
-                <TextBlock Text="Right-click a saved theme to delete it." VerticalAlignment="Center" Margin="14,0,0,0"
-                           FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
-            </StackPanel>
 
-            <!-- Colours -->
-            <TextBlock Text="Colours" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="Quick accent" FontSize="13" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,10"/>
-                    <WrapPanel x:Name="AccentPalette" Margin="0,0,0,18"/>
-                    <StackPanel x:Name="ColorRows"/>
-                    <TextBlock Text="Click a swatch to open the colour picker, or type a hex code like #7C8CFF. Colours marked Auto are worked out from the two accents; clear a box to go back to Auto."
-                               FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,6,0,0"/>
-                    <TextBlock Text="Focal colour" FontSize="14" FontWeight="SemiBold" Margin="0,22,0,4"/>
-                    <TextBlock Text="For the one thing on the dashboard to look at first. To stand out it stays more than 120° and less than 240° round the colour wheel from your accent, so the choices change with it."
-                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"/>
-                    <StackPanel x:Name="FocalPanel"/>
-                </StackPanel>
-            </Border>
+                    <StackPanel x:Name="SecAppearance" Visibility="Collapsed">
+                    <!-- Themes -->
+                    <TextBlock Text="Theme" Style="{StaticResource SectionHeader}" Margin="0,0,0,12"/>
+                    <WrapPanel x:Name="PresetPanel"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <Button Click="SaveTheme_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE74E;" FontSize="13" Margin="0,0,8,0"/>
+                                <TextBlock Text="Save current look as a theme…"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="Right-click a saved theme to delete it." VerticalAlignment="Center" Margin="14,0,0,0"
+                                   FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
+                    </StackPanel>
 
-            <!-- Appearance -->
-            <TextBlock Text="Appearance" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,14">
-                        <TextBlock Text="Corner roundness" Width="190" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="RadiusValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
-                        <Slider x:Name="RadiusSlider" Minimum="0" Maximum="26" ValueChanged="RadiusSlider_ValueChanged" MaxWidth="420" HorizontalAlignment="Stretch"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Fonts" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                    <!-- Colours -->
+                    <TextBlock Text="Colours" Style="{StaticResource SectionHeader}"/>
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <WrapPanel x:Name="PairingPanel"/>
-                            <TextBlock Text="Each set pairs a title font with one that's easy to read and one for numbers and code. They come with Orpheus, so nothing is installed."
-                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,8"/>
-                            <Button x:Name="FontsToggle" Content="Choose each font yourself" HorizontalAlignment="Left" Click="FontsToggle_Click"/>
-                            <StackPanel x:Name="FontRoles" Visibility="Collapsed" Margin="0,8,0,0"/>
+                            <TextBlock Text="Quick accent" FontSize="13" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,10"/>
+                            <WrapPanel x:Name="AccentPalette" Margin="0,0,0,18"/>
+                            <StackPanel x:Name="ColorRows"/>
+                            <TextBlock Text="Click a swatch to open the colour picker, or type a hex code like #7C8CFF. Colours marked Auto are worked out from the two accents; clear a box to go back to Auto."
+                                       FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,6,0,0"/>
+                            <TextBlock Text="Focal colour" FontSize="14" FontWeight="SemiBold" Margin="0,22,0,4"/>
+                            <TextBlock Text="For the one thing on the dashboard to look at first. To stand out it stays more than 120° and less than 240° round the colour wheel from your accent, so the choices change with it."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="FocalPanel"/>
                         </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,6,0,14">
-                        <TextBlock Text="Background image" Width="190" VerticalAlignment="Center"/>
-                        <Button DockPanel.Dock="Left" Content="Choose…" Click="ChooseBg_Click"/>
-                        <Button DockPanel.Dock="Left" Content="Remove" Margin="8,0,0,0" Click="ClearBg_Click"/>
-                        <TextBlock x:Name="BgName" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                    <DockPanel>
-                        <TextBlock Text="Image visibility" Width="190" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="BgOpacityValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
-                        <Slider x:Name="BgOpacitySlider" Minimum="0.05" Maximum="1" ValueChanged="BgOpacitySlider_ValueChanged" MaxWidth="420"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,16,0,6">
-                        <TextBlock Text="Animated background" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                    </Border>
+
+                    <!-- Appearance -->
+                    <TextBlock Text="Appearance" Style="{StaticResource SectionHeader}"/>
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <WrapPanel x:Name="EffectPanel"/>
-                            <TextBlock Text="A generated, slowly moving pattern behind Orpheus's own pages (not your modules) that reacts gently to your mouse. It shows around panels, never through them, and holds still when Windows animation effects are off. Live weather follows the Weather widget's current conditions." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
+                            <DockPanel Margin="0,0,0,14">
+                                <TextBlock Text="Corner roundness" Width="190" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="RadiusValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                                <Slider x:Name="RadiusSlider" Minimum="0" Maximum="26" ValueChanged="RadiusSlider_ValueChanged" MaxWidth="420" HorizontalAlignment="Stretch"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Fonts" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                                <StackPanel>
+                                    <WrapPanel x:Name="PairingPanel"/>
+                                    <TextBlock Text="Each set pairs a title font with one that's easy to read and one for numbers and code. They come with Orpheus, so nothing is installed."
+                                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,8"/>
+                                    <Button x:Name="FontsToggle" Content="Choose each font yourself" HorizontalAlignment="Left" Click="FontsToggle_Click"/>
+                                    <StackPanel x:Name="FontRoles" Visibility="Collapsed" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,14">
+                                <TextBlock Text="Background image" Width="190" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Left" Content="Choose…" Click="ChooseBg_Click"/>
+                                <Button DockPanel.Dock="Left" Content="Remove" Margin="8,0,0,0" Click="ClearBg_Click"/>
+                                <TextBlock x:Name="BgName" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="Image visibility" Width="190" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="BgOpacityValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                                <Slider x:Name="BgOpacitySlider" Minimum="0.05" Maximum="1" ValueChanged="BgOpacitySlider_ValueChanged" MaxWidth="420"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,16,0,6">
+                                <TextBlock Text="Animated background" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                                <StackPanel>
+                                    <WrapPanel x:Name="EffectPanel"/>
+                                    <TextBlock Text="A generated, slowly moving pattern behind Orpheus's own pages (not your modules) that reacts gently to your mouse. It shows around panels, never through them, and holds still when Windows animation effects are off. Live weather follows the Weather widget's current conditions." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel x:Name="EffectStrengthRow" Margin="0,6,0,0">
+                                <TextBlock Text="Effect strength" Width="190" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="EffectValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
+                                <Slider x:Name="EffectSlider" Minimum="0.1" Maximum="1" ValueChanged="EffectSlider_ValueChanged" MaxWidth="420"/>
+                            </DockPanel>
                         </StackPanel>
-                    </DockPanel>
-                    <DockPanel x:Name="EffectStrengthRow" Margin="0,6,0,0">
-                        <TextBlock Text="Effect strength" Width="190" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="EffectValue" DockPanel.Dock="Right" Width="44" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}"/>
-                        <Slider x:Name="EffectSlider" Minimum="0.1" Maximum="1" ValueChanged="EffectSlider_ValueChanged" MaxWidth="420"/>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+                    </Border>
+                    </StackPanel>
 
-            <!-- Dashboard -->
-            <TextBlock Text="Dashboard" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="How the Swarm is shown, and where. The small pictures show the usual layout; if you've arranged panels yourself, only the Swarm and its card move and the others make room."
-                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"/>
-                    <StackPanel x:Name="HeroPanel"/>
-                    <TextBlock Text="Saved layouts" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,4"/>
-                    <TextBlock Text="Arrange the dashboard how you like it, save it under a name, and switch between them here or with Layouts on the dashboard."
-                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"/>
-                    <StackPanel x:Name="LayoutPanel"/>
-                    <Button Content="Open the dashboard" HorizontalAlignment="Left" Click="OpenDashboard_Click"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Voice -->
-            <TextBlock x:Name="VoiceHeader" Text="Voice training" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel x:Name="VoicePanel"/>
-            </Border>
-
-            <!-- General -->
-            <TextBlock x:Name="GeneralHeader" Text="General" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <TextBlock Text="Your name" Width="190" VerticalAlignment="Center"/>
-                        <TextBox x:Name="NameBox" Width="240" HorizontalAlignment="Left" Tag="Used in the clock greeting" TextChanged="NameBox_TextChanged"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Open on" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
-                        <WrapPanel x:Name="StartPagePanel"/>
-                    </DockPanel>
-                    <CheckBox x:Name="AppsPageBox" Content="Show the Apps page and app search" Click="AppsPageBox_Click"/>
-                    <CheckBox x:Name="MinimizeBox" Content="Minimise Orpheus after launching an app" Click="MinimizeBox_Click"/>
-                    <CheckBox x:Name="HotkeyBox" Content="Bring Orpheus to the front with Ctrl + Alt + H" Click="HotkeyBox_Click"/>
-                    <CheckBox x:Name="StartupBox" Content="Start Orpheus (minimised) when I sign in to Windows" Click="StartupBox_Click"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Shortcuts -->
-            <TextBlock Text="Start Menu &amp; shortcuts" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <Button x:Name="StartMenuButton" DockPanel.Dock="Right" MinWidth="200" Click="StartMenuButton_Click"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Start Menu"/>
-                            <TextBlock x:Name="StartMenuStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <Button x:Name="DesktopButton" DockPanel.Dock="Right" MinWidth="200" Click="DesktopButton_Click"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Desktop"/>
-                            <TextBlock x:Name="DesktopStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="ExeHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Hub modules -->
-            <TextBlock Text="Hub modules" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"
-                               Text="Modules are your own programs with a web interface, shown inside Orpheus. Orpheus starts each one's backend when you open it and stops it when Orpheus closes. A module is a project folder containing a manifest.json (hub contract v1)."/>
-                    <StackPanel x:Name="ModulesList"/>
-                    <Button Content="Add module…" HorizontalAlignment="Left" Margin="0,6,0,0" Click="AddModule_Click"/>
-                    <DockPanel Margin="0,20,0,0">
-                        <TextBlock Text="Stop unused modules after" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                    <StackPanel x:Name="SecDashboard" Visibility="Collapsed">
+                    <!-- Dashboard -->
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <WrapPanel x:Name="IdlePanel"/>
-                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
-                                       Text="Frees memory by stopping a module you haven't opened (or Claude hasn't used) for a while. It starts again when you open it. Modules set to start with Orpheus keep running."/>
+                            <TextBlock Text="How the Swarm is shown, and where. The small pictures show the usual layout; if you've arranged panels yourself, only the Swarm and its card move and the others make room."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"/>
+                            <StackPanel x:Name="HeroPanel"/>
+                            <TextBlock Text="Saved layouts" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,4"/>
+                            <TextBlock Text="Arrange the dashboard how you like it, save it under a name, and switch between them here or with Layouts on the dashboard."
+                                       FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"/>
+                            <StackPanel x:Name="LayoutPanel"/>
+                            <Button Content="Open the dashboard" HorizontalAlignment="Left" Click="OpenDashboard_Click"/>
                         </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
+                    </Border>
+                    </StackPanel>
 
-            <!-- Status: Orpheus's own warnings, then module health -->
-            <TextBlock Text="Status" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <StackPanel x:Name="AppStatusList" Margin="0,0,0,16"/>
-                    <TextBlock Text="Module health" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"
-                               Text="How each module has been starting on this PC, what it's using now, and its recent failures. Orpheus tries a failed start once more by itself."/>
-                    <StackPanel x:Name="HealthList"/>
-                    <TextBlock x:Name="HealthMemory" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
+                    <StackPanel x:Name="SecVoice" Visibility="Collapsed">
+                    <!-- Voice -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel x:Name="VoicePanel"/>
+                    </Border>
+                    </StackPanel>
 
-            <!-- Notifications -->
-            <TextBlock Text="Notifications" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"
-                               Text="Today lists alerts from modules that send them (such as Dealer's deals), and anything Orpheus needs to tell you: a module that stopped, a backup that failed, low memory."/>
-                    <CheckBox x:Name="PopupsBox" Content="Also show them as Windows notifications" Click="PopupsBox_Click"/>
-                    <TextBlock Text="Pop-ups for each module" Margin="0,12,0,4" FontSize="13"/>
-                    <WrapPanel x:Name="PopupModules"/>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
-                               Text="Untick a module that already shows its own Windows notifications, so you don't get two."/>
-                </StackPanel>
-            </Border>
-
-            <!-- Claude -->
-            <TextBlock Text="Claude" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"
-                               Text="The Claude page runs your own Claude Code, signed in with your Claude account (no API key). It can use your hub modules through Orpheus's tools and asks before changing anything."/>
-                    <DockPanel Margin="0,0,0,12">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="Choose…" Margin="8,0,0,0" Click="ClaudeExe_Click"/>
-                            <Button x:Name="ClaudeExeReset" Content="Detect" Margin="8,0,0,0" Click="ClaudeExeReset_Click"/>
+                    <StackPanel x:Name="SecNotifications" Visibility="Collapsed">
+                    <!-- Notifications -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"
+                                       Text="Today lists alerts from modules that send them (such as Dealer's deals), and anything Orpheus needs to tell you: a module that stopped, a backup that failed, low memory."/>
+                            <CheckBox x:Name="PopupsBox" Content="Also show them as Windows notifications" Click="PopupsBox_Click"/>
+                            <TextBlock Text="Pop-ups for each module" Margin="0,12,0,4" FontSize="13"/>
+                            <WrapPanel x:Name="PopupModules"/>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="Untick a module that already shows its own Windows notifications, so you don't get two."/>
                         </StackPanel>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Claude Code program"/>
-                            <TextBlock x:Name="ClaudeExeStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SecModules" Visibility="Collapsed">
+                    <!-- Hub modules -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"
+                                       Text="Modules are your own programs with a web interface, shown inside Orpheus. Orpheus starts each one's backend when you open it and stops it when Orpheus closes. A module is a project folder containing a manifest.json (hub contract v1)."/>
+                            <StackPanel x:Name="ModulesList"/>
+                            <Button Content="Add module…" HorizontalAlignment="Left" Margin="0,6,0,0" Click="AddModule_Click"/>
+                            <DockPanel Margin="0,20,0,0">
+                                <TextBlock Text="Stop unused modules after" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
+                                <StackPanel>
+                                    <WrapPanel x:Name="IdlePanel"/>
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
+                                               Text="Frees memory by stopping a module you haven't opened (or Claude hasn't used) for a while. It starts again when you open it. Modules set to start with Orpheus keep running."/>
+                                </StackPanel>
+                            </DockPanel>
                         </StackPanel>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" VerticalAlignment="Center" Click="ClaudeFolder_Click"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Working folder"/>
-                            <TextBlock x:Name="ClaudeFolderStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                    </Border>
+
+                    <TextBlock Text="Module health" Style="{StaticResource SectionHeader}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"
+                                       Text="How each module has been starting on this PC, what it's using now, and its recent failures. Orpheus tries a failed start once more by itself."/>
+                            <StackPanel x:Name="HealthList"/>
+                            <TextBlock x:Name="HealthMemory" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
-                    </DockPanel>
-                    <CheckBox x:Name="ClaudeContinueBox" Content="Carry on the last conversation when the chat starts" Click="ClaudeContinueBox_Click"/>
+                    </Border>
+                    </StackPanel>
 
-                    <DockPanel Margin="0,18,0,0">
-                        <ContentControl x:Name="ChatModelHost" DockPanel.Dock="Right" VerticalAlignment="Center"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Chat model"/>
-                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
-                                       Text="What the Claude page uses. You can also switch it from the top of the Claude page."/>
+                    <StackPanel x:Name="SecClaude" Visibility="Collapsed">
+                    <!-- Claude -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,14"
+                                       Text="The Claude page runs your own Claude Code, signed in with your Claude account (no API key). It can use your hub modules through Orpheus's tools and asks before changing anything."/>
+                            <DockPanel Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Choose…" Margin="8,0,0,0" Click="ClaudeExe_Click"/>
+                                    <Button x:Name="ClaudeExeReset" Content="Detect" Margin="8,0,0,0" Click="ClaudeExeReset_Click"/>
+                                </StackPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Claude Code program"/>
+                                    <TextBlock x:Name="ClaudeExeStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" VerticalAlignment="Center" Click="ClaudeFolder_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Working folder"/>
+                                    <TextBlock x:Name="ClaudeFolderStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <CheckBox x:Name="ClaudeContinueBox" Content="Carry on the last conversation when the chat starts" Click="ClaudeContinueBox_Click"/>
+
+                            <DockPanel Margin="0,18,0,0">
+                                <ContentControl x:Name="ChatModelHost" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Chat model"/>
+                                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
+                                               Text="What the Claude page uses. You can also switch it from the top of the Claude page."/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="Models for modules" Margin="0,16,0,2"/>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                       Text="When you pick a module at the top of the Claude page, the chat switches to its model. The module's own AI features (Finigan's advice and PDF reading, The Informant's research) use it too; a running module restarts to pick it up."/>
+                            <StackPanel x:Name="ModuleModelsList"/>
+
+                            <DockPanel Margin="0,22,0,2">
+                                <Button DockPanel.Dock="Right" Content="Refresh" Click="UsageRefresh_Click" VerticalAlignment="Center"/>
+                                <TextBlock Text="Usage" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                       Text="Tokens used through your Claude plan. Plan limits reset every few hours, so the last 5 hours matters most. Claude doesn't tell apps how much allowance is left; check claude.ai → Settings → Usage for that. Cost is what the same use would cost on the paid API, where a module reports it."/>
+                            <Grid x:Name="UsageGrid"/>
                         </StackPanel>
-                    </DockPanel>
-                    <TextBlock Text="Models for modules" Margin="0,16,0,2"/>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,6"
-                               Text="When you pick a module at the top of the Claude page, the chat switches to its model. The module's own AI features (Finigan's advice and PDF reading, The Informant's research) use it too; a running module restarts to pick it up."/>
-                    <StackPanel x:Name="ModuleModelsList"/>
+                    </Border>
+                    </StackPanel>
 
-                    <DockPanel Margin="0,22,0,2">
-                        <Button DockPanel.Dock="Right" Content="Refresh" Click="UsageRefresh_Click" VerticalAlignment="Center"/>
-                        <TextBlock Text="Usage" VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8"
-                               Text="Tokens used through your Claude plan. Plan limits reset every few hours, so the last 5 hours matters most. Claude doesn't tell apps how much allowance is left; check claude.ai → Settings → Usage for that. Cost is what the same use would cost on the paid API, where a module reports it."/>
-                    <Grid x:Name="UsageGrid"/>
+                    <StackPanel x:Name="SecLocalAi" Visibility="Collapsed">
+                    <!-- Local AI (built in SettingsView.LocalAi.cs) -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel x:Name="LocalAiPanel"/>
+                    </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SecNotes" Visibility="Collapsed">
+                    <!-- Notes -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock Text="Notes folder" Width="190" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" x:Name="NotesFolderReset" Content="Default" Margin="8,0,0,0" Click="NotesFolderReset_Click"/>
+                                <Button DockPanel.Dock="Right" Content="Open" Margin="8,0,0,0" Click="NotesFolderOpen_Click"/>
+                                <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="NotesFolder_Click"/>
+                                <TextBlock x:Name="NotesFolderText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"
+                                       Text="Plain Markdown files. Modules add to them through their notes inbox, and Claude can read and add to them with the notes tools."/>
+
+                            <TextBlock Text="Copy to an Obsidian vault" Margin="0,4,0,8"/>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Vault" Width="190" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" x:Name="ObsidianOff" Content="Turn off" Margin="8,0,0,0" Click="ObsidianOff_Click"/>
+                                <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="ObsidianVault_Click"/>
+                                <TextBlock x:Name="ObsidianVaultText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Folder in the vault" Width="190" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" Content="Save" Margin="8,0,0,0" Click="ObsidianSubfolder_Click"/>
+                                <TextBox x:Name="ObsidianSubfolderBox" VerticalContentAlignment="Center"/>
+                            </DockPanel>
+                            <WrapPanel>
+                                <Button x:Name="ObsidianCopyAll" Content="Copy all now" Margin="0,0,8,8" Click="ObsidianCopyAll_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="ObsidianStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
+                                       Text=""/>
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SecKeys" Visibility="Collapsed">
+                    <!-- Built in SettingsView.Keys.cs -->
+                    <StackPanel x:Name="KeysPanel"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SecDevices" Visibility="Collapsed">
+                    <!-- Built in SettingsView.Devices.cs -->
+                    <StackPanel x:Name="DevicesPanel"/>
+
+                    <TextBlock Text="Orpheus Link" Style="{StaticResource SectionHeader}"/>
+                    <!-- Link (built in SettingsView.Link.cs) -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel x:Name="LinkPanel"/>
+                    </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SecSetup" Visibility="Collapsed">
+                    <!-- Orpheus's own warnings, then the rest is built in SettingsView.Setup.cs -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel x:Name="AppStatusList"/>
+                    </Border>
+                    <StackPanel x:Name="SetupPanel"/>
+                    <TextBlock x:Name="AboutText" Margin="0,24,0,0" FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SecData" Visibility="Collapsed">
+                    <!-- Data -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <WrapPanel>
+                                <Button Content="Open data folder" Margin="0,0,8,8" Click="OpenData_Click"/>
+                                <Button Content="Back up settings…" Margin="0,0,8,8" Click="Export_Click"/>
+                                <Button Content="Restore from backup…" Margin="0,0,8,8" Click="Import_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="DataPath" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+                            <TextBlock Text="Automatic backups" Margin="0,20,0,8"/>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="How often" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                                <WrapPanel x:Name="BackupFrequencyPanel"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Text="Keep" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                                <WrapPanel x:Name="BackupKeepPanel"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock Text="Save to" Width="190" VerticalAlignment="Center"/>
+                                <Button DockPanel.Dock="Right" x:Name="BackupFolderReset" Content="Default" Margin="8,0,0,0" Click="BackupFolderReset_Click"/>
+                                <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="BackupFolder_Click"/>
+                                <TextBlock x:Name="BackupFolderText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <CheckBox x:Name="BackupModulesBox" Content="Include each module's data (files over 100 MB are left out)" Click="BackupModulesBox_Click"/>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="26,0,0,10"
+                                       Text="Module data can include your finances and habits. Backups stay on this PC unless you choose a synced folder (such as OneDrive)."/>
+                            <WrapPanel>
+                                <Button x:Name="BackupNowButton" Content="Back up now" Margin="0,0,8,8" Click="BackupNow_Click"/>
+                                <Button Content="Open backups folder" Margin="0,0,8,8" Click="OpenBackups_Click"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="BackupStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
                 </StackPanel>
-            </Border>
-
-            <!-- Local AI (built in SettingsView.LocalAi.cs) -->
-            <TextBlock x:Name="LocalAiHeader" Text="Local AI" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel x:Name="LocalAiPanel"/>
-            </Border>
-
-            <!-- Link (built in SettingsView.Link.cs) -->
-            <TextBlock x:Name="LinkHeader" Text="Link" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel x:Name="LinkPanel"/>
-            </Border>
-
-            <!-- Notes -->
-            <TextBlock Text="Notes" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,10">
-                        <TextBlock Text="Notes folder" Width="190" VerticalAlignment="Center"/>
-                        <Button DockPanel.Dock="Right" x:Name="NotesFolderReset" Content="Default" Margin="8,0,0,0" Click="NotesFolderReset_Click"/>
-                        <Button DockPanel.Dock="Right" Content="Open" Margin="8,0,0,0" Click="NotesFolderOpen_Click"/>
-                        <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="NotesFolder_Click"/>
-                        <TextBlock x:Name="NotesFolderText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"
-                               Text="Plain Markdown files. Modules add to them through their notes inbox, and Claude can read and add to them with the notes tools."/>
-
-                    <TextBlock Text="Copy to an Obsidian vault" Margin="0,4,0,8"/>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Vault" Width="190" VerticalAlignment="Center"/>
-                        <Button DockPanel.Dock="Right" x:Name="ObsidianOff" Content="Turn off" Margin="8,0,0,0" Click="ObsidianOff_Click"/>
-                        <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="ObsidianVault_Click"/>
-                        <TextBlock x:Name="ObsidianVaultText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Folder in the vault" Width="190" VerticalAlignment="Center"/>
-                        <Button DockPanel.Dock="Right" Content="Save" Margin="8,0,0,0" Click="ObsidianSubfolder_Click"/>
-                        <TextBox x:Name="ObsidianSubfolderBox" VerticalContentAlignment="Center"/>
-                    </DockPanel>
-                    <WrapPanel>
-                        <Button x:Name="ObsidianCopyAll" Content="Copy all now" Margin="0,0,8,8" Click="ObsidianCopyAll_Click"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="ObsidianStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
-                               Text=""/>
-                </StackPanel>
-            </Border>
-
-            <!-- Data -->
-            <TextBlock Text="Your data" Style="{StaticResource SectionHeader}"/>
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <WrapPanel>
-                        <Button Content="Open data folder" Margin="0,0,8,8" Click="OpenData_Click"/>
-                        <Button Content="Back up settings…" Margin="0,0,8,8" Click="Export_Click"/>
-                        <Button Content="Restore from backup…" Margin="0,0,8,8" Click="Import_Click"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="DataPath" FontSize="12" Foreground="{DynamicResource SubTextBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-
-                    <TextBlock Text="Automatic backups" Margin="0,20,0,8"/>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="How often" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
-                        <WrapPanel x:Name="BackupFrequencyPanel"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="Keep" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
-                        <WrapPanel x:Name="BackupKeepPanel"/>
-                    </DockPanel>
-                    <DockPanel Margin="0,0,0,10">
-                        <TextBlock Text="Save to" Width="190" VerticalAlignment="Center"/>
-                        <Button DockPanel.Dock="Right" x:Name="BackupFolderReset" Content="Default" Margin="8,0,0,0" Click="BackupFolderReset_Click"/>
-                        <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="BackupFolder_Click"/>
-                        <TextBlock x:Name="BackupFolderText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
-                    </DockPanel>
-                    <CheckBox x:Name="BackupModulesBox" Content="Include each module's data (its .…_data folder; files over 100 MB are left out)" Click="BackupModulesBox_Click"/>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="26,0,0,10"
-                               Text="Module data can include your finances and habits. Backups stay on this PC unless you choose a synced folder (such as OneDrive)."/>
-                    <WrapPanel>
-                        <Button x:Name="BackupNowButton" Content="Back up now" Margin="0,0,8,8" Click="BackupNow_Click"/>
-                        <Button Content="Open backups folder" Margin="0,0,8,8" Click="OpenBackups_Click"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="BackupStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"/>
-                </StackPanel>
-            </Border>
-
-            <TextBlock x:Name="AboutText" Margin="0,28,0,0" FontSize="12" Foreground="{DynamicResource SubTextBrush}"/>
-        </StackPanel>
-    </ScrollViewer>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </UserControl>

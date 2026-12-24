@@ -90,8 +90,8 @@ public static class ThemeService
         r["Accent2Brush"] = B(accent2);
         r["Accent3Brush"] = B(Helpers.ChartColors.Focal(TryParseColor(t.Accent3, out var focal) ? focal : null, accent, accent2, bg, light)); // for the one thing to look at first
         // The page you're on, in the sidebar: a pane of clear glass, lighter at the top, with a lit edge. No colour of its own.
-        r["GlassBrush"] = light ? Fade(Colors.White, 0xE6, 0x80) : Fade(Colors.White, 0x24, 0x0D);
-        r["GlassEdgeBrush"] = light ? Fade(text, 0x1C, 0x2E) : Fade(Colors.White, 0x3D, 0x12);
+        r["GlassBrush"] = light ? Fade(Colors.White, 0x99, 0x40) : Fade(Colors.White, 0x12, 0x05);
+        r["GlassEdgeBrush"] = light ? Fade(text, 0x14, 0x22) : Fade(Colors.White, 0x2E, 0x0C);
         r["Chart1Brush"] = B(c1); r["Chart2Brush"] = B(c2); r["Chart3Brush"] = B(c3);
         r["AccentSoftBrush"] = B(WithAlpha(accent, 0x30));
         r["AccentGlowBrush"] = B(WithAlpha(accent, 0x2E));

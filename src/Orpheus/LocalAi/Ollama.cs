@@ -52,7 +52,7 @@ public static class Ollama
         if (Offline) throw new HttpRequestException("Ollama isn't contacted in capture mode.");
     }
 
-    /// <summary>A request to this PC's Ollama, or to a paired PC's through Orpheus Link when Settings → Link says so.</summary>
+    /// <summary>A request to this PC's Ollama, or to a paired PC's through Orpheus Link when Settings → Devices says so.</summary>
     static HttpRequestMessage Request(HttpMethod method, string path)
     {
         if (Remote() is not { } r) return new HttpRequestMessage(method, BaseUrl + path);
@@ -291,7 +291,7 @@ public static class Ollama
         if (Offline) return "Not started in capture mode.";
         try { await Version().ConfigureAwait(false); return null; }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { }
-        if (Remote() != null) return "Your other PC isn't answering with its models (Settings → Link). Check that it's on, sharing them, and running Ollama.";
+        if (Remote() != null) return "Your other PC isn't answering with its models (Settings → Devices). Check that it's on, sharing them, and running Ollama.";
         if (FindExe() is not { } exe) return "Ollama isn't installed (get it from ollama.com).";
         try
         {

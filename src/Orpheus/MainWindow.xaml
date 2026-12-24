@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="clr-namespace:Orpheus.Controls"
         xmlns:local="clr-namespace:Orpheus"
+        xmlns:help="clr-namespace:Orpheus.Helpers"
         Title="Orpheus" Style="{StaticResource HubWindow}"
         Width="1280" Height="820" MinWidth="760" MinHeight="520"
         WindowStartupLocation="CenterScreen"
@@ -10,13 +11,13 @@
     <!-- Our own title bar: the sidebar runs to the top edge, and the window buttons are drawn below.
          The 1px glass edge keeps Windows' shadow and rounded corners. -->
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="32" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1"
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
         <Style x:Key="CaptionButton" TargetType="Button">
             <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="32"/>
+            <Setter Property="Height" Value="40"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Focusable" Value="False"/>
@@ -57,6 +58,41 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- A quiet circle; brighter under the pointer, and lit while Settings is open. -->
+        <Style x:Key="ProfileButton" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="14"/>
+                            <ContentPresenter/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Grid x:Name="Root" Background="{DynamicResource BgBrush}">
         <Image Source="{DynamicResource BgImage}" Stretch="UniformToFill" Opacity="{DynamicResource BgImageOpacity}"
@@ -84,18 +120,14 @@
                         </Button>
                     </DockPanel>
 
-                    <!-- Pinned to the bottom: search (Ctrl+K), Settings, and a warning when Orpheus runs as administrator. -->
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <!-- Pinned to the bottom: search (Ctrl+K), and a warning when Orpheus runs as administrator. -->
+                    <StackPanel x:Name="SidebarFoot" DockPanel.Dock="Bottom">
                         <TextBlock x:Name="AdminWarning" FontSize="12" Margin="12,0,0,12" Visibility="Collapsed" TextWrapping="Wrap"
                                    Foreground="{DynamicResource WarningBrush}" Text="{x:Static local:MainWindow.AdminWords}"
                                    ToolTip="{x:Static local:MainWindow.AdminWords}"/>
-                        <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Settings" Checked="Nav_Checked" ToolTip="Settings (Ctrl+3)">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" FontSize="16" Margin="0,0,12,0"/>
-                                <TextBlock Text="Settings"/>
-                            </StackPanel>
-                        </RadioButton>
-                        <Button x:Name="SearchBox" Click="SearchBox_Click" Margin="0,4,0,0" Padding="12,8" HorizontalContentAlignment="Stretch"
+                        <!-- Never seen: Settings is opened from the profile button. Being in the group, it takes the highlight off the page you left. -->
+                        <RadioButton x:Name="NavSettings" GroupName="Nav" Tag="Settings" Checked="Nav_Checked" Visibility="Collapsed"/>
+                        <Button x:Name="SearchBox" Click="SearchBox_Click" Margin="0,12,0,0" Padding="12,8" HorizontalContentAlignment="Stretch"
                                 BorderBrush="{DynamicResource LineBrush}" ToolTip="Search your apps (Ctrl+K)">
                             <Grid>
                             <TextBlock x:Name="SearchGlyph" Style="{StaticResource Glyph}" Text="&#xE721;" FontSize="16" HorizontalAlignment="Center" Visibility="Collapsed"/>
@@ -108,9 +140,8 @@
                         </Button>
                     </StackPanel>
 
-                    <!-- Scrolls when the window is too short for every page and module (small screens). -->
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-8,0" Padding="0,0,8,0">
-                    <StackPanel>
+                    <!-- Orpheus's own pages stay put at the top. -->
+                    <StackPanel x:Name="PagesPanel" DockPanel.Dock="Top">
                         <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Dashboard" Checked="Nav_Checked" ToolTip="Dashboard (Ctrl+1)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" FontSize="16" Margin="0,0,12,0"/>
@@ -151,26 +182,57 @@
                                 <TextBlock Text="Local AI"/>
                             </StackPanel>
                         </RadioButton>
-
-                        <ContentControl x:Name="ModulesHeader" Margin="12,24,0,8" Focusable="False"/>
-                        <StackPanel x:Name="ModulesPanel"/>
-
-                        <ContentControl x:Name="RecentHeader" Margin="12,24,0,8" Focusable="False"/>
-                        <StackPanel x:Name="RecentPanel"/>
                     </StackPanel>
-                    </ScrollViewer>
+                    <ContentControl x:Name="ModulesHeader" DockPanel.Dock="Top" Margin="12,24,0,8" Focusable="False"/>
+
+                    <!-- The modules scroll under them, a whole row at a time and with no scrollbar: a small arrow says there are more (FitModules).
+                         A Canvas only ever gets the room that's left, however much is in it. -->
+                    <Canvas x:Name="ModulesArea" ClipToBounds="True">
+                    <Grid Width="{Binding ActualWidth, ElementName=ModulesArea}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer x:Name="ModulesScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                                      help:SmoothScroll.Step="40">
+                            <StackPanel x:Name="ModulesList" Margin="0,0,0,-4">
+                                <StackPanel x:Name="ModulesPanel"/>
+                                <ContentControl x:Name="RecentHeader" Height="40" Padding="12,0,0,8" VerticalContentAlignment="Bottom" Focusable="False"/>
+                                <StackPanel x:Name="RecentPanel"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <Button x:Name="MoreBelow" Grid.Row="1" Style="{StaticResource GhostButton}" Height="20" Padding="0" HorizontalContentAlignment="Center"
+                                Click="MoreBelow_Click" ToolTip="More modules below" AutomationProperties.Name="More modules below" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="10" Foreground="{DynamicResource SubTextBrush}"/>
+                        </Button>
+                    </Grid>
+                    </Canvas>
                 </DockPanel>
             </Border>
 
-            <!-- Pages sit below a 32px drag strip (where Windows' title bar used to be) that holds the window buttons.
+            <!-- Pages and modules sit below the top bar (where Windows' title bar used to be; drag it to move the window):
+                 the date, the time, the profile button and the window buttons.
                  A real row rather than an overlay, because embedded browsers would draw over the buttons. -->
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="32"/>
+                    <RowDefinition Height="40"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
+                <Border x:Name="TopBar"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <TextBlock x:Name="DateText" FontSize="13" Foreground="{DynamicResource SubTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TimeText" FontSize="13" Margin="12,0,0,0" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center"
+                               Typography.NumeralAlignment="Tabular"/>
+                    <Button x:Name="ProfileButton" Style="{StaticResource ProfileButton}" Margin="12,0,8,0" Click="ProfileButton_Click"
+                            ToolTip="Settings, keys, devices and updates" AutomationProperties.Name="Profile and settings">
+                        <Grid>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding Foreground, ElementName=ProfileButton}"/>
+                            <Ellipse x:Name="ProfileDot" Width="8" Height="8" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
+                                     Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource BgBrush}" StrokeThickness="1" Visibility="Collapsed"/>
+                        </Grid>
+                    </Button>
                     <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimise" Click="MinimizeButton_Click"/>
                     <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximise" Click="MaxButton_Click"/>
                     <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" ToolTip="Close" Click="CloseButton_Click"/>

@@ -120,6 +120,13 @@ public sealed partial class DashView : UserControl
         UpdatePrograms();
     }
 
+    /// <summary>From the profile menu: "add" a widget, "arrange", "layouts" or "refresh".</summary>
+    public void Do(string what) => Dispatcher.BeginInvoke(() =>
+    {
+        _web?.Focus(); // so the arrow keys and Esc work in what opens
+        Post(new { t = "do", what });
+    }, DispatcherPriority.ContextIdle); // once the menu has gone, or it takes the focus back
+
     /// <summary>Settings were replaced (a backup was restored): send everything again.</summary>
     public void Reload() { if (_ready) PostAll(); }
 
@@ -219,7 +226,7 @@ public sealed partial class DashView : UserControl
                 markets = DashData.Markets.Select(m => new { m.Symbol, m.Name }),
                 location = DashData.Location()?.Name, claude = Claude.ClaudeCode.FindExe() != null, h24 = true,
             },
-            "modules" => ModuleManager.All.Select(h => new { id = h.Entry.Id, name = h.Entry.Name, state = MainWindow.ModuleStateWord(h.State) }),
+            "modules" => ModuleManager.All.Select(h => new { id = h.Entry.Id, name = h.Entry.Name, state = h.State.ToString().ToLowerInvariant(), word = MainWindow.ModuleStateWord(h.State) }),
             "todo" => DashPanels.Todos(),
             "changes" => Changes(),
             "layouts" => DashPanels.Layouts.Select(l => new { l.Id, l.Name, side = DashPanels.SideOf(l.Screen), on = DashPanels.IsNow(l) }),
