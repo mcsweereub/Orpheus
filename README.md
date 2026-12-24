@@ -60,7 +60,7 @@ src/Orpheus/
 - **Import** picks from everything in your Start Menu, including Microsoft Store apps.
 - Categories, search (Ctrl+F, Enter launches the top match), custom icons, arguments, "run as administrator".
 - Right-click an app to pin it to Quick Launch, open its file location, edit or remove it.
-- The sidebar lists your recently launched apps. The arrow beside the bell folds it down to just the icons.
+- The sidebar lists your recently launched apps. The arrow beside its name folds it down to just the icons.
 
 **Dashboard** (Ctrl+1): graphs of what's going on, on frosted glass over a slow helix. It has one layout for laptop windows and
 another for ultrawides. **Needs you** is the card that stands out, and the swarm is the moving core that stands for Orpheus. Panels: weather, a
@@ -77,7 +77,7 @@ chooses how the swarm is shown, separately for normal screens and ultrawides: it
 panel, on the left, in the centre or on the right. Helix, Embers and Laurel leaves are drawn in full behind this page; other backgrounds
 show here as a soft glow.
 
-**Today** (Ctrl+7): three lists around the swarm: what needs you, what's been done for you, and a timeline of today and
+**Today** (Ctrl+7): what needs you, what's been done for you, your notifications, and a timeline of today and
 tomorrow. Both pages only *read* from your modules and never start one; a panel for a stopped module shows its last data with
 the time, and a Start button. The last data is kept in
 `%LOCALAPPDATA%\Orpheus\dash-cache.json`, unencrypted and on this PC only; it includes Finigan's totals and budgets.
@@ -191,7 +191,7 @@ failures and current memory. Optionally, modules you haven't used for a set time
 (Settings → Hub modules; modules that start with Orpheus are kept). When free memory drops below 1.5 GB, a banner names
 the programs using the most and offers to stop running modules.
 
-**Notifications**: the bell next to Orpheus's name collects alerts from modules and Orpheus's own notices (a module that
+**Notifications**: **Today** lists alerts from modules and Orpheus's own notices (a module that
 stopped, a failed backup, low memory), optionally also as Windows notifications (per module). A module publishes
 alerts by adding `"x-notifications": {"path": "/api/notifications"}` to its manifest; Orpheus polls running modules
 every minute with `?after=<last id>` and the module's token, expecting `{"notifications": [{"id", "title", "body",

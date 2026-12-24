@@ -69,10 +69,12 @@ public partial class MainWindow : Window
             BackupService.Start();
             DashData.StartSampling();
         };
-        NotificationCenter.Changed += () => Dispatcher.BeginInvoke(RefreshBell);
-        NotificationCenter.OpenRequested += () => Dispatcher.BeginInvoke(() => { Summon(); OpenFeed(); });
+        NotificationCenter.Changed += () => Dispatcher.BeginInvoke(RefreshTodayDot);
+        NotificationCenter.OpenRequested += () => Dispatcher.BeginInvoke(() => { Summon(); Navigate("Today"); });
         MemoryWatch.Changed += r => Dispatcher.BeginInvoke(() => ShowMemoryBanner(r));
-        RefreshBell();
+        NavToday.Checked += (_, _) => RefreshTodayDot();
+        NavToday.Unchecked += (_, _) => RefreshTodayDot();
+        RefreshTodayDot();
 
         // Everything launched from an elevated hub inherits admin rights, usually by accident (also in Settings → Status).
         IsAdmin = IsElevated();
@@ -414,13 +416,13 @@ public partial class MainWindow : Window
         SidebarColumn.Width = new GridLength(icons ? 65 : 232); // 40 for a button, 12 each side, and the line
         SidebarContent.Margin = icons ? new Thickness(12, 24, 12, 16) : new Thickness(16, 24, 16, 16);
 
-        // The logo, bell and arrow stand in a column when there's no room for a row.
+        // The logo and arrow stand in a column when there's no room for a row.
         SidebarHead.Margin = icons ? new Thickness(0, 0, 0, 16) : new Thickness(12, 0, 0, 24);
         BrandName.Visibility = words;
         Logo.Margin = icons ? new Thickness(0, -6, 0, 6) : new Thickness(-4, -6, 0, -6);
         DockPanel.SetDock(Brand, icons ? Dock.Top : Dock.Left);
-        DockPanel.SetDock(BellButton, icons ? Dock.Top : Dock.Right);
         DockPanel.SetDock(SidebarToggle, icons ? Dock.Top : Dock.Right);
+        TodayDot.Margin = new Thickness(icons ? -2 : 8, 0, icons ? -4 : 0, icons ? 14 : 0); // takes no room beside an icon
         SidebarGlyph.Text = icons ? "\uE76C" : "\uE76B";
         SidebarToggle.ToolTip = icons ? "Show names" : "Show just the icons";
         System.Windows.Automation.AutomationProperties.SetName(SidebarToggle, (string)SidebarToggle.ToolTip);
@@ -605,107 +607,17 @@ public partial class MainWindow : Window
 
     // ---------- notifications ----------
 
-    System.Windows.Controls.Primitives.Popup? _feed;
-
-    void RefreshBell()
+    /// <summary>Notifications are listed on Today; a dot beside its name says there are new ones.</summary>
+    void RefreshTodayDot()
     {
         int n = NotificationCenter.Unread;
-        BellBadge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-        BellCount.Text = n > 99 ? "99+" : n.ToString();
-        BellButton.ToolTip = n > 0 ? $"Notifications ({n} new)" : "Notifications";
-        if (_feed?.IsOpen == true && _feed.Child is Border b) b.Child = FeedContent();
-    }
-
-    void BellButton_Click(object sender, RoutedEventArgs e) => OpenFeed();
-
-    /// <summary>The feed opens in a popup (its own window, so it shows above module pages).</summary>
-    public void OpenFeed()
-    {
-        if (_feed?.IsOpen == true) { _feed.IsOpen = false; return; }
-        var border = new Border { Width = 380, MaxHeight = 520, BorderThickness = new Thickness(1), Padding = new Thickness(0, 0, 0, 6) };
-        border.SetResourceReference(Border.BackgroundProperty, "SurfaceSolidBrush");
-        border.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
-        border.SetResourceReference(Border.CornerRadiusProperty, "Radius");
-        border.SetResourceReference(TextElement.FontFamilyProperty, "HubFont");
-        border.Child = FeedContent();
-        _feed = new System.Windows.Controls.Primitives.Popup
-        {
-            Child = border, PlacementTarget = BellButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Right,
-            HorizontalOffset = 8, StaysOpen = false, AllowsTransparency = true,
-        };
-        _feed.Closed += (_, _) => NotificationCenter.MarkAllRead();
-        _feed.IsOpen = true;
-    }
-
-    FrameworkElement FeedContent()
-    {
-        var root = new DockPanel();
-        var head = new DockPanel { Margin = new Thickness(16, 12, 10, 8) };
-        var clear = new Button { Content = "Clear", Padding = new Thickness(10, 3, 10, 3), FontSize = 12 };
-        clear.Styled("GhostButton");
-        clear.Click += (_, _) => NotificationCenter.Clear();
-        DockPanel.SetDock(clear, Dock.Right);
-        head.Children.Add(clear);
-        head.Children.Add(Ui.Text("Notifications", 15, weight: FontWeights.SemiBold));
-        DockPanel.SetDock(head, Dock.Top);
-        root.Children.Add(head);
-
-        var list = new StackPanel();
-        var items = NotificationCenter.Items;
-        if (items.Count == 0)
-        {
-            var none = Ui.Text("Nothing yet. Module alerts and anything Orpheus needs to tell you will show here.", 12.5, "SubTextBrush");
-            none.TextWrapping = TextWrapping.Wrap;
-            none.Margin = new Thickness(16, 4, 16, 12);
-            list.Children.Add(none);
-        }
-        foreach (var n in items.Take(60))
-        {
-            var item = new StackPanel { Margin = new Thickness(0) };
-            var top = new DockPanel();
-            var when = Ui.Text(Ago(n.At), 11, "SubTextBrush");
-            DockPanel.SetDock(when, Dock.Right);
-            top.Children.Add(when);
-            var src = Ui.Text(n.Source.ToUpperInvariant(), 10.5, n.Read ? "SubTextBrush" : "AccentBrush", FontWeights.SemiBold);
-            top.Children.Add(src);
-            item.Children.Add(top);
-            var title = Ui.Text(n.Title, 13, weight: n.Read ? FontWeights.Normal : FontWeights.SemiBold);
-            title.TextWrapping = TextWrapping.Wrap;
-            title.Margin = new Thickness(0, 2, 0, 0);
-            item.Children.Add(title);
-            if (n.Body.Length > 0)
-            {
-                var body = Ui.Text(n.Body, 12, "SubTextBrush");
-                body.TextWrapping = TextWrapping.Wrap;
-                body.TextTrimming = TextTrimming.None;
-                body.MaxHeight = 64;
-                item.Children.Add(body);
-            }
-            var b = new Button { Content = item, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(16, 8, 16, 8) };
-            b.Styled("GhostButton");
-            var moduleId = n.ModuleId;
-            b.ToolTip = moduleId.Length > 0 ? "Open " + n.Source : null;
-            b.Click += (_, _) =>
-            {
-                if (moduleId.Length > 0 && ModuleManager.Find(moduleId) != null) Navigate("module:" + moduleId);
-                if (_feed != null) _feed.IsOpen = false;
-            };
-            list.Children.Add(b);
-        }
-        root.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        return root;
-    }
-
-    static string Ago(DateTime at)
-    {
-        var d = DateTime.Now - at;
-        return d.TotalMinutes < 1 ? "just now" : d.TotalHours < 1 ? $"{(int)d.TotalMinutes} min ago"
-            : d.TotalDays < 1 ? $"{(int)d.TotalHours} h ago" : at.ToString(d.TotalDays < 6 ? "ddd HH:mm" : "d MMM");
+        TodayDot.Visibility = n > 0 && NavToday.IsChecked != true ? Visibility.Visible : Visibility.Collapsed;
+        System.Windows.Automation.AutomationProperties.SetHelpText(NavToday, n > 0 ? $"{n} new {(n == 1 ? "notification" : "notifications")}" : "");
     }
 
 #if DEBUG
     internal void ShowMemoryBannerForTest(MemoryWatch.Report r) => ShowMemoryBanner(r);
-    internal FrameworkElement FeedContentForTest() => FeedContent();
+    internal bool TodayDotForTest => TodayDot.Visibility == Visibility.Visible;
 #endif
 
     // ---------- low memory ----------

@@ -176,8 +176,15 @@ P.ahead = { n: 'Coming up', draw() {
 const T = { // Today
   needs: { n: 'Needs you', draw() { const v = needs(); return { r: v.length ? `<span class="v">${v.length}</span>` : '', b: v.length ? `<div class="list">${v.map((x, i) => `<div class="need"><div class="nt"><div><b>${esc(x.a)}</b><small>${esc(x.b)}</small></div>${act(x.o, x.go, i ? '' : 'go')}</div>${x.c ? ch('n' + i) : ''}</div>`).join('')}</div>` : none('Nothing needs you right now.'), c: Object.fromEntries(v.map((x, i) => ['n' + i, x.c]).filter((x) => x[1])) }; } },
   core: { n: 'Orpheus', cls: 'core', raw: 1 },
-  done: { n: 'Done for you', draw() { const v = done(); return { r: '<span>last 24 hours</span>', b: v.length ? `<div class="list">${v.map((x) => `<div class="dl"><span class="faint v">${hm(x.at)}</span><span class="two" title="${esc(x.a)}">${esc(x.a)}</span><small>${esc(x.b)}</small></div>`).join('')}</div>` : none('Finished jobs and module alerts from the last day show here.') }; } },
+  done: { n: 'Done for you', draw() { const v = done(); return { r: '<span>last 24 hours</span>', b: v.length ? `<div class="list">${v.map((x) => `<div class="dl"><span class="faint v">${hm(x.at)}</span><span class="two" title="${esc(x.a)}">${esc(x.a)}</span><small>${esc(x.b)}</small></div>`).join('')}</div>` : none('Jobs finished in the last day show here.') }; } },
   hz: { n: 'Now and next', draw() { return { r: '<span>today and tomorrow on one clock</span>', b: ch('z', 'Weather, jobs, this PC and good times to call, today and tomorrow'), c: { z: horizon() } }; } },
+  feed: { n: 'Notifications', draw() {
+    const v = loc.notes;
+    return { r: v.length ? '<button class="plain" data-do=\'{"t":"clearnotes"}\'>Clear</button>' : '', b: v.length ? `<div class="list">${v.map((n) => {
+      const h = `<small><span>${esc(n.source)}</span><span>${age(n.at)}</span></small><b>${esc(n.title)}</b>${n.body ? `<p>${esc(n.body)}</p>` : ''}`, c = `nf ${n.read ? '' : 'new1'}`;
+      return n.module && mod(n.module) ? `<button class="${c}" title="Open ${esc(n.source)}" data-do="${esc(JSON.stringify({ t: 'open', page: 'module:' + n.module }))}">${h}</button>` : `<div class="${c}">${h}</div>`;
+    }).join('')}</div>` : none('Nothing new. Module alerts and anything Orpheus needs to tell you show here.') };
+  } },
 };
 for (const p of Object.values(T)) p.today = 1;
 
@@ -214,8 +221,7 @@ function ahead() {
 }
 function done() {
   const from = Date.now() - DAY;
-  return jobs().filter((j) => j.status === 'done' && j.finished_at * 1000 > from).map((j) => ({ at: j.finished_at * 1000, a: jobTitle(j), b: localJob(j) ? 'Local model' : 'Night Shift' }))
-    .concat(loc.notes.map((n) => ({ at: n.at, a: n.title, b: n.source }))).sort((a, b) => b.at - a.at).slice(0, 12);
+  return jobs().filter((j) => j.status === 'done' && j.finished_at * 1000 > from).map((j) => ({ at: j.finished_at * 1000, a: jobTitle(j), b: localJob(j) ? 'Local model' : 'Night Shift' })).sort((a, b) => b.at - a.at).slice(0, 12);
 }
 function horizon() {
   const d = new Date(), now = d.getHours() + d.getMinutes() / 60, m0 = midnight(), H = (sec) => (sec * 1000 - m0) / HOUR, w = get('weather'), lanes = [], from = now < 6 ? 0 : 6;
@@ -299,7 +305,7 @@ function coreHtml() {
   for (const x of loc.modules) { if (S.length >= 5) break; if (x.id !== 'nightshift' && !S.some((s) => s[0] === x.id)) S.push([x.id, x.name, x.state]); }
   const at = [[14, 22], [86, 13], [12, 60], [90, 42], [86, 72]];
   const say = st.voice === 'listening' ? askBox() : (answering() ? qaBox() : `<div class="greet">${greeting()}. ${n ? `${count(n)} ${n === 1 ? 'thing needs' : 'things need'} you.` : 'Nothing needs you.'}</div>`) + pill();
-  return `<svg class="wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${S.map((_, i) => `<path d="M50 40Q${(50 + at[i][0]) / 2} ${at[i][1]} ${at[i][0]} ${at[i][1]}" fill="none" stroke="var(--line-strong)" stroke-opacity=".7" vector-effect="non-scaling-stroke"/>`).join('')}</svg>` +
+  return `<svg class="wire" aria-hidden="true"></svg>` +
     S.map(([id, nm, v], i) => `<button class="sat ${at[i][0] < 50 ? 'l' : 'r'}" style="top:${at[i][1]}%" data-do="${esc(JSON.stringify({ t: 'open', page: 'module:' + id }))}"><small>${esc(nm)}</small><b>${esc(v)}</b></button>`).join('') + `<div class="word">${say}</div>`;
 }
 function voice(v) {
@@ -312,8 +318,29 @@ function cores() {
     const box = $('ask'); if (box && el.contains(box) && st.voice === 'listening') continue; // you're typing in it
     const h = id === 'hero' ? heroHtml() : coreHtml();
     el.classList.toggle('asking', st.voice === 'listening' || !!answering());
-    if (el.__h !== h) { const y = el.querySelector('.ans')?.scrollTop; el.__h = h; el.innerHTML = h; const a = el.querySelector('.ans'); if (a && y) a.scrollTop = y; }
+    if (el.__h !== h) { const y = el.querySelector('.ans')?.scrollTop; el.__h = h; el.innerHTML = h; const a = el.querySelector('.ans'); if (a && y) a.scrollTop = y; if (id === 'core') wires(); }
   }
+}
+/** The lines from the Swarm to the modules around it on Today: straight runs joined at 45 degrees with a pad at the end, like tracks on a circuit board. */
+function wires() {
+  const svg = document.querySelector('.w-core .wire'), w = svg?.clientWidth, h = svg?.clientHeight; if (!w || !h) return;
+  const cx = w / 2, cy = h * .4, R = Math.min(h * .265, w * .22), o = []; // where frame() puts the Swarm
+  for (const side of [-1, 1]) {
+    const v = [...svg.parentElement.querySelectorAll(side < 0 ? '.sat.l' : '.sat.r')].sort((a, b) => a.offsetTop - b.offsetTop);
+    v.forEach((b, i) => {
+      const ax = side < 0 ? b.offsetLeft + b.offsetWidth : b.offsetLeft, ay = b.offsetTop, ty = cy + R * .62 * (v.length > 1 ? 2 * i / (v.length - 1) - 1 : 0), tx = cx + side * Math.sqrt(Math.max(0, (R * .88) ** 2 - (ty - cy) ** 2));
+      for (const k of [0, -1, 1]) { // the track itself, and a shorter one either side of it
+        const gap = 7 * k, dx = Math.abs(tx - ax), dy = Math.abs(ty - ay), sy = Math.sign(ty - ay) || 1, d = Math.min(dy, Math.max(0, dx - 20)), lead = Math.max(8, (dx - d) * .4) + gap * -sy * .41, y0 = ay + gap, P = [[ax, y0]];
+        if (dx < 12) continue;
+        const X = (n) => ax - side * n;
+        if (d >= dy - .5) P.push([X(lead), y0], [X(lead + d), y0 + sy * d], [k ? X(lead + d + (dx - lead - d) * .45) : tx, y0 + sy * d]);
+        else P.push([X(lead), y0], [X(lead + d / 2), y0 + sy * d / 2], [X(lead + d / 2), ty + gap - sy * d / 2], [X(lead + d), ty + gap], [k ? X(lead + d + 4) : tx, ty + gap]);
+        const [ex, ey] = P[P.length - 1];
+        o.push(`<path class="${k ? 'thin' : ''}" d="M${P.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}"/><circle class="${k ? 'thin' : ''}" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${k ? 2 : 3.2}"/>`);
+      }
+    });
+  }
+  svg.innerHTML = o.join('');
 }
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let last = 0, drew = 0, back = 0;
@@ -342,7 +369,7 @@ function frame(now) {
 
 // ------------------------------------------------------------ drawing panels
 const cards = {};
-const box = new ResizeObserver((es) => { for (const e of es) charts(e.target); });
+const box = new ResizeObserver((es) => { for (const e of es) { charts(e.target); if (e.target.dataset.id === 'core') wires(); } });
 const DOTS = '<button class="dots" data-menu aria-haspopup="menu" aria-label="Options" title="Options (or right-click)">⋯</button>';
 function card(id, p, into) {
   const el = document.createElement('section');

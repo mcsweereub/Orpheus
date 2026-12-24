@@ -179,7 +179,7 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="0,0,0,12"
-                               Text="The bell next to Orpheus's name collects alerts from modules that send them (such as Dealer's deals) and anything Orpheus needs to tell you: a module that stopped, a backup that failed, low memory."/>
+                               Text="Today lists alerts from modules that send them (such as Dealer's deals), and anything Orpheus needs to tell you: a module that stopped, a backup that failed, low memory."/>
                     <CheckBox x:Name="PopupsBox" Content="Also show them as Windows notifications" Click="PopupsBox_Click"/>
                     <TextBlock Text="Pop-ups for each module" Margin="0,12,0,4" FontSize="13"/>
                     <WrapPanel x:Name="PopupModules"/>

@@ -21,10 +21,10 @@ const SW = fibs(NSW), SH = fibs(NSH), IN = new Float32Array(NIN * 3);
     IN[i * 3] = q * Math.sin(p) * Math.cos(t); IN[i * 3 + 1] = q * Math.cos(p); IN[i * 3 + 2] = q * Math.sin(p) * Math.sin(t);
   }
 }
-// Thoughts hop between "neurons": every 11th skin point, each knowing its near (not nearest) neighbours.
+// Thoughts hop between "neurons": every 11th skin point. Each knows a dozen others well away from it, so a hop cuts straight through the cloud.
 const NEU = []; for (let i = 0; i < NSW; i += 11) NEU.push(i);
 const NBR = NEU.map((i) => NEU.map((j, k) => [k, (SW[j * 3] - SW[i * 3]) ** 2 + (SW[j * 3 + 1] - SW[i * 3 + 1]) ** 2 + (SW[j * 3 + 2] - SW[i * 3 + 2]) ** 2])
-  .sort((a, b) => a[1] - b[1]).slice(3, 14).map((d) => d[0]));
+  .filter((d) => d[1] > .5 && d[1] < 2.2).filter((_, k) => k % 9 === 0).map((d) => d[0]));
 const fld = (x, y, z, t) => Math.sin(x * 2.1 + t * .9) * Math.sin(y * 2.4 - t * .7) * Math.sin(z * 1.9 + t * .5) + .5 * Math.sin(x * 4.3 - y * 3.1 + t * 1.3) * Math.cos(z * 3.7 + t * .8);
 const mixv = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
@@ -36,7 +36,7 @@ function makeSwarm() {
   const spawn = () => ({ at: (S.rnd() * NEU.length) | 0, tr: [], life: 10 + ((S.rnd() * 14) | 0), hue: S.rnd() });
   const think = (want) => {
     while (S.th.length < want) S.th.push(spawn());
-    S.th = S.th.filter((h) => { h.tr.push(h.at); if (h.tr.length > 9) h.tr.shift(); const nb = NBR[h.at]; h.at = nb[(S.rnd() * nb.length) | 0]; return --h.life > 0; });
+    S.th = S.th.filter((h) => { h.tr.push(h.at); if (h.tr.length > 5) h.tr.shift(); const nb = NBR[h.at]; h.at = nb[(S.rnd() * nb.length) | 0]; return --h.life > 0; });
   };
   for (let i = 0; i < 6; i++) think(6);
   const loud = () => {
@@ -106,8 +106,8 @@ function makeSwarm() {
       const P = [...h2.tr, h2.at].map((k) => NEU[k] * 3), n = P.length, c = mixv(c1, c2, h2.hue);
       for (let s = 1; s < n; s++) {
         const x0 = PX[P[s - 1]], y0 = PX[P[s - 1] + 1], hd = s === n - 1, x1 = x0 + (PX[P[s]] - x0) * (hd ? hopT : 1), y1 = y0 + (PX[P[s] + 1] - y0) * (hd ? hopT : 1);
-        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, ol = Math.hypot(mx - cx, my - cy) || 1, bw = Math.hypot(x1 - x0, y1 - y0) * .3, k = s / (n - 1), dp = .45 + .28 * (PX[P[s] + 2] + 1);
-        g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx + (mx - cx) / ol * bw, my + (my - cy) / ol * bw, x1, y1);
+        const k = s / (n - 1), dp = .45 + .28 * (PX[P[s] + 2] + 1);
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
         g.strokeStyle = col(c, .2 * k * dp); g.lineWidth = 5 * ps; g.stroke();
         g.strokeStyle = col(mixv(c, hot, .45 * k), Math.min(1, .85 * k * dp)); g.lineWidth = 1.4 * ps; g.stroke();
         if (hd) { const q = 10 * ps, rg = g.createRadialGradient(x1, y1, 0, x1, y1, q); rg.addColorStop(0, col(hot, Math.min(1, .9 * dp))); rg.addColorStop(.3, col(c, .5 * dp)); rg.addColorStop(1, col(c, 0)); g.fillStyle = rg; g.beginPath(); g.arc(x1, y1, q, 0, TAU); g.fill(); }

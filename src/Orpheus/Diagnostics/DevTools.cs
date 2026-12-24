@@ -375,7 +375,7 @@ public static class DevTools
             }
         }
 
-        // Health, notifications, usage and backup settings; the low-memory banner (with made-up numbers) and the bell.
+        // Health, notifications, usage and backup settings; the low-memory banner (with made-up numbers).
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_FEATURES") == "1")
         {
             Services.NotificationCenter.Post("Test alert", "A notification posted by the capture test.", popup: false);
@@ -392,15 +392,6 @@ public static class DevTools
                 await Task.Delay(name == "UsageGrid" ? 4000 : 600);
                 Render(w, Path.Combine(dir, $"Feature-{name}.png"));
             }
-            var feed = w.FeedContentForTest();
-            var box = new System.Windows.Controls.Border { Child = feed, Width = 380, Height = 300 };
-            box.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "SurfaceSolidBrush");
-            box.Measure(new Size(380, 300));
-            box.Arrange(new Rect(0, 0, 380, 300));
-            box.UpdateLayout();
-            var rtb = new RenderTargetBitmap(380, 300, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(box);
-            SavePng(rtb, Path.Combine(dir, "Feature-feed.png"));
             if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_BACKUP") is { Length: > 0 } backupDir)
             {
                 ConfigService.Current.Backup.Folder = backupDir;
@@ -667,12 +658,22 @@ public static class DevTools
             Check(set.Hidden.Count == 0, "everything can be put back");
             await HeroTest(w, dir, v, Check);
 
+            // Notifications: a dot by Today until you've looked, then the list on Today itself.
+            Services.NotificationCenter.Post("Backup <b>failed</b>", "The folder couldn't be reached.", popup: false);
+            await Task.Delay(300);
+            Check(w.TodayDotForTest, "a new notification puts a dot by Today");
             w.Navigate("Today");
             await Task.Delay(3000);
+            Check(!w.TodayDotForTest && await v.TestScript("document.querySelector('.w-feed .nf.new1 b')?.textContent") == "\"Backup \\u003Cb>failed\\u003C/b>\"", "Today lists it as plain text, and the dot goes");
+            Check(await v.TestScript("document.querySelectorAll('.wire path').length === 3 * document.querySelectorAll('.w-core .sat').length") == "true", "every module by the Swarm has its track");
             CaptureScreen(w, Path.Combine(dir, "Today.png"));
             Check(await v.TestScript("!$('today').hidden && $('dashboard').hidden") == "true", "Today shows in the same page");
             w.Navigate("Dashboard");
             await Task.Delay(1200);
+            Check(Services.NotificationCenter.Unread == 0 && !w.TodayDotForTest, "leaving Today marks them read");
+            await v.TestScript("send({t:'clearnotes'})");
+            await Task.Delay(400);
+            Check(Services.NotificationCenter.Items.Count == 0 && await v.TestScript("loc.notes.length") == "0", "and they can be cleared");
 
             // Right-click menus, the gallery and every kind of panel.
             await v.TestClick(".w-market .head h2, .w-market .head select", "right");

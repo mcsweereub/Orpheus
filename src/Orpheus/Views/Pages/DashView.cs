@@ -76,7 +76,7 @@ public sealed partial class DashView : UserControl
         if (Showing && _ready) { DashData.Refresh(); PostLocals(); }
         UpdateLights();
         UpdatePrograms();
-        if (!Showing) Quieten();
+        if (!Showing) { Quieten(); if (_today && _ready) NotificationCenter.MarkAllRead(); }
     }
 
     /// <summary>The busiest programs are only looked up while their panel is on screen: once a second in, then every four.</summary>
@@ -108,6 +108,7 @@ public sealed partial class DashView : UserControl
 
     public async void Show(bool today)
     {
+        if (_today && !today) NotificationCenter.MarkAllRead(); // you've had them in front of you
         _today = today;
         try { await EnsureWebView(); }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
@@ -227,8 +228,8 @@ public sealed partial class DashView : UserControl
                 .Select(s => new { title = s.GetValueOrDefault("title", ""), date = s.GetValueOrDefault("date", "") }).Where(e => e.date.Length > 0).Distinct(),
             "apps" => AppLists(),
             "voice" => VoiceState(),
-            "notes" => NotificationCenter.Items.Where(n => n.At > DateTime.Now.AddHours(-24)).Take(12)
-                .Select(n => new { n.Title, n.Body, n.Source, module = n.ModuleId, at = new DateTimeOffset(n.At).ToUnixTimeMilliseconds() }),
+            "notes" => NotificationCenter.Items.Take(60)
+                .Select(n => new { n.Title, n.Body, n.Source, module = n.ModuleId, n.Read, at = new DateTimeOffset(n.At).ToUnixTimeMilliseconds() }),
             "places" => DashPanels.Places("time"),
             "speed" => new { rows = SpeedTestWidget.ReadHistory(DashPanels.Store("speedtest")).TakeLast(30), running = _testing, error = _speedError },
             _ => null,
@@ -268,7 +269,7 @@ public sealed partial class DashView : UserControl
                 if (Pages.Contains(page) || (page.StartsWith("module:") && ModuleManager.Find(page["module:".Length..]) != null)) Main?.Navigate(page);
                 break;
             case "search": Main?.OpenSearch(); break;
-            case "notifications": Main?.OpenFeed(); break;
+            case "clearnotes": NotificationCenter.Clear(); break;
             case "start":
                 if (ModuleManager.Find(S(m, "id")) is { } host) await ModuleManager.StartAsync(host, Main);
                 break;
