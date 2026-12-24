@@ -21,10 +21,10 @@ const SW = fibs(NSW), SH = fibs(NSH), IN = new Float32Array(NIN * 3);
     IN[i * 3] = q * Math.sin(p) * Math.cos(t); IN[i * 3 + 1] = q * Math.cos(p); IN[i * 3 + 2] = q * Math.sin(p) * Math.sin(t);
   }
 }
-// Thoughts hop between "neurons": every 11th skin point. Each knows a dozen others well away from it, so a hop cuts straight through the cloud.
+// Thoughts hop between "neurons": every 11th skin point. Each knows about ten others a short way off, and a hop goes straight to one of them.
 const NEU = []; for (let i = 0; i < NSW; i += 11) NEU.push(i);
 const NBR = NEU.map((i) => NEU.map((j, k) => [k, (SW[j * 3] - SW[i * 3]) ** 2 + (SW[j * 3 + 1] - SW[i * 3 + 1]) ** 2 + (SW[j * 3 + 2] - SW[i * 3 + 2]) ** 2])
-  .filter((d) => d[1] > .5 && d[1] < 2.2).filter((_, k) => k % 9 === 0).map((d) => d[0]));
+  .filter((d) => d[1] > .12 && d[1] < .5).filter((_, k) => k % 3 === 0).map((d) => d[0]));
 const fld = (x, y, z, t) => Math.sin(x * 2.1 + t * .9) * Math.sin(y * 2.4 - t * .7) * Math.sin(z * 1.9 + t * .5) + .5 * Math.sin(x * 4.3 - y * 3.1 + t * 1.3) * Math.cos(z * 3.7 + t * .8);
 const mixv = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
@@ -36,7 +36,7 @@ function makeSwarm() {
   const spawn = () => ({ at: (S.rnd() * NEU.length) | 0, tr: [], life: 10 + ((S.rnd() * 14) | 0), hue: S.rnd() });
   const think = (want) => {
     while (S.th.length < want) S.th.push(spawn());
-    S.th = S.th.filter((h) => { h.tr.push(h.at); if (h.tr.length > 5) h.tr.shift(); const nb = NBR[h.at]; h.at = nb[(S.rnd() * nb.length) | 0]; return --h.life > 0; });
+    S.th = S.th.filter((h) => { h.tr.push(h.at); if (h.tr.length > 6) h.tr.shift(); const nb = NBR[h.at]; h.at = nb[(S.rnd() * nb.length) | 0]; return --h.life > 0; });
   };
   for (let i = 0; i < 6; i++) think(6);
   const loud = () => {

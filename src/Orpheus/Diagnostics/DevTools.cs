@@ -665,7 +665,7 @@ public static class DevTools
             w.Navigate("Today");
             await Task.Delay(3000);
             Check(!w.TodayDotForTest && await v.TestScript("document.querySelector('.w-feed .nf.new1 b')?.textContent") == "\"Backup \\u003Cb>failed\\u003C/b>\"", "Today lists it as plain text, and the dot goes");
-            Check(await v.TestScript("document.querySelectorAll('.wire path').length === 3 * document.querySelectorAll('.w-core .sat').length") == "true", "every module by the Swarm has its track");
+            Check(await v.TestScript("document.querySelectorAll('.wire path').length === document.querySelectorAll('.w-core .sat').length") == "true", "every module by the Swarm has its track");
             CaptureScreen(w, Path.Combine(dir, "Today.png"));
             Check(await v.TestScript("!$('today').hidden && $('dashboard').hidden") == "true", "Today shows in the same page");
             w.Navigate("Dashboard");

@@ -329,15 +329,12 @@ function wires() {
     const v = [...svg.parentElement.querySelectorAll(side < 0 ? '.sat.l' : '.sat.r')].sort((a, b) => a.offsetTop - b.offsetTop);
     v.forEach((b, i) => {
       const ax = side < 0 ? b.offsetLeft + b.offsetWidth : b.offsetLeft, ay = b.offsetTop, ty = cy + R * .62 * (v.length > 1 ? 2 * i / (v.length - 1) - 1 : 0), tx = cx + side * Math.sqrt(Math.max(0, (R * .88) ** 2 - (ty - cy) ** 2));
-      for (const k of [0, -1, 1]) { // the track itself, and a shorter one either side of it
-        const gap = 7 * k, dx = Math.abs(tx - ax), dy = Math.abs(ty - ay), sy = Math.sign(ty - ay) || 1, d = Math.min(dy, Math.max(0, dx - 20)), lead = Math.max(8, (dx - d) * .4) + gap * -sy * .41, y0 = ay + gap, P = [[ax, y0]];
-        if (dx < 12) continue;
-        const X = (n) => ax - side * n;
-        if (d >= dy - .5) P.push([X(lead), y0], [X(lead + d), y0 + sy * d], [k ? X(lead + d + (dx - lead - d) * .45) : tx, y0 + sy * d]);
-        else P.push([X(lead), y0], [X(lead + d / 2), y0 + sy * d / 2], [X(lead + d / 2), ty + gap - sy * d / 2], [X(lead + d), ty + gap], [k ? X(lead + d + 4) : tx, ty + gap]);
-        const [ex, ey] = P[P.length - 1];
-        o.push(`<path class="${k ? 'thin' : ''}" d="M${P.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}"/><circle class="${k ? 'thin' : ''}" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${k ? 2 : 3.2}"/>`);
-      }
+      const dx = Math.abs(tx - ax), dy = Math.abs(ty - ay), sy = Math.sign(ty - ay), d = Math.min(dy, Math.max(0, dx - 20)), lead = Math.max(8, (dx - d) * .4), X = (n) => ax - side * n, P = [[ax, ay]];
+      if (dx < 12) return;
+      if (d >= dy - .5) P.push([X(lead), ay], [X(lead + d), ty]);
+      else P.push([X(lead), ay], [X(lead + d / 2), ay + sy * d / 2], [X(lead + d / 2), ty - sy * d / 2], [X(lead + d), ty]); // steep: a straight drop between two corners
+      P.push([tx, ty]);
+      o.push(`<path d="M${P.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}"/><circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3.2"/>`);
     });
   }
   svg.innerHTML = o.join('');
