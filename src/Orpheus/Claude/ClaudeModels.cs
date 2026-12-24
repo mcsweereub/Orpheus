@@ -21,8 +21,8 @@ public static partial class ClaudeModels
     public static readonly IReadOnlyList<Choice> All =
     [
         new("claude-fable-5-2", "Fable 5.2"),
-        new("claude-opus-5-5", "Opus 5.5"),
-        new("claude-sonnet-5-5", "Sonnet 5.5"),
+        new("claude-opus-5-6", "Opus 5.6"),
+        new("claude-sonnet-5-6", "Sonnet 5.6"),
         new("claude-haiku-5-5", "Haiku 5.5"),
     ];
 
@@ -36,7 +36,16 @@ public static partial class ClaudeModels
     public static bool IsValid(string? id) => !string.IsNullOrEmpty(id) && IdRx().IsMatch(id);
 
     public static string Label(string? id) =>
-        string.IsNullOrEmpty(id) ? "Default" : All.FirstOrDefault(c => c.Id == id)?.Label ?? id;
+        string.IsNullOrEmpty(id) ? "Default" : All.FirstOrDefault(c => c.Id == id)?.Label ?? NameFrom(id);
+
+    [GeneratedRegex(@"^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?$")]
+    private static partial Regex NameRx();
+
+    /// <summary>"claude-opus-5-5" as "Opus 5.5", for a model chosen before the list above moved on.</summary>
+    static string NameFrom(string id) =>
+        NameRx().Match(id) is { Success: true } m
+            ? $"{char.ToUpperInvariant(m.Groups[1].Value[0])}{m.Groups[1].Value[1..]} {m.Groups[2].Value}{(m.Groups[3].Success ? "." + m.Groups[3].Value : "")}"
+            : id;
 
     /// <summary>The chat's own model; empty = Claude Code's default.</summary>
     public static string Chat => IsValid(ConfigService.Current.Claude.Model) ? ConfigService.Current.Claude.Model : "";
@@ -122,6 +131,8 @@ public sealed class ModelPicker : Button
         var current = _get();
         menu.Items.Add(Ui.Item(_emptyLabel(), () => Pick(""), current == ""));
         foreach (var c in ClaudeModels.All) menu.Items.Add(Ui.Item(c.Label, () => Pick(c.Id), current == c.Id));
+        // An older model you chose earlier stays yours until you pick another.
+        if (current != "" && ClaudeModels.All.All(c => c.Id != current)) menu.Items.Add(Ui.Item(ClaudeModels.Label(current), () => Pick(current), true));
         menu.IsOpen = true;
     }
 

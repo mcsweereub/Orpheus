@@ -100,10 +100,10 @@ public static class NightShiftCli
 
     // Capture tool: what `list --json` and `models --json` print (shapes from Night Shift's server.rs and local.rs).
     const string SampleList = """
-        [{"id":71,"title":"Orpheus: Local AI page","status":"running","kind":"build","kind_name":"build","model_effective":"claude-opus-5-5","repo":"C:\\Code\\Orpheus"},
+        [{"id":71,"title":"Orpheus: Local AI page","status":"running","kind":"build","kind_name":"build","model_effective":"claude-opus-5-6","repo":"C:\\Code\\Orpheus"},
          {"id":74,"title":"Summarise this week's notes","status":"queued","kind":"local","kind_name":"local summarise","model_effective":"local model, picked when it runs","abliterated":false,"repo":""},
          {"id":75,"title":"Sort receipts by type","status":"queued","kind":"local","kind_name":"local classify","model_effective":"huihui_ai/qwen3.5-abliterated:9b","abliterated":true,"repo":""},
-         {"id":73,"title":"Informant: Find a Tender source","status":"idea","kind":"build","kind_name":"build","model_effective":"claude-sonnet-5-5","repo":"C:\\Code\\PersonalApps\\Informant"},
+         {"id":73,"title":"Informant: Find a Tender source","status":"idea","kind":"build","kind_name":"build","model_effective":"claude-sonnet-5-6","repo":"C:\\Code\\PersonalApps\\Informant"},
          {"id":69,"title":"Compare energy tariffs","status":"done","kind":"local","kind_name":"local research","model_effective":"gemma4:26b","abliterated":false,"finished_at":1797800000,"repo":""}]
         """;
     const string SampleModels = """

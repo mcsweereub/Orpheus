@@ -9,6 +9,7 @@
     Modules whose page is built with npm get it rebuilt when its files are newer than the built copy, so code you
     pulled by hand earlier counts too.
     Then it reinstalls Orpheus if it has changed, or restarts it if only modules have.
+    Projects that use other programs (The Informant's browser, say) install any that are missing or out of step.
     Night Shift installs its own update once its folder has moved on.
 
 .EXAMPLE
@@ -102,6 +103,20 @@ if (-not $PullOnly) {
         $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
         if (@($running | Where-Object { -not $_.WaitForExit(15000) })) { $left += "Orpheus: it didn't close, so close and reopen it yourself" }
         else { Start-Process $exe }
+    }
+}
+
+# Last, once a restarted Orpheus has let go of the old packages. Which projects: 'setup' in setup/workspace.json.
+if (-not $PullOnly -and (Get-Command uv -ErrorAction SilentlyContinue)) {
+    $workspace = Get-Content (Join-Path (Split-Path -Parent $PSScriptRoot) 'setup\workspace.json') -Raw | ConvertFrom-Json
+    foreach ($p in $workspace.projects | Where-Object { $_.setup }) {
+        $dir = Join-Path $Root $p.path
+        if (-not (Test-Path $dir)) { continue }
+        Write-Host "  $($p.name): checking the other programs it uses..." -ForegroundColor Cyan
+        $command = @($p.setup)
+        Push-Location $dir
+        try { $out = @(& uv run -q @command 2>&1); if ($LASTEXITCODE -ne 0) { $left += "$($p.name): " + ((($out | Select-String 'missing|error') | Select-Object -First 3) -join '; ') } }
+        finally { Pop-Location }
     }
 }
 

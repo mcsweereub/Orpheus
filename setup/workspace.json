@@ -1,13 +1,13 @@
 {
-  "$comment": "Everything Orpheus Setup can install. Order matters: a project comes after anything it needs. 'path' is relative to the workspace root (default C:\\Code). 'build' steps: uv = uv sync, ui = npm install + npm run build in ui/, dotnet = dotnet build -c Release, rust = the project's scripts\\install.ps1 (cargo build), orpheus = Orpheus's own installer. A tool with 'path' is found by that file instead of a command; 'override' is passed to its installer.",
+  "$comment": "Everything Orpheus Setup can install. Order matters: a project comes after anything it needs. 'path' is relative to the workspace root (default C:\\Code). 'build' steps: uv = uv sync, ui = npm install + npm run build in ui/, dotnet = dotnet build -c Release, rust = the project's scripts\\install.ps1 (cargo build), orpheus = Orpheus's own installer. 'setup' is a command run with uv run in the project after it is built (and again by update-all.ps1) to install the other programs it uses; with --check it only reports. A tool with 'path' is found by that file instead of a command; 'override' is passed to its installer.",
   "version": 1,
   "owner": "mcsweereub",
   "projects": [
     { "name": "Orpheus",         "repo": "Orpheus",         "path": "Orpheus",                      "build": ["orpheus"], "required": true,
       "about": "The hub itself: apps, dashboard widgets, notes, Claude, and the modules below." },
-    { "name": "TheInformant",    "repo": "TheInformant",    "path": "PersonalApps\\TheInformant",    "build": ["uv"],
+    { "name": "TheInformant",    "repo": "TheInformant",    "path": "PersonalApps\\TheInformant",    "build": ["uv"], "setup": ["informant", "setup"],
       "about": "Researches UK companies (Companies House, websites, Wikipedia). Used by The Informant GUI, Covr and Questioner." },
-    { "name": "TheInformantGUI", "repo": "TheInformantGUI", "path": "PersonalApps\\TheInformantGUI", "build": ["uv", "ui"], "needs": ["TheInformant"],
+    { "name": "TheInformantGUI", "repo": "TheInformantGUI", "path": "PersonalApps\\TheInformantGUI", "build": ["uv", "ui"], "setup": ["informant", "setup"], "needs": ["TheInformant"],
       "about": "The Informant's module: company profiles, charts and the network map." },
     { "name": "Finigan",         "repo": "Finigan",         "path": "PersonalApps\\Finigan",         "build": ["uv", "ui"],
       "about": "Personal finance from your bank statements: categories, budgets, recurring payments, forecasts." },
@@ -40,7 +40,6 @@
       "override": "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended", "about": "compiler Rust needs on Windows" },
     { "name": "Node.js",      "command": "node",   "winget": "OpenJS.NodeJS.LTS",         "required": true },
     { "name": "GitHub CLI",   "command": "gh",     "winget": "GitHub.cli" },
-    { "name": "Ollama",       "command": "ollama", "winget": "Ollama.Ollama",             "about": "free local AI models, used when Claude isn't available" },
-    { "name": "Tesseract",    "command": "tesseract", "winget": "UB-Mannheim.TesseractOCR", "about": "reads scanned company accounts in The Informant" }
+    { "name": "Ollama",       "command": "ollama", "winget": "Ollama.Ollama",             "about": "free local AI models, used when Claude isn't available" }
   ]
 }

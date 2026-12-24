@@ -14,7 +14,8 @@ Installs Orpheus and any of its modules on a Windows PC, or checks an existing i
 3. Pick the modules you want from the list (Enter = all).
 
 It installs what's missing (Git, .NET 10, uv, Node.js) with `winget`, downloads each project into `C:\Code`
-(`-Root D:\Somewhere` to change), builds it, and installs Orpheus with a Start Menu entry. Windows may ask
+(`-Root D:\Somewhere` to change), builds it, installs the other programs it uses, and installs Orpheus with a Start Menu
+entry. For The Informant those programs are a windowless browser, Tesseract and Claude Code. Windows may ask
 for permission while tools install. Run it again at any time: it updates what's there and fills in what's missing.
 
 Then open Orpheus, click **Add module** and pick each module's folder under `C:\Code\PersonalApps`.
@@ -27,7 +28,7 @@ Orpheus shows the command each module will run and asks you to approve it.
 | `-All` | install everything without asking |
 | `-Projects Momentum,Scholar` | install just these (plus Orpheus and anything they need) |
 | `-Check` | report what's installed, missing or has unsaved changes; changes nothing |
-| `-WithOptional` | also install Ollama (free local AI), Tesseract (scanned accounts) and the GitHub CLI |
+| `-WithOptional` | also install Ollama (free local AI) and the GitHub CLI |
 | `-NoLaunch` | don't start Orpheus at the end |
 
 ## What it doesn't do

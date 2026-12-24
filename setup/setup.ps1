@@ -6,7 +6,8 @@
   1. Installs the tools the projects need (Git, .NET 10, uv, Node.js) with winget, if missing.
   2. Downloads each project you choose from GitHub into the workspace folder (default C:\Code),
      or updates it if it's already there (only when it has no unsaved changes).
-  3. Builds each project, then installs Orpheus with a Start Menu entry.
+  3. Builds each project, installs the other programs it uses (for The Informant: a browser, Tesseract and
+     Claude Code), then installs Orpheus with a Start Menu entry.
 
   Nothing personal is copied: your settings, data and keys stay on the PC they were made on.
   Orpheus still asks you to approve each module the first time you open it.
@@ -17,7 +18,7 @@
   .\setup.ps1 -All                     # everything
   .\setup.ps1 -Projects Momentum,Scholar
   .\setup.ps1 -Check                   # report what's installed and what's missing; change nothing
-  .\setup.ps1 -All -WithOptional       # also install Ollama, Tesseract and the GitHub CLI
+  .\setup.ps1 -All -WithOptional       # also install Ollama and the GitHub CLI
 #>
 [CmdletBinding()]
 param(
@@ -41,18 +42,20 @@ function Update-Path {
     $user    = [Environment]::GetEnvironmentVariable('Path', 'User')
     $env:Path = "$machine;$user"
     # Places installers put programs without (or before) adding them to PATH: winget's portable-app links (uv),
-    # Ollama, and Tesseract, whose installer never touches PATH.
+    # and Ollama.
     foreach ($extra in @("$env:USERPROFILE\.local\bin", "$env:USERPROFILE\.cargo\bin", "$env:LOCALAPPDATA\Microsoft\WinGet\Links",
-                         "$env:LOCALAPPDATA\Programs\Ollama", "$env:ProgramFiles\Tesseract-OCR")) {
+                         "$env:LOCALAPPDATA\Programs\Ollama")) {
         if ((Test-Path $extra) -and ($env:Path -notlike "*$extra*")) { $env:Path += ";$extra" }
     }
 }
-function Add-UserPath([string]$Dir) {
-    # Make a program found by every new terminal and app, not just this script.
-    $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-    if (($user -split ';') -notcontains $Dir) {
-        [Environment]::SetEnvironmentVariable('Path', ($user.TrimEnd(';') + ";$Dir").TrimStart(';'), 'User')
-    }
+function Invoke-Setup($Project, [string]$Dir, [switch]$Report) {
+    # The project's own command for the other programs it uses. It says what it's doing; true = all there.
+    $command = @($Project.setup)
+    if ($Report) { $command += '--check' }
+    $ErrorActionPreference = 'Continue'
+    Push-Location $Dir
+    try { & uv run -q @command 2>&1 | ForEach-Object { Say "           $_" DarkGray }; return ($LASTEXITCODE -eq 0) }
+    finally { Pop-Location }
 }
 function Invoke-Step([string]$What, [scriptblock]$Action) {
     # Programs like git and npm write progress to stderr; Windows PowerShell 5.1 would treat that as a
@@ -127,7 +130,8 @@ foreach ($t in $ws.tools) {
     if ($Check -or $SkipTools) { Say ("  MISSING  {0}" -f $t.name) Yellow; $results.Add([pscustomobject]@{ Item = $t.name; Status = 'missing' }); continue }
     if (-not (Has 'winget')) { throw "winget isn't available, so $($t.name) can't be installed automatically. Install it, then run this again." }
     Say ("  install  {0}..." -f $t.name) Yellow
-    $extraArgs = if ($t.override) { @('--override', $t.override) } else { @() }
+    $extraArgs = @(if ($t.override) { '--override', $t.override })
+    $r = Invoke-Step "Install $($t.name)" { winget install --id $t.winget -e --silent --accept-source-agreements --accept-package-agreements @extraArgs }
     Update-Path
     if (Test-Tool $t) { Say ("  ok       {0}" -f $t.name) Green }
     elseif (-not $r.ok) {
@@ -137,9 +141,6 @@ foreach ($t in $ws.tools) {
     else { Say ("  FAILED   {0}: installed, but Windows can't find it yet. Open a new terminal and run this again." -f $t.name) Red
            $results.Add([pscustomobject]@{ Item = $t.name; Status = 'install failed' }) }
 }
-# Tesseract's installer doesn't add itself to PATH; do it so The Informant (and new terminals) can find it.
-$tess = "$env:ProgramFiles\Tesseract-OCR"
-if (-not $Check -and (Test-Path (Join-Path $tess 'tesseract.exe'))) { Add-UserPath $tess }
 if (-not $Check -and -not (Has 'git')) { throw 'Git is required. Open a new terminal and run this again.' }
 $ghReady = $false
 if (Has 'gh') { $ErrorActionPreference = 'Continue'; $ghReady = ((& gh auth status 2>&1 | Out-String) -match 'Logged in'); $ErrorActionPreference = 'Stop' }
@@ -170,6 +171,7 @@ foreach ($p in $plan) {
             if ($unbuilt) { $status += ", NOT BUILT ($($unbuilt -join ', ')): run setup again without -Check" }
         }
         Say ("  {0,-16} {1}" -f $p.name, $status)
+        if ($p.setup -and (Test-Path (Join-Path $dir '.venv')) -and (Has 'uv') -and -not (Invoke-Setup $p $dir -Report)) { $status += ', programs missing' }
         $results.Add([pscustomobject]@{ Item = $p.name; Status = $status })
         continue
     }
@@ -210,6 +212,10 @@ foreach ($p in $plan) {
                             & (Join-Path $dir 'scripts\install.ps1') @installArgs } }
         }
         if (-not $r.ok) { $failed = $r.error; break }
+    }
+    if (-not $failed -and $p.setup) {
+        Say ("  setup    {0}: the other programs it uses..." -f $p.name) Yellow
+        if (-not (Invoke-Setup $p $dir)) { $status += ', some programs missing (above)' }
     }
     if ($failed) { Say ("  FAILED   {0}: {1}" -f $p.name, $failed) Red; $status = "build failed: $failed" }
     else { Say ("  ok       {0} ({1}, built)" -f $p.name, $status) Green; $status = "$status, built" }
