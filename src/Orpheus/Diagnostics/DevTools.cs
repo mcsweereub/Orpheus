@@ -195,6 +195,7 @@ public static partial class DevTools
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
             Log($"Lights key storage: {(Widgets.LightsWidget.Unprotect(sealedKey) == "0123456789abcdef" && !sealedKey.Contains("0123") ? "pass" : "FAIL")}");
+            SettingsChecks(Path.Combine(dir, "settings"), Check, Log);
             var linkDir = Path.Combine(dir, "link");
             Task.Run(() => LinkTest.RunAsync(linkDir)).GetAwaiter().GetResult();
             foreach (var line in File.ReadAllLines(Path.Combine(linkDir, "linktest.txt"))) Log("Link " + line);

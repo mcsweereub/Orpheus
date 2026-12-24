@@ -31,6 +31,8 @@ public class HubConfig
 
     /// <summary>The Apps page and its search. Off, the apps you've added are kept, and Quick launch and Recent still work.</summary>
     public bool ShowAppsPage { get; set; }
+    /// <summary>Once a day, look on GitHub for new versions of Orpheus and its projects (nothing is changed or installed).</summary>
+    public bool CheckForUpdates { get; set; } = true;
     public bool MinimizeOnLaunch { get; set; }
     public bool HotkeyEnabled { get; set; } = true;
     public string StartPage { get; set; } = "Dashboard";
