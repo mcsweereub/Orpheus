@@ -118,7 +118,7 @@ public static partial class DevTools
             Check(await v.TestScript("cards.prs.hidden") == "true", "without gh it isn't on the dashboard");
             await v.TestScript("showPulls()");
             await Task.Delay(800);
-            Check(DashPanels.Get("prs", "show") == "1" && await v.TestScript("!cards.prs.hidden&&cards.prs.textContent.includes('Install the GitHub command line')") == "true", "asked for, it says what's missing");
+            Check(DashPanels.Get("prs", "show") == "1" && await v.TestScript("!cards.prs.hidden&&cards.prs.textContent.includes('GitHub command line (gh) isn’t installed')") == "true", "asked for, it says what's missing");
             DashPanels.Set("prs", "show", "");
             v.Reload();
             SamplePullRequests();

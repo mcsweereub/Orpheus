@@ -197,7 +197,7 @@
                                       help:SmoothScroll.Step="40">
                             <StackPanel x:Name="ModulesList" Margin="0,0,0,-4">
                                 <StackPanel x:Name="ModulesPanel"/>
-                                <ContentControl x:Name="RecentHeader" Height="40" Padding="12,0,0,8" VerticalContentAlignment="Bottom" Focusable="False"/>
+                                <ContentControl x:Name="RecentHeader" Height="16" Margin="12,16,0,8" Focusable="False"/>
                                 <StackPanel x:Name="RecentPanel"/>
                             </StackPanel>
                         </ScrollViewer>
