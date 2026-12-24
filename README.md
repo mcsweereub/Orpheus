@@ -26,7 +26,7 @@ first time). Without them Orpheus still builds, and falls back to the voices and
 
 ```
 Orpheus.sln
-scripts/                 install.ps1, update-all.ps1 (Orpheus and every module), uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
+scripts/                 install.ps1, update-all.ps1 (Orpheus and every module), sync-contract.ps1 (shares hubcontract.py with the modules), uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
 hub-kit/                 the shared look for module pages: hub-kit.css, a small React file, a demo page and the module shell rules
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
@@ -108,7 +108,7 @@ tell apart, or you can set them. The **focal colour** marks the one thing on the
 slide along the hues, or give any colour. It always stays more than 120° and less than 240° round the colour wheel from the
 accent (a colour outside that moves to the nearest hue inside it), and readable on the background. **Fonts**: 13 sets, each pairing a title font, a text font and a number font, or choose the
 three yourself from 25 bundled fonts (all under the SIL Open Font License, in `Assets/fonts`) and whatever is installed.
-Also corner roundness, card opacity, a background image, an animated generated background (Settings → Appearance): double helix, Helix 2.0 (the helix in perspective, growing as it comes toward the right with its near end two-thirds up the screen, wrapped in a cloud of loose dots in random colours), constellation, flow field, topographic lines, aurora, ripple grid, orbits, falling glyphs, Voronoi cells, starfield, or live weather (rain, snow, clouds, fog, storms, stars or sunny motes from the Weather widget's current conditions). Each reacts gently to the mouse. They're built to stay light: each frame's work is a few milliseconds at most, even on an ultrawide; glow and trail effects draw into a small bitmap the GPU scales up; and they slow to ~12 fps behind other windows, pause when minimised, and hold still when Windows animations are off. The title bar follows the theme.
+Also corner roundness, card opacity, a background image, an animated generated background (Settings → Appearance), shown on Orpheus's own pages and never behind a module: double helix, Helix 2.0 (the helix in perspective, growing as it comes toward the right with its near end two-thirds up the screen, wrapped in a cloud of loose dots in random colours), constellation, flow field, topographic lines, aurora, ripple grid, orbits, falling glyphs, Voronoi cells, starfield, or live weather (rain, snow, clouds, fog, storms, stars or sunny motes from the Weather widget's current conditions). Each reacts gently to the mouse. They're built to stay light: each frame's work is a few milliseconds at most, even on an ultrawide; glow and trail effects draw into a small bitmap the GPU scales up; and they slow to ~12 fps behind other windows, pause when minimised, and hold still when Windows animations are off. The title bar follows the theme.
 
 **Hub modules**: your own programs with a web UI (for example TheInformantGUI) run *inside* Orpheus.
 Click **Add module** in the sidebar (or Settings → Hub modules) and pick the project folder containing
@@ -116,6 +116,10 @@ its `manifest.json` (hub contract v1). Orpheus shows the command it will run and
 Opening the module starts its backend on a local port, waits for `/health`, then shows the UI in an
 embedded browser. Backends stop when Orpheus closes, and are killed even if Orpheus crashes.
 Supported backend kinds: `python-uv`, `dotnet`, `exe`. Only the iframe UI mode is supported.
+Orpheus starts the program itself rather than through `uv run` or `dotnet run`, which would stay open beside it: it runs
+`uv sync` or `dotnet build` first only when the project's files have changed, and falls back to the manifest's own command
+if the direct start fails. The token check and security headers every Python module uses are in `shared/hubcontract.py`;
+after changing it, `scripts/sync-contract.ps1` copies it into each module.
 
 **Claude**: the Claude page (Ctrl+4) runs *your own* Claude Code, signed in with your Claude account (no API key),
 in a terminal styled as a chat card. Type in the terminal directly, or use the message box underneath (Enter sends,
