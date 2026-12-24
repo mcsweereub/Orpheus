@@ -20,7 +20,7 @@ Object.assign(P, {
   apps: { n: 'Quick launch', off: 1, open: 'Apps', draw(q) {
     const src = q.s.source || 'favourites', v = loc.apps?.[src];
     if (!v) return { b: none('Loading…') };
-    if (!v.length) return { b: none(src === 'favourites' ? 'Pin apps on the Apps page (right-click one there) and they show here.' : 'Launch some apps and they’ll show here.', act({ t: 'open', page: 'Apps' }, 'Open Apps')) };
+    if (!v.length) return { b: none(src === 'favourites' ? 'Pin apps on the Apps page (right-click one there) and they show here. Settings, under General, has the switch for that page.' : 'Launch some apps and they’ll show here.', act({ t: 'open', page: 'Apps' }, 'Open Apps')) };
     return { r: `<span>${{ favourites: 'pinned', recent: 'recent', most: 'most used' }[src]}</span>`, b: `<div class="apps">${v.map((a) => `<button data-do="${esc(JSON.stringify({ t: 'launch', id: a.id }))}" title="${esc(a.name)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<i>${esc((a.name || '?')[0].toUpperCase())}</i>`}<span>${esc(a.name)}</span></button>`).join('')}</div>` };
   } },
   search: { n: 'Web search', off: 1, short: 1, draw(q) {

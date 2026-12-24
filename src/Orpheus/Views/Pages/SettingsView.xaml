@@ -103,7 +103,7 @@
             </Border>
 
             <!-- General -->
-            <TextBlock Text="General" Style="{StaticResource SectionHeader}"/>
+            <TextBlock x:Name="GeneralHeader" Text="General" Style="{StaticResource SectionHeader}"/>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,12">
@@ -114,6 +114,7 @@
                         <TextBlock Text="Open on" Width="190" VerticalAlignment="Center" Margin="0,0,0,8"/>
                         <WrapPanel x:Name="StartPagePanel"/>
                     </DockPanel>
+                    <CheckBox x:Name="AppsPageBox" Content="Show the Apps page and app search" Click="AppsPageBox_Click"/>
                     <CheckBox x:Name="MinimizeBox" Content="Minimise Orpheus after launching an app" Click="MinimizeBox_Click"/>
                     <CheckBox x:Name="HotkeyBox" Content="Bring Orpheus to the front with Ctrl + Alt + H" Click="HotkeyBox_Click"/>
                     <CheckBox x:Name="StartupBox" Content="Start Orpheus (minimised) when I sign in to Windows" Click="StartupBox_Click"/>

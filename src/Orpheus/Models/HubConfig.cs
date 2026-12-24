@@ -29,6 +29,8 @@ public class HubConfig
     /// <summary>The sidebar shows only its icons.</summary>
     public bool SidebarIcons { get; set; }
 
+    /// <summary>The Apps page and its search. Off, the apps you've added are kept, and Quick launch and Recent still work.</summary>
+    public bool ShowAppsPage { get; set; }
     public bool MinimizeOnLaunch { get; set; }
     public bool HotkeyEnabled { get; set; } = true;
     public string StartPage { get; set; } = "Dashboard";

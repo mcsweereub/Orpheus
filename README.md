@@ -55,7 +55,7 @@ src/Orpheus/
 
 ## Features
 
-**Apps**
+**Apps** (off until you tick **Show the Apps page and app search** in Settings → General; apps you've added are kept either way)
 - Add any program, shortcut, script, file, folder, or web/`ms-settings:` link (**Add app**, or drag files onto the window).
 - **Import** picks from everything in your Start Menu, including Microsoft Store apps.
 - Categories, search (Ctrl+F, Enter launches the top match), custom icons, arguments, "run as administrator".
@@ -309,8 +309,8 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
 | Keys | Action |
 |---|---|
 | Ctrl+Alt+H | Bring Orpheus to the front / minimise it (works anywhere) |
-| Ctrl+F or Ctrl+K | Search apps |
-| Ctrl+N | Add an app |
+| Ctrl+F or Ctrl+K | Search apps (with the Apps page on) |
+| Ctrl+N | Add an app (with the Apps page on) |
 | Ctrl+1 / 2 / 3 / 4 / 5 / 6 / 7 | Dashboard / Apps / Settings / Claude / Notes / Local AI / Today |
 
 ## Security notes

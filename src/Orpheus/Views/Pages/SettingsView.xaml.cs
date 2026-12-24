@@ -275,6 +275,22 @@ public partial class SettingsView : UserControl
         ApplyTheme();
     }
 
+    /// <summary>Scrolls to General.</summary>
+    public void ShowGeneral() => Dispatcher.BeginInvoke(() =>
+    {
+        if (Content is ScrollViewer sv) sv.ScrollToVerticalOffset(sv.VerticalOffset + GeneralHeader.TranslatePoint(new Point(0, 0), sv).Y - 20);
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
+
+    void AppsPageBox_Click(object sender, RoutedEventArgs e)
+    {
+        var c = ConfigService.Current;
+        c.ShowAppsPage = AppsPageBox.IsChecked == true;
+        if (!c.ShowAppsPage && c.StartPage == "Apps") c.StartPage = "Dashboard";
+        ConfigService.Save();
+        MainWindow.Current?.ShowAppsNav();
+        LoadValues();
+    }
+
     void BuildStartPage()
     {
         foreach (var p in new[] { "Dashboard", "Today", "Apps" })
@@ -398,16 +414,20 @@ public partial class SettingsView : UserControl
 
             ShowFonts();
             foreach (RadioButton rb in StartPagePanel.Children)
+            {
                 rb.IsChecked = (rb.Tag as string) == c.StartPage;
+                if (rb.Tag is "Apps") rb.Visibility = c.ShowAppsPage ? Visibility.Visible : Visibility.Collapsed;
+            }
 
             NameBox.Text = c.DisplayName;
+            AppsPageBox.IsChecked = c.ShowAppsPage;
             MinimizeBox.IsChecked = c.MinimizeOnLaunch;
             HotkeyBox.IsChecked = c.HotkeyEnabled;
             RefreshShortcutStatus();
 
             DataPath.Text = "Settings are stored in " + ConfigService.FilePath;
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            AboutText.Text = $"Orpheus {v?.ToString(3)} · Ctrl+F search apps · Ctrl+N add app · Ctrl+1 to 8 switch pages";
+            AboutText.Text = $"Orpheus {v?.ToString(3)}{(c.ShowAppsPage ? " · Ctrl+F search apps · Ctrl+N add app" : "")} · Ctrl+1 to 8 switch pages";
         }
         finally { _loading = false; }
     }

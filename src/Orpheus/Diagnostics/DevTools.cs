@@ -232,6 +232,11 @@ public static partial class DevTools
         }
         File.WriteAllText(Path.Combine(dir, "fonts.txt"), fonts.ToString());
         await Task.Delay(2500);
+        w.Navigate("Apps"); // off to start with, so this goes to its switch in Settings
+        await Task.Delay(900);
+        Render(w, Path.Combine(dir, "Apps-off.png"));
+        ConfigService.Current.ShowAppsPage = true;
+        w.ShowAppsNav();
         foreach (var page in new[] { "Apps", "Settings" })
         {
             w.Navigate(page);

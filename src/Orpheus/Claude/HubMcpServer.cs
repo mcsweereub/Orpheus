@@ -293,6 +293,7 @@ public static class HubMcpServer
                     _ => "",
                 };
                 if (target == "") return ("Unknown page.", true);
+                if (target == "Apps" && !ConfigService.Current.ShowAppsPage) return ("The Apps page is switched off (Settings, under General).", true);
                 mw.Navigate(target);
                 mw.Summon();
                 return ($"Showing {page} in Orpheus.", false);

@@ -17,7 +17,10 @@ public partial class MainWindow : Window
 {
     const int HotkeyId = 0x4D48; // "MH"
 
-    public AppsView AppsPage { get; } = new();
+    AppsView? _apps;
+    /// <summary>The Apps page, made the first time it's needed.</summary>
+    public AppsView AppsPage => _apps ??= new();
+    static bool HasApps => ConfigService.Current.ShowAppsPage;
     public SettingsView SettingsPage { get; } = new();
 
     HwndSource? _source;
@@ -83,6 +86,7 @@ public partial class MainWindow : Window
         RecentHeader.Content = Ui.Label("Recent");
         RefreshRecent();
         RefreshModules();
+        ShowAppsNav();
         Navigate(c.StartPage);
     }
 
@@ -101,9 +105,13 @@ public partial class MainWindow : Window
         l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 100 &&
         t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 100;
 
+    /// <summary>Shows or hides the Apps page's place in the sidebar, and the search box, which only searches apps.</summary>
+    public void ShowAppsNav() => NavApps.Visibility = SearchBox.Visibility = HasApps ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>Shows "Dashboard", "Today", "Apps", "Settings" or "module:&lt;id&gt;".</summary>
     public void Navigate(string page)
     {
+        if (page == "Apps" && !HasApps) page = "Settings:General"; // where it's switched on
         var target = page switch
         {
             "Today" => NavToday,
@@ -111,7 +119,7 @@ public partial class MainWindow : Window
             "Settings" => NavSettings,
             "Claude" => NavClaude,
             "LocalAI" => NavLocalAi,
-            "Settings:LocalAi" or "Settings:Link" => NavSettings,
+            "Settings:LocalAi" or "Settings:Link" or "Settings:General" => NavSettings,
             "Notes" => NavNotes,
             _ when page.StartsWith("notes:") => NavNotes,
             _ when page.StartsWith("module:") => ModulesPanel.Children.OfType<RadioButton>().FirstOrDefault(r => (r.Tag as string) == page),
@@ -122,6 +130,7 @@ public partial class MainWindow : Window
         if (page.StartsWith("notes:")) _notes?.OpenNote(page["notes:".Length..]);
         if (page == "Settings:LocalAi") SettingsPage.ShowLocalAi();
         if (page == "Settings:Link") SettingsPage.ShowLink();
+        if (page == "Settings:General") SettingsPage.ShowGeneral();
     }
 
     void Nav_Checked(object sender, RoutedEventArgs e)
@@ -498,7 +507,7 @@ public partial class MainWindow : Window
     public void OpenSearch()
     {
         Navigate("Apps");
-        Dispatcher.BeginInvoke(AppsPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
+        if (HasApps) Dispatcher.BeginInvoke(AppsPage.FocusSearch, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -575,31 +584,31 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (e.Key)
         {
-            case Key.F:
-            case Key.K:
+            case Key.F when HasApps:
+            case Key.K when HasApps:
                 OpenSearch();
                 e.Handled = true;
                 break;
             case Key.D1: Navigate("Dashboard"); e.Handled = true; break;
-            case Key.D2: Navigate("Apps"); e.Handled = true; break;
+            case Key.D2 when HasApps: Navigate("Apps"); e.Handled = true; break;
             case Key.D3: Navigate("Settings"); e.Handled = true; break;
             case Key.D4: Navigate("Claude"); e.Handled = true; break;
             case Key.D5: Navigate("Notes"); e.Handled = true; break;
             case Key.D6: Navigate("LocalAI"); e.Handled = true; break;
             case Key.D7: Navigate("Today"); e.Handled = true; break;
-            case Key.N: Navigate("Apps"); AppsPage.AddApp(); e.Handled = true; break;
+            case Key.N when HasApps: Navigate("Apps"); AppsPage.AddApp(); e.Handled = true; break;
         }
     }
 
     void Window_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+        e.Effects = HasApps && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
         e.Handled = true;
     }
 
     void Window_Drop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+        if (HasApps && e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
         {
             Navigate("Apps");
             AppsPage.AddFiles(files);
@@ -665,7 +674,8 @@ public partial class MainWindow : Window
     {
         ThemeService.Apply(ConfigService.Current.Theme);
         _dash?.Reload();
-        AppsPage.Refresh();
+        _apps?.Refresh();
+        ShowAppsNav();
         SettingsPage.LoadValues();
         RefreshRecent();
         ModuleManager.Reload();

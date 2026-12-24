@@ -128,6 +128,7 @@ public static class ConfigService
         }
         cfg.ModuleIdleStopMinutes = Math.Clamp(cfg.ModuleIdleStopMinutes, 0, 24 * 60);
         if (cfg.StartPage is not ("Dashboard" or "Today" or "Apps")) cfg.StartPage = "Dashboard"; // it could be Widgets, a page there used to be
+        if (cfg.StartPage == "Apps" && !cfg.ShowAppsPage) cfg.StartPage = "Dashboard";
         foreach (var w in cfg.Widgets) w.Settings ??= new();
         return cfg;
     }
