@@ -74,7 +74,7 @@ public static class DevTools
             if (host.State == Modules.ModuleState.Running)
             {
                 var page = host.PageUri!;
-                Check(page.Query.Length == 0 && page.Fragment.Contains(host.Token) && host.Token.Length >= 16,
+                Check(!page.Query.Contains(host.Token) && page.Fragment.Contains(host.Token) && host.Token.Length >= 16,
                       $"token only in the URL fragment ({page.GetLeftPart(UriPartial.Path)}#token=…)");
 
                 using var http = new System.Net.Http.HttpClient(new System.Net.Http.SocketsHttpHandler { UseProxy = false });
@@ -87,14 +87,20 @@ public static class DevTools
                 var html = await http.GetAsync(host.Origin + "/");
                 Check(html.IsSuccessStatusCode, $"UI page is served ({(int)html.StatusCode})");
 
+                Log($"Memory: {host.MemoryMb()} MB");
                 int port = host.Port;
-                var before = System.Diagnostics.Process.GetProcesses().Select(p => p.Id).ToHashSet();
                 host.Stop();
                 await Task.Delay(1500);
                 bool portFree;
                 try { var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, port); l.Start(); l.Stop(); portFree = true; }
                 catch { portFree = false; }
                 Check(host.State == Modules.ModuleState.Stopped && portFree, "stop ends the backend and frees its port");
+
+                sw.Restart();
+                await host.StartAsync(_ => throw new InvalidOperationException("should not ask"));
+                Check(host.State == Modules.ModuleState.Running, $"starts again, with nothing to prepare this time ({sw.Elapsed.TotalSeconds:0.0} s)");
+                host.Stop();
+                if (m.Kind != "exe") Check(File.ReadAllLines(host.LogPath).Last(l => l.Contains("[hub] Command:")).EndsWith("(started directly)"), "started directly, without uv or dotnet beside it");
             }
             Log("DONE");
         }

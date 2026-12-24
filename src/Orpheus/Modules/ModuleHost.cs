@@ -43,7 +43,8 @@ public sealed class ModuleHost
     readonly object _logLock = new();
     readonly Queue<string> _tail = new();
     int _generation;
-    CancellationTokenSource? _syncing;
+    /// <summary>Stops whatever comes before the backend starts: a sync, or preparing its packages.</summary>
+    CancellationTokenSource? _before;
 
     public ModuleHost(ModuleEntry entry) => Entry = entry;
 
@@ -72,7 +73,7 @@ public sealed class ModuleHost
         if (Link.LinkService.Active)
         {
             SetState(ModuleState.Starting, "Checking your other PC for newer data…");
-            using var sync = _syncing = new CancellationTokenSource();
+            using var sync = _before = new CancellationTokenSource();
             try { await Link.LinkService.BeforeStart(this, Hub, sync.Token); }
             catch (OperationCanceledException) { }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -84,7 +85,7 @@ public sealed class ModuleHost
                 SetState(ModuleState.Failed, "Its data folder couldn't be put back after a sync, so it wasn't started. Nothing is lost: close anything using the module's folder and try again.\n\n" + ex.Message);
                 return;
             }
-            finally { if (_syncing == sync) _syncing = null; }
+            finally { if (_before == sync) _before = null; }
             if (gen != _generation) return; // stopped meanwhile
             SetState(ModuleState.Starting, "Starting…");
         }
@@ -124,6 +125,11 @@ public sealed class ModuleHost
 
             step = "finding the backend program";
             var exe = ResolveExecutable(m);
+            IEnumerable<string> args = m.Command.Skip(1);
+            // The second try goes the manifest's own way, in case the direct one was the problem.
+            var direct = attempt == 1 ? await FindDirect(m, exe) : null;
+            if (gen != _generation) return; // stopped meanwhile
+            if (direct != null) (exe, args) = (direct.Program, direct.Args);
             var psi = new ProcessStartInfo(exe)
             {
                 UseShellExecute = false,
@@ -135,8 +141,13 @@ public sealed class ModuleHost
                 StandardErrorEncoding = Encoding.UTF8,
             };
             // ArgumentList quotes each part: no shell, no command-line injection.
-            foreach (var a in m.Command.Skip(1)) psi.ArgumentList.Add(Fill(a));
+            foreach (var a in args) psi.ArgumentList.Add(Fill(a));
             foreach (var k in new[] { "HUB_TOKEN", "HUB_ORIGIN", "HUB_PORT" }) psi.Environment.Remove(k);
+            if (direct?.Venv is { } venv) // as "uv run" would
+            {
+                psi.Environment["VIRTUAL_ENV"] = venv;
+                psi.Environment["PATH"] = Path.Combine(venv, "Scripts") + ";" + Environment.GetEnvironmentVariable("PATH");
+            }
             foreach (var (k, v) in m.Env) psi.Environment[k] = Fill(v, allowToken: true);
             // The Claude model you gave this module in Orpheus, for its own AI features (absent = its own setting).
             StartedModel = Claude.ClaudeModels.ForModule(Entry.Id);
@@ -155,7 +166,7 @@ public sealed class ModuleHost
 
             // Never the values: the environment holds the session token.
             Hub($"Program: {exe}");
-            Hub($"Command: {m.CommandDisplay}");
+            Hub($"Command: {m.CommandDisplay}{(direct != null ? " (started directly)" : "")}");
             Hub($"Folder:  {m.ProjectFolder}");
             Hub($"Port {Port}, health check {m.HealthPath}, waiting up to {m.StartupTimeoutSeconds} s");
             Hub($"Environment set: {string.Join(", ", m.Env.Keys.Concat(StartedModel != null ? [Claude.ClaudeModels.EnvVar] : []))}");
@@ -225,6 +236,15 @@ public sealed class ModuleHost
         }
     }
 
+    /// <summary>How to start the backend without uv or dotnet staying open beside it, or null if it has to be the manifest's command.</summary>
+    async Task<ModuleLaunch.Plan?> FindDirect(ModuleManifest m, string helper)
+    {
+        using var stop = _before = new CancellationTokenSource();
+        try { return await ModuleLaunch.FindAsync(m, helper, text => SetState(ModuleState.Starting, text), Hub, stop.Token); }
+        catch (OperationCanceledException) { return null; }
+        finally { if (_before == stop) _before = null; }
+    }
+
     /// <summary>A module failed to start (after its retry) or stopped unexpectedly: (host, short reason).</summary>
     public static event Action<ModuleHost, string>? Failed;
 
@@ -253,7 +273,7 @@ public sealed class ModuleHost
     public void Stop(string reason = "Stopped from Orpheus.")
     {
         _generation++;
-        _syncing?.Cancel();
+        _before?.Cancel();
         bool ran = _proc != null;
         if (ran) Hub(reason);
         KillProcess();

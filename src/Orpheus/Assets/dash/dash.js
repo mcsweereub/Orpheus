@@ -347,7 +347,8 @@ document.documentElement.addEventListener('pointerleave', () => { ptr.on = null;
 /** Whether you're pointing at the Swarm itself, not just at its panel. */
 const pointing = (cv, b) => ptr.on === cv && Math.hypot(ptr.x - b.left - b.width * cv.dataset.cx, ptr.y - b.top - b.height * cv.dataset.cy) < 1.35 * Math.min(b.height * cv.dataset.rh, b.width * cv.dataset.rw);
 function frame(now) {
-  requestAnimationFrame(frame);
+  // About 20 frames a second, asleep in between: asking for all 60 and skipping most still wakes the graphics chip for each.
+  setTimeout(() => requestAnimationFrame(frame), st.showing ? 36 : 150);
   if (!st.showing || document.hidden || now - last < 38) return;
   const dt = last ? Math.min(.08, (now - last) / 1000) : .04; last = now; back += dt;
   if (back > (scene.quick(look.fx) ? .03 : .066) || !drew) { scene($('bg'), Math.min(back, .2), look, still.matches); back = 0; } // the helix drifts, so 15 times a second is plenty

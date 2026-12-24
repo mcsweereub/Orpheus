@@ -1,4 +1,4 @@
-// The Swarm: Orpheus's core, a live cloud of particles. No per-point sorting or colour strings, so it stays cheap.
+// The Swarm: Orpheus's core, a live cloud of particles. points.js draws the particles on the graphics chip; the rest is drawn here.
 // makeSwarm() returns { draw(canvas, dt, voice, look), word(text), level(v) }. voice is 'idle', 'listening', 'thinking' or 'talking'.
 // While talking, word() makes it move with each syllable of a word as it's spoken; level(0..1) drives it from real audio.
 'use strict';
@@ -30,8 +30,7 @@ const mixv = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 const col = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
 
 function makeSwarm() {
-  const CB = 6, AB = 8, buckets = Array.from({ length: (CB + 1) * AB }, () => []);
-  const PX = new Float32Array(NSW * 3), hist = new Float32Array(90);
+  const hist = new Float32Array(90), cloud = makeCloud();
   const S = { t: 40 * Math.random(), e: 0, lvl: 0, body: 0, ext: 0, pace: 1, beats: [], th: [], hop: 0, acc: 0, rnd: seeded(5) };
   const spawn = () => ({ at: (S.rnd() * NEU.length) | 0, tr: [], life: 10 + ((S.rnd() * 14) | 0), hue: S.rnd() });
   const think = (want) => {
@@ -62,24 +61,14 @@ function makeSwarm() {
     S.hop += dt; const hl = .55 - .15 * S.e; while (S.hop > hl) { S.hop -= hl; think(Math.round(6 + 5 * S.e)); }
     const u0 = Math.min(1, S.hop / hl), hopT = u0 * u0 * (3 - 2 * u0), t = S.t, e = S.e;
     const ct = Math.cos(.38), st = Math.sin(.38), cr = Math.cos(t * .1), sr = Math.sin(t * .1), ps = Math.max(.75, R / 150);
-    for (const b of buckets) b.length = 0;
-    const put = (x, y, z, s, a, k, sz) => {
-      const X = x * cr - z * sr, Z = x * sr + z * cr, yy = y * ct - Z * st, zz = y * st + Z * ct, p = 3.2 / (3.2 - zz * s), px = cx + X * R * s * p, py = cy - yy * R * s * p;
-      const q = a * (.35 + .65 * (zz + 1) / 2);
-      buckets[k * AB + Math.min(AB - 1, (q * AB) | 0)].push(px, py, sz * ps * (.6 + .5 * (zz + 1)));
-      return [px, py, zz];
-    };
-    for (let i = 0; i < NSW; i++) {
+    const o = { w, h, dpr, cx, cy, R, ps, ct, st, cr, sr, t, hist, body: S.body, lvl: S.lvl, light, c1, c2, inner: mixv(hot, c1, .3) };
+    /** Where a point of the skin is right now: x, y and depth. The same sums as skin() in points.js, for the few points thoughts pass through. */
+    const at = (i) => {
       const x = SW[i * 3], y = SW[i * 3 + 1], z = SW[i * 3 + 2], f = fld(x * 1.4, y * 1.4, z * 1.4, t * .6);
-      const far = (1 - (x * sr + z * cr) * ct - y * st) / 2, wv = hist[Math.max(0, Math.min(89, (5 + far * 38) | 0))];
-      const q = put(x, y, z, .74 + .19 * f + .05 * S.body + wv * (.08 + .06 * f), .62 + .3 * Math.max(0, f) + .3 * wv, Math.max(0, Math.min(CB - 1, ((.5 + .5 * f) * CB) | 0)), 1.35);
-      PX[i * 3] = q[0]; PX[i * 3 + 1] = q[1]; PX[i * 3 + 2] = q[2];
-    }
-    for (let i = 0; i < NIN; i++) {
-      const x = IN[i * 3], y = IN[i * 3 + 1], z = IN[i * 3 + 2];
-      put(x, y, z, .8 + S.body * .12 + S.lvl * (.1 + .42 * fld(x * 2.6, y * 2.6, z * 2.6, t * 1.1)), .6 + .4 * S.lvl, CB, 1.4 + .7 * S.lvl);
-    }
-    for (let i = 0; i < NSH; i++) put(SH[i * 3], SH[i * 3 + 1], SH[i * 3 + 2], 1.3, .42, i % CB, 1.05);
+      const X = x * cr - z * sr, Z = x * sr + z * cr, yy = y * ct - Z * st, zz = y * st + Z * ct;
+      const wv = hist[Math.max(0, Math.min(89, (5 + (1 - zz) / 2 * 38) | 0))], s = .74 + .19 * f + .05 * S.body + wv * (.08 + .06 * f), p = 3.2 / (3.2 - zz * s);
+      return [cx + X * R * s * p, cy - yy * R * s * p, zz];
+    };
     // Light adds up on a dark panel; on a light one the particles are ink, so they're simply drawn over it.
     g.globalCompositeOperation = light ? 'source-over' : 'lighter';
     if (cv.dataset.floor !== '0') { // rippling floor across the whole panel
@@ -92,10 +81,9 @@ function makeSwarm() {
         }
       }
     }
-    for (let k = 0; k <= CB; k++) {
-      const c = k === CB ? mixv(hot, c1, .3) : mixv(c1, c2, k / (CB - 1));
-      for (let a = 0; a < AB; a++) { const b = buckets[k * AB + a]; if (!b.length) continue; g.fillStyle = col(c, (a + .7) / AB); for (let i = 0; i < b.length; i += 3) g.fillRect(b[i], b[i + 1], b[i + 2], b[i + 2]); }
-    }
+    const pts = cloud(o);
+    if (pts) g.drawImage(pts, 0, 0, w, h);
+    else for (let i = 0; i < NSW; i += 3) { const [x, y, z] = at(i); g.fillStyle = col(i % 2 ? c1 : c2, .25 + .22 * (z + 1)); g.fillRect(x, y, 1.6 * ps, 1.6 * ps); } // no WebGL: a thinner cloud
     const br = R * (.44 + .07 * S.body + .16 * S.lvl), gr = g.createRadialGradient(cx, cy, 0, cx, cy, br * 1.3), gk = light ? .55 : 1;
     gr.addColorStop(0, col(hot, (.5 + .2 * e + .25 * S.lvl) * gk)); gr.addColorStop(.4, col(c1, (.3 + .3 * S.lvl) * gk)); gr.addColorStop(1, col(c2, 0));
     g.fillStyle = gr; g.beginPath();
@@ -103,10 +91,10 @@ function makeSwarm() {
     g.fill();
     g.lineCap = 'round';
     for (const h2 of S.th) { // thoughts, with a glowing head and a fading tail
-      const P = [...h2.tr, h2.at].map((k) => NEU[k] * 3), n = P.length, c = mixv(c1, c2, h2.hue);
+      const P = [...h2.tr, h2.at].map((k) => at(NEU[k])), n = P.length, c = mixv(c1, c2, h2.hue);
       for (let s = 1; s < n; s++) {
-        const x0 = PX[P[s - 1]], y0 = PX[P[s - 1] + 1], hd = s === n - 1, x1 = x0 + (PX[P[s]] - x0) * (hd ? hopT : 1), y1 = y0 + (PX[P[s] + 1] - y0) * (hd ? hopT : 1);
-        const k = s / (n - 1), dp = .45 + .28 * (PX[P[s] + 2] + 1);
+        const [x0, y0] = P[s - 1], hd = s === n - 1, x1 = x0 + (P[s][0] - x0) * (hd ? hopT : 1), y1 = y0 + (P[s][1] - y0) * (hd ? hopT : 1);
+        const k = s / (n - 1), dp = .45 + .28 * (P[s][2] + 1);
         g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
         g.strokeStyle = col(c, .2 * k * dp); g.lineWidth = 5 * ps; g.stroke();
         g.strokeStyle = col(mixv(c, hot, .45 * k), Math.min(1, .85 * k * dp)); g.lineWidth = 1.4 * ps; g.stroke();
