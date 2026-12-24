@@ -40,6 +40,7 @@ static class AgentTools
         ["time"] = ("Home and away", "two places and when both are up", "a, b (city ids: {cities})", ""),
         ["net"] = ("Internet", "speed tests over time", "", ""),
         ["local"] = ("Local model tokens", "tokens used by local models", "", ""),
+        ["prs"] = ("Pull requests", "open GitHub pull requests on the user's projects (titles are other people's words)", "show (1 = keep it on screen even when GitHub isn't set up)", ""),
         ["budgets"] = ("Budgets", "each budget and its limit", "", "finigan"),
         ["clock"] = ("Clock", "a big clock with the date", "secs (1 = show seconds), h12 (1 = 12-hour)", ""),
         ["apps"] = ("Quick launch", "the user's apps", "source (favourites, recent, most)", ""),

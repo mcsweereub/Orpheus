@@ -79,10 +79,13 @@ public static class DashData
         foreach (var id in Shown)
             foreach (var key in DashPanels.Sources(id)) _ = FetchFor(id, key, now);
         if (NightShiftCli.FindExe() != null) _ = Fetch("jobs", TimeSpan.FromSeconds(60), Jobs, now);
+        if (!PullRequests.TestOff) _ = Fetch("prs", PrsEvery, PullRequests.Read, now); // "Needs you" uses them, shown or not
         foreach (var (key, module, path, trim) in ModuleSources)
             if (ModuleManager.Find(module) is { State: ModuleState.Running } host)
                 _ = Fetch(key, TimeSpan.FromMinutes(2), async () => JsonNode.Parse(await ModuleApi.GetAsync(host, path)) is { } n ? trim(n) : null, now);
     }
+
+    static readonly TimeSpan PrsEvery = TimeSpan.FromMinutes(10);
 
     /// <summary>The panels on screen, as the page last said: only their data is fetched.</summary>
     public static IReadOnlyList<string> Shown { get; set; } = [];
@@ -96,8 +99,9 @@ public static class DashData
         "habits" => ["habits", "habitsToday"],
         "fares" => ["deals"],
         "security" => ["security"],
+        "prs" => ["prs"],
         "pc" => ["pc"],
-        "focus" => ["nightstate", "jobs", "money", "cards", "habitsToday", "deals"],
+        "focus" => ["nightstate", "jobs", "prs", "money", "cards", "habitsToday", "deals"],
         "ahead" => ["weather", "jobs"],
         _ => DashPanels.Sources(id),
     };
@@ -111,6 +115,7 @@ public static class DashData
         if (keys.Contains("weather") && Location() is { } home) asked.Add(Fetch("weather", TimeSpan.FromMinutes(20), () => Weather(home, main: true), false));
         foreach (var k in DashPanels.Sources(id)) asked.Add(FetchFor(id, k, false));
         if (keys.Contains("jobs") && NightShiftCli.FindExe() != null) asked.Add(Fetch("jobs", TimeSpan.FromSeconds(60), Jobs, false));
+        if (keys.Contains("prs") && !PullRequests.TestOff) asked.Add(Fetch("prs", PrsEvery, PullRequests.Read, false));
         foreach (var (key, module, path, trim) in ModuleSources)
             if (keys.Contains(key) && ModuleManager.Find(module) is { State: ModuleState.Running } host)
                 asked.Add(Fetch(key, TimeSpan.FromMinutes(2), async () => JsonNode.Parse(await ModuleApi.GetAsync(host, path)) is { } n ? trim(n) : null, false));
@@ -303,11 +308,19 @@ public static class DashData
         return new { data = e?.Data, at = e == null ? 0 : new DateTimeOffset(e.At).ToUnixTimeMilliseconds(), error = Errors.GetValueOrDefault(key) };
     }
 
+    /// <summary>The last answer from a source, for checking what the page asks to open.</summary>
+    public static JsonNode? Cached(string key)
+    {
+        Load();
+        return _cache.GetValueOrDefault(key)?.Data;
+    }
+
     /// <summary>Everything the page can use now (market history only for the periods it's showing).</summary>
     public static IEnumerable<string> Keys()
     {
         yield return "weather";
         yield return "jobs";
+        yield return "prs";
         yield return "localuse";
         yield return "pc";
         foreach (var k in Shown.SelectMany(DashPanels.Sources).Distinct()) if (k != "weather") yield return k;

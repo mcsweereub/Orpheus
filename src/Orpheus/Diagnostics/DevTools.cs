@@ -192,6 +192,7 @@ public static partial class DevTools
             Check(Helpers.HubFonts.Open("../Orpheus.ico") == null, "only fonts are served as fonts");
             Check(Helpers.HubFonts.Pairings.All(p => new[] { p.Heading, p.Text, p.Numbers }.All(n => Helpers.HubFonts.Find(n) != null || n.StartsWith("Segoe") || n.StartsWith("Cascadia"))), "font sets only use fonts that exist");
             ThemeService.Apply(ConfigService.Current.Theme);
+            PullRequestTest(dir, Check);
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
             Log($"Lights key storage: {(Widgets.LightsWidget.Unprotect(sealedKey) == "0123456789abcdef" && !sealedKey.Contains("0123") ? "pass" : "FAIL")}");
@@ -219,6 +220,7 @@ public static partial class DevTools
     public static async void Capture(MainWindow w, string dir)
     {
         Directory.CreateDirectory(dir);
+        SamplePullRequests(); // never the real ones
         // ORPHEUS_TEST_THEME=Ice (any preset name): capture in that scheme.
         if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_THEME") is { Length: > 0 } scheme && ThemePresets.Find(scheme) is { } preset)
         {

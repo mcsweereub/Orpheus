@@ -301,6 +301,9 @@ removing or changing models). On the other PC, **Local AI uses models on** picks
 **Lights by hand**: the Lights widget's menu can add a bulb from its device ID and local key (no Tuya account),
 for keys you got another way.
 
+**Pull requests**: a panel lists the open ones on your projects' GitHub repositories, and **Needs you** on the dashboard and
+Today mentions any that aren't drafts. It asks through GitHub's own command line (`gh`), every ten minutes.
+
 **Top bar and profile menu**: every page and module has the date, the time and a profile button at the top right. Its menu
 opens Settings, keys, devices, updates and backups, and on the dashboard also adds, arranges and refreshes panels.
 - **Settings** is split into sections: how Orpheus looks and behaves, your apps and AI, and you and this PC.

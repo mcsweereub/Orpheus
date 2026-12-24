@@ -252,7 +252,7 @@ public sealed partial class DashView : UserControl
     static List<string> Ids(JsonElement m, string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
         ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => x.Length is > 0 and < 24 && x.All(char.IsLetterOrDigit)).Distinct().Take(80).ToList() : new();
 
-    static readonly HashSet<string> Pages = new() { "Dashboard", "Today", "Apps", "Settings", "Claude", "Notes", "LocalAI" };
+    static readonly HashSet<string> Pages = new() { "Dashboard", "Today", "Apps", "Settings", "Settings:Keys", "Settings:Setup", "Claude", "Notes", "LocalAI" };
 
     async void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
@@ -276,6 +276,8 @@ public sealed partial class DashView : UserControl
                 if (Pages.Contains(page) || (page.StartsWith("module:") && ModuleManager.Find(page["module:".Length..]) != null)) Main?.Navigate(page);
                 break;
             case "search": Main?.OpenSearch(); break;
+            case "pr": PullRequests.Open(DashData.Cached("prs"), S(m, "url", 300)); break;
+            case "prs": PullRequests.Browser(PullRequests.AllUrl); break;
             case "clearnotes": NotificationCenter.Clear(); break;
             case "start":
                 if (ModuleManager.Find(S(m, "id")) is { } host) await ModuleManager.StartAsync(host, Main);

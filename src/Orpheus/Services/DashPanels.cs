@@ -17,11 +17,11 @@ public static partial class DashPanels
     public static readonly string[] Types =
     {
         "hero", "focus", "weather", "market", "fx", "night", "money", "pc", "todo", "fares", "habits", "claude", "time", "net", "local", "budgets", "ahead",
-        "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers",
+        "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers", "prs",
     };
 
     /// <summary>Panels there's only ever one of: a second would show exactly the same thing.</summary>
-    static readonly HashSet<string> Single = new() { "hero", "focus", "ahead", "night", "money", "pc", "todo", "fares", "habits", "claude", "net", "local", "budgets", "security", "modules", "ports", "lights" };
+    static readonly HashSet<string> Single = new() { "hero", "focus", "ahead", "night", "money", "pc", "todo", "fares", "habits", "claude", "net", "local", "budgets", "security", "modules", "ports", "lights", "prs" };
 
     /// <summary>Kinds that aren't on the dashboard until you add them. The page has the same list ("off" in dash.js and more.js).</summary>
     static readonly HashSet<string> Extras = new() { "budgets", "clock", "apps", "search", "calendar", "sun", "air", "security", "modules", "ports", "lights", "notes", "countdown", "numbers" };
@@ -65,6 +65,7 @@ public static partial class DashPanels
         ["secs"] = v => OneOf(v, "0", "1"),
         ["h12"] = v => OneOf(v, "0", "1"),
         ["hidedone"] = v => OneOf(v, "0", "1"),
+        ["show"] = v => OneOf(v, "0", "1"), // added by hand, so it says why when it has nothing
     };
 
     /// <summary>Options about the panel itself, not what's in it: never shared.</summary>

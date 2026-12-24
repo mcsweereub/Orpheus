@@ -59,7 +59,7 @@ internal static class Cli
     internal static List<string> Folders(params string?[] paths) =>
         paths.SelectMany(p => (p ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
             .Select(d => Environment.ExpandEnvironmentVariables(d.Trim().Trim('"')))
-            .Where(d => d.Length > 0 && !PathSafety.IsRemote(d))
+            .Where(d => Path.IsPathFullyQualified(d) && !PathSafety.IsRemote(d)) // never relative to wherever Orpheus happens to be
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>

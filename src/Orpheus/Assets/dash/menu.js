@@ -106,7 +106,7 @@ const ABOUT = [
   ['Outside', { weather: 'Now, rain and the next seven days', sun: 'Sunrise, sunset and daylight left', air: 'Air quality and today’s pollen', time: 'Two places and when both are up' }],
   ['Money and markets', { market: 'Any share, index, fund or coin', fx: 'Up to three rates, with a converter', numbers: 'A strip of the numbers you follow', money: 'This month against a usual one, from Finigan', budgets: 'Each budget and its limit, from Finigan', fares: 'Fares below their usual price, from Dealer' }],
   ['This PC and home', { pc: 'Processor, memory, disk and the busiest programs', net: 'Speed tests over time', ports: 'Containers, and what programs are serving', security: 'What Guardian has found', modules: 'Start, stop and open your modules', lights: 'Calex and Smart Life bulbs' }],
-  ['Claude and habits', { night: 'What Night Shift is doing', claude: 'What Night Shift spends', local: 'Tokens used by local models', habits: 'Streaks from Momentum' }],
+  ['Claude and habits', { night: 'What Night Shift is doing', claude: 'What Night Shift spends', local: 'Tokens used by local models', prs: 'Open GitHub pull requests on your projects', habits: 'Streaks from Momentum' }],
 ];
 const MANY = new Set(['weather', 'market', 'fx', 'time', 'clock', 'apps', 'search', 'calendar', 'sun', 'air', 'notes', 'countdown', 'numbers']);
 const NEEDS = { finigan: 'Finigan', dealer: 'Dealer', guardian: 'Guardian', momentum: 'Momentum', nightshift: 'Night Shift' };
@@ -120,6 +120,13 @@ function addPanel(type) {
   if (id !== type) send({ t: 'panel', id, type }); // after the layout, so Orpheus sends the new order back
   cards[id].scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' }); cards[id].classList.add('new'); setTimeout(() => cards[id]?.classList.remove('new'), 1600);
   return id;
+}
+/** Without GitHub set up it stays off the dashboard, until it's asked for: then it says what's missing. */
+function showPulls() {
+  const h = hidden(), o = full().filter((x) => x !== 'prs'); h.delete('prs');
+  (pan('prs').s ||= {}).show = '1';
+  save([...o, 'prs'], h); opt('prs', 'show', '1');
+  cards.prs.scrollIntoView({ block: 'center' });
 }
 function removePanel(id) {
   const q = JSON.parse(JSON.stringify(pan(id))), was = snap(), o = full(), name = nameOf(id);
@@ -197,11 +204,11 @@ function found(m) {
 }
 function gallery() {
   const off = hidden(), card1 = (type, about) => {
-    const p = P[type], miss = p.mod && !mod(p.mod), on = !off.has(type) && !miss, more = on && MANY.has(type);
+    const p = P[type], miss = p.mod && !mod(p.mod), on = !off.has(type) && !miss && (type !== 'prs' || usable(type)), more = on && MANY.has(type);
     return `<button type="button" data-add="${type}" ${on && !more ? 'disabled' : ''}><b>${p.n}</b><small>${esc(about)}</small><em>${miss ? `Needs ${NEEDS[p.mod] || p.mod}` : more ? 'Add another' : on ? 'On your dashboard' : 'Add'}</em></button>`;
   };
   const spare = Object.keys(loc.setup.panels).filter((id) => !P[id] && P[typeOf(id)] && off.has(id));
   const d = dialog('Add a widget', (spare.length ? `<h3>Added before</h3><div class="gg">${spare.map((id) => `<button type="button" data-back="${id}"><b>${esc(nameOf(id))}</b><small>${P[typeOf(id)].n}, with the options it had</small><em>Add</em></button>`).join('')}</div>` : '') + ABOUT.map(([g, v]) => `<h3>${g}</h3><div class="gg">${Object.entries(v).map(([t, a]) => card1(t, a)).join('')}</div>`).join('') + '<p class="faint">Right-click any panel on the dashboard to change what it shows.</p>', '', null, 'gal');
   d.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { d.close(); const h = hidden(); h.delete(b.dataset.back); save(full(), h); cards[b.dataset.back]?.scrollIntoView({ block: 'center' }); }; });
-  d.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => { const p = P[b.dataset.add]; d.close(); if (p.mod && !mod(p.mod)) return send({ t: 'addmodule' }); const id = addPanel(b.dataset.add); if (id && typeOf(id) === 'countdown' && !pan(id).s.date) eventDialog(pan(id)); }; });
+  d.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => { const p = P[b.dataset.add]; d.close(); if (p.mod && !mod(p.mod)) return send({ t: 'addmodule' }); if (b.dataset.add === 'prs' && !usable('prs')) return showPulls(); const id = addPanel(b.dataset.add); if (id && typeOf(id) === 'countdown' && !pan(id).s.date) eventDialog(pan(id)); }; });
 }

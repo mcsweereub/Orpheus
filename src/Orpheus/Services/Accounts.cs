@@ -16,7 +16,8 @@ public static class Accounts
 
     public static async Task<List<Account>> Check() => [.. await Task.WhenAll(Claude(), GitHub(), Tail())];
 
-    static string? GhExe()
+    /// <summary>GitHub's command line, gh.exe. Also used for pull requests.</summary>
+    internal static string? GhExe()
     {
         if (Cli.Find("gh.exe") is { } onPath) return onPath;
         var p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GitHub CLI", "gh.exe");
