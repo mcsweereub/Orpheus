@@ -190,7 +190,8 @@ public partial class MainWindow : Window
         foreach (UIElement other in ModuleLayer.Children) if (other != page) other.Visibility = Visibility.Collapsed;
         Host.Visibility = Visibility.Collapsed;
         ModuleLayer.Visibility = Visibility.Visible;
-        Backdrop.Visibility = page == _dash ? Visibility.Hidden : Visibility.Visible; // the dashboard draws its own
+        // Never behind an app. The dashboard draws its own, and Notes covers the whole page, so it would be drawn unseen.
+        Backdrop.Visibility = page is ModuleView || page == _dash || page == _notes ? Visibility.Hidden : Visibility.Visible;
         if (!here && page is FrameworkElement f && page != _dash) Motion.Arrive(f); // the dashboard moves its own panels in
     }
 

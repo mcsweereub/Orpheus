@@ -70,7 +70,7 @@
                         <TextBlock Text="Animated background" Width="190" VerticalAlignment="Top" Margin="0,6,0,0"/>
                         <StackPanel>
                             <WrapPanel x:Name="EffectPanel"/>
-                            <TextBlock Text="A generated, slowly moving pattern behind the app that reacts gently to your mouse. It shows around panels, never through them, and holds still when Windows animation effects are off. Live weather follows the Weather widget's current conditions." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
+                            <TextBlock Text="A generated, slowly moving pattern behind Orpheus's own pages (not your modules) that reacts gently to your mouse. It shows around panels, never through them, and holds still when Windows animation effects are off. Live weather follows the Weather widget's current conditions." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SubTextBrush}"/>
                         </StackPanel>
                     </DockPanel>
                     <DockPanel x:Name="EffectStrengthRow" Margin="0,6,0,0">
