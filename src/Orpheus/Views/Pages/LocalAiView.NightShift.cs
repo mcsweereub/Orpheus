@@ -273,6 +273,7 @@ public sealed partial class LocalAiView
         }
         else result = await NightShiftCli.AddClaude(Repo(), title.Text.Trim(), prompt.Text.Trim());
 
+        if (result.Ok) _ = Link.LinkService.SyncJobs(); // says so soon if the other PC has it already
         if (result.Ok) HubDialog.Alert(owner, "Queued", QueuedMessage(result.Out));
         else HubDialog.Alert(owner, "Night Shift didn't queue it", result.Message);
     }
@@ -362,6 +363,7 @@ public sealed partial class LocalAiView
         async Task Fill()
         {
             var (jobs, error) = await NightShiftCli.List();
+            var sendTo = await OtherNightShift();
             list.Children.Clear();
             if (jobs == null) { status.Text = error ?? "Couldn't read the queue."; return; }
             status.Text = "";
@@ -382,19 +384,94 @@ public sealed partial class LocalAiView
                 var head = Ui.Label(label);
                 head.Margin = new Thickness(0, list.Children.Count == 0 ? 0 : 16, 0, 6);
                 list.Children.Add(head);
-                foreach (var j in items) list.Children.Add(JobRow(j, S, Fill, status));
+                foreach (var j in items) list.Children.Add(JobRow(j, S, Fill, status, sendTo));
             }
             if (list.Children.Count == 0) list.Children.Add(Ui.Text("The queue is empty.", 13, "SubTextBrush"));
+            if (Link.LinkService.Active)
+                foreach (var other in Link.LinkService.Node.OtherJobs) AddOtherPc(list, other);
         }
 
-        _ = Dispatcher.InvokeAsync(Fill);
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            await Fill();
+            if (!Link.LinkService.Active || Link.LinkService.Offline) return;
+            await Link.LinkService.SyncJobs(); // the other PC's jobs as they are now, and any duplicate held
+            await Fill();
+        });
         HubDialog.Show(owner, "Night Shift queue", "Run now starts a local job straight away (it still waits for enough free memory). Open the Night Shift page for everything else.", body, 620);
     }
 
-    FrameworkElement JobRow(JsonNode j, Func<JsonNode?, string, string> s, Func<Task> refill, TextBlock status)
+    /// <summary>What the paired PC's Night Shift is doing: running, waiting, and lately finished.</summary>
+    static void AddOtherPc(StackPanel list, Link.PeerJobs other)
+    {
+        var head = Ui.Label("On " + other.Pc);
+        head.Margin = new Thickness(0, 16, 0, 6);
+        list.Children.Add(head);
+        if (other.Problem.Length > 0)
+        {
+            var why = Ui.Text(other.Problem + (other.At is { } at ? $" This is from {Dialogs.LinkDialogs.When(at)}." : ""), 12.5, "SubTextBrush");
+            why.TextWrapping = TextWrapping.Wrap;
+            why.Margin = new Thickness(0, 0, 0, 8);
+            list.Children.Add(why);
+        }
+        var jobs = other.Jobs.Where(j => j.Status == "running").Concat(other.Jobs.Where(j => j.Status is not ("running" or "done")))
+            .Concat(other.Jobs.Where(j => j.Status == "done").Take(3)).ToList();
+        if (jobs.Count == 0 && other.Problem.Length == 0) list.Children.Add(Ui.Text("Nothing running or waiting.", 13, "SubTextBrush"));
+        foreach (var j in jobs)
+        {
+            var row = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+            row.Children.Add(Ui.Text($"#{j.Id}  {j.Title}", 13.5));
+            var meta = new[] { j.Status.Replace('_', ' '), j.Kind, j.Project, j.Status == "running" ? j.Progress : "" };
+            row.Children.Add(Ui.Text(string.Join(" · ", meta.Where(m => m.Length > 0)), 12, "SubTextBrush"));
+            list.Children.Add(row);
+        }
+    }
+
+    /// <summary>The PC Night Shift itself can send jobs to (its Settings, Other laptop), or null.</summary>
+    static async Task<string?> OtherNightShift()
+    {
+        if (Modules.ModuleManager.Find("nightshift") is not { State: Modules.ModuleState.Running } h) return null;
+        try { return JsonNode.Parse(await Widgets.ModuleApi.GetAsync(h, "/api/state"))?["peer"]?["name"]?.ToString(); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>Hands a waiting job to the other PC through Night Shift, which makes sure it's only ever in one queue.</summary>
+    async Task<string> SendJob(long id, string pc)
+    {
+        if (Modules.ModuleManager.Find("nightshift") is not { State: Modules.ModuleState.Running } h) return "Night Shift isn't running.";
+        try
+        {
+            async Task<JsonNode?> Send(bool anyway) =>
+                JsonNode.Parse(await Widgets.ModuleApi.SendAsync(h, HttpMethod.Post, $"/api/jobs/{id}/send", new JsonObject { ["anyway"] = anyway }));
+            var r = await Send(false);
+            if (r?["confirm"]?.ToString() is { Length: > 0 } why)
+            {
+                if (!HubDialog.Confirm(Window.GetWindow(this), $"Send it to {pc} anyway?", why, "Send")) return "Nothing was sent.";
+                r = await Send(true);
+            }
+            return r?["message"]?.ToString() ?? $"Sent to {pc}.";
+        }
+        catch (TaskCanceledException) { return "Night Shift didn't answer in time. Check its Sent list before trying again."; }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException) { return ex.Message; }
+    }
+
+    FrameworkElement JobRow(JsonNode j, Func<JsonNode?, string, string> s, Func<Task> refill, TextBlock status, string? sendTo)
     {
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         bool local = s(j, "kind") == "local";
+        if (sendTo != null && s(j, "kind") == "task" && s(j, "status") == "queued" && j["id"] is JsonValue sendId && sendId.TryGetValue<long>(out var toSend))
+        {
+            var send = new Button { Content = "Send to " + sendTo, Padding = new Thickness(10, 3, 10, 3), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), ToolTip = $"{sendTo} runs it instead of this PC" };
+            send.Click += async (_, _) =>
+            {
+                send.IsEnabled = false;
+                var said = await SendJob(toSend, sendTo);
+                await refill();
+                status.Text = said;
+            };
+            DockPanel.SetDock(send, Dock.Right);
+            row.Children.Add(send);
+        }
         if (local && RunnableStatuses.Contains(s(j, "status")) && j["id"] is JsonValue idv && idv.TryGetValue<long>(out var id))
         {
             var run = new Button { Content = "Run now", Padding = new Thickness(10, 3, 10, 3), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
@@ -419,6 +496,9 @@ public sealed partial class LocalAiView
         if (repo.Length > 0) bits.Add(System.IO.Path.GetFileName(repo.TrimEnd('\\')));
         var meta = Ui.Text(string.Join(" · ", bits.Where(b => b.Length > 0)), 12, "SubTextBrush");
         info.Children.Add(meta);
+        if (s(j, "status") == "idea" && j["id"] is JsonValue heldId && heldId.TryGetValue<long>(out var hid) && j["created_at"] is JsonValue madeAt && madeAt.TryGetValue<long>(out var made)
+            && Link.LinkService.Active && Link.LinkService.Node.HeldFor(hid, made) is { } held)
+            info.Children.Add(Ui.Text($"Held: {held.Pc} has the same job", 11.5, "WarningBrush"));
         if (j["abliterated"]?.GetValue<bool>() == true)
         {
             var tag = Ui.Text("Abliterated model", 11.5, "WarningBrush");

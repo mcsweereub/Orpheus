@@ -43,6 +43,7 @@ public sealed partial class LinkNode
 
         if (r.Method == "GET" && r.Path == "/link/hello") return LinkResponse.Json(await Hello().ConfigureAwait(false));
         if (r.Method == "GET" && r.Path.StartsWith("/link/data/", StringComparison.Ordinal)) return await SendData(r.Path["/link/data/".Length..], peer).ConfigureAwait(false);
+        if (r.Method == "GET" && r.Path == "/link/nightshift/jobs") return await SendJobs().ConfigureAwait(false);
         if (models) return await ForwardOllama(r, ct).ConfigureAwait(false);
         throw new LinkHttpException(404, "There's nothing at that address.");
     }

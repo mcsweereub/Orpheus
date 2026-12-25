@@ -49,6 +49,9 @@ public sealed class LinkState
     public string OllamaFrom { get; set; } = "";
     /// <summary>Modules switched on or off by hand; the rest follow <see cref="LinkNode.SyncsByDefault"/>.</summary>
     public Dictionary<string, bool> Sync { get; set; } = new();
+    /// <summary>Show paired PCs this PC's Night Shift jobs, and hold a waiting job here that one of them already has.</summary>
+    public bool ShareJobs { get; set; } = true;
+    public List<HeldJob> HeldJobs { get; set; } = new();
     public List<LinkPeer> Peers { get; set; } = new();
     public List<LinkLogEntry> Log { get; set; } = new();
 }
@@ -125,8 +128,8 @@ public sealed partial class LinkNode : IDisposable
     static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(10);
     const int CodeTries = 5, LogSize = 200;
 
-    /// <summary>Modules whose data describes the PC it's on (its queue, its security state), so copying it over would be wrong.</summary>
-    static readonly HashSet<string> PerPcModules = ["nightshift", "guardian", "privacy"];
+    /// <summary>Modules whose data describes the PC it's on (its security state), so copying it over starts off.</summary>
+    static readonly HashSet<string> PerPcModules = ["guardian", "privacy"];
 
     static readonly HashSet<string> OllamaGet = ["/api/version", "/api/tags", "/api/ps"];
     static readonly HashSet<string> OllamaPost = ["/api/chat", "/api/generate", "/api/embed", "/api/embeddings", "/api/show"];
@@ -189,6 +192,7 @@ public sealed partial class LinkNode : IDisposable
         s.Sync ??= new();
         s.Peers ??= new();
         s.Log ??= new();
+        s.HeldJobs ??= new();
         if (!PcId().IsMatch(s.PcId ?? "")) s.PcId = Guid.NewGuid().ToString("N");
         if (string.IsNullOrWhiteSpace(s.PcName)) s.PcName = Environment.MachineName;
         if (s.Port is < 1024 or > 65535) s.Port = DefaultPort;
@@ -215,8 +219,13 @@ public sealed partial class LinkNode : IDisposable
     public List<LinkPeer> Peers { get { lock (_lock) return State.Peers.ToList(); } }
     public List<LinkLogEntry> Log { get { lock (_lock) return State.Log.ToList(); } }
 
-    public static bool SyncsByDefault(string moduleId) => !PerPcModules.Contains(moduleId);
-    public bool Syncs(string moduleId) { lock (_lock) return State.Sync.TryGetValue(moduleId, out var on) ? on : SyncsByDefault(moduleId); }
+    /// <summary>
+    /// Night Shift's data folder is never copied, whatever the settings say: a copied queue would run every job twice, and its
+    /// runner uses the folder even while the module is closed. Its jobs are shared instead (LinkJobs.cs).
+    /// </summary>
+    public static bool CanSync(string moduleId) => moduleId != NightShift;
+    public static bool SyncsByDefault(string moduleId) => CanSync(moduleId) && !PerPcModules.Contains(moduleId);
+    public bool Syncs(string moduleId) { if (!CanSync(moduleId)) return false; lock (_lock) return State.Sync.TryGetValue(moduleId, out var on) ? on : SyncsByDefault(moduleId); }
 
     void AddLog(LinkLogEntry e) => Update(s =>
     {

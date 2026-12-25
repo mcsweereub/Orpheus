@@ -205,14 +205,19 @@ public static class ModuleApi
     public static Task<string> GetAsync(ModuleHost h, string path) => SendAsync(h, HttpMethod.Get, path);
     public static Task<string> DeleteAsync(ModuleHost h, string path) => SendAsync(h, HttpMethod.Delete, path);
 
-    static async Task<string> SendAsync(ModuleHost h, HttpMethod method, string path)
+    /// <summary>Calls the API with an optional JSON body. Throws HttpRequestException with the module's own reason if it refuses.</summary>
+    public static async Task<string> SendAsync(ModuleHost h, HttpMethod method, string path, System.Text.Json.Nodes.JsonNode? body = null)
     {
         if (h.State != ModuleState.Running) throw new InvalidOperationException($"{h.Entry.Name} isn't running.");
         if (!path.StartsWith("/api/", StringComparison.Ordinal) || path.Contains("..")) throw new ArgumentException("Bad module path.");
         using var req = new HttpRequestMessage(method, h.Origin + path);
+        if (body != null) req.Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
         req.Headers.Add("X-Hub-Token", h.Token);
         using var resp = await Http.SendAsync(req);
-        resp.EnsureSuccessStatusCode();
-        return await resp.Content.ReadAsStringAsync();
+        var text = await resp.Content.ReadAsStringAsync();
+        if (resp.IsSuccessStatusCode) return text;
+        string? why = null;
+        try { why = (System.Text.Json.Nodes.JsonNode.Parse(text) as System.Text.Json.Nodes.JsonObject)?["error"]?.ToString(); } catch (JsonException) { }
+        throw new HttpRequestException(why ?? $"{h.Entry.Name} answered {(int)resp.StatusCode}.", null, resp.StatusCode);
     }
 }

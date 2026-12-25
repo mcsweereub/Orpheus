@@ -287,8 +287,27 @@ the swap is a folder rename, so it happens completely or not at all. The last 5 
 `%LOCALAPPDATA%\Orpheus\link-backups`; **Backups** next to a module puts one back. **Transfers** lists every copy sent and received.
 
 *Things to know.* The other PC must be on, with Orpheus open and the module stopped there, for its latest data to be fetched. The two
-copies are never merged: it's one whole copy or the other. Night Shift, Guardian and Privacy start with sync off, because their data
-describes the PC they're on. The Informant and Quizzler keep no `.<name>_data` folder in their module's project, so there's nothing to sync.
+copies are never merged: it's one whole copy or the other. Every module syncs by default except Guardian and Privacy, whose data
+describes the PC they're on (you can switch them on), and Night Shift, whose folder is never copied: it shares its jobs instead. The Informant and Quizzler keep no `.<name>_data` folder in their module's project, so there's nothing to sync.
+
+*Night Shift jobs.* Copying Night Shift's queue would make both PCs run every job, so each PC keeps its own queue and reads the other's
+(**Share Night Shift's jobs**, on by default once the link is on). Every minute, each PC refreshes what the other is running, has
+waiting and has finished in the last two weeks. You see it in Local AI → Show the queue, and in Settings → Link.
+
+When the same job is on both (same project folder and same title; for local-model jobs the same input too), one PC does it and the
+other moves its copy to Night Shift's Ideas and notifies you:
+
+| The other PC has it | This PC's waiting copy |
+|---|---|
+| running, paused or waiting for a limit | held |
+| waiting too | held if the other PC's was queued first |
+| finished since this one was queued | held |
+
+Queue a held job again to run it anyway; it isn't held twice. If both are already running, nothing is stopped: you're told, and choose.
+A held job isn't queued again by itself if the other PC's copy fails or is deleted.
+Titles, project names, status and progress are shared, never prompts, and a PC only ever changes its own queue. To move a job to the other PC,
+use **Send to …** in Show the queue. That uses Night Shift's own link (its Settings → Other laptop), which keeps a job in one queue only.
+Limits: both PCs need Orpheus open and connected, with the Night Shift module running to hold a job. While they can't reach each other, both may start the same job.
 
 *Why not OneDrive?* A live SQLite database is up to three files that must stay in step (the database, its write-ahead log and an index).
 OneDrive copies them one at a time while they're changing, which can corrupt the database, and when both PCs write it makes a
@@ -367,7 +386,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   Tailscale's network adapter), never `0.0.0.0` or your Wi-Fi, and contacts only Tailscale addresses. It uses plain HTTP because Tailscale (WireGuard)
   already encrypts everything between the two PCs. Every request needs the paired PC's 256-bit key, one for each direction; incoming keys are
   stored as hashes and compared in constant time, outgoing ones are encrypted for your Windows account. A paired PC can read the data of
-  every module that syncs, so only pair your own PCs. It can't write here: each PC only ever fetches.
+  every module that syncs and the titles of Night Shift's jobs, so only pair your own PCs. It can't write here: each PC only ever fetches.
 - **Secrets don't sync.** Files whose name looks like a key, password or token (`.env`, `*.pem`, `*.key`, `*token*.json`…) are left out when sending and refused
   when receiving, and each PC keeps its own. This goes by file name: something secret stored *inside* a module's database goes with the database.
 - **Developer switches** (`--selftest`, `--linktest`, `--capture`, `--hubkit`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.

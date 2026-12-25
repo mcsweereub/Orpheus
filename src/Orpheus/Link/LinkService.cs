@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Threading;
 using Orpheus.Models;
@@ -19,7 +20,7 @@ namespace Orpheus.Link;
 public static class LinkService
 {
     static LinkNode? _node;
-    static DispatcherTimer? _timer;
+    static DispatcherTimer? _timer, _jobsTimer;
     static readonly ConcurrentDictionary<string, LinkOutcome> Statuses = new();
 
     /// <summary>Captures use sample data and never open a port.</summary>
@@ -47,11 +48,84 @@ public static class LinkService
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _timer.Tick += (_, _) => RefreshListener();
         _timer.Start();
+        Node.OwnJobs = NightShiftJobs;
+        Node.HoldJob = HoldNightShiftJob;
+        Node.JobClashed += (job, peer, clash, held) => Ui?.BeginInvoke(() => PostClash(job, peer, clash, held));
+        Node.JobsChanged += () => Ui?.BeginInvoke(() => JobsChanged?.Invoke());
+        _jobsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        _jobsTimer.Tick += (_, _) => _ = SyncJobs();
+        _jobsTimer.Start();
         NetworkChange.NetworkAddressChanged += (_, _) => Ui?.BeginInvoke(RefreshListener);
         RefreshListener();
         // Notice changes made since last time now, so the other PC's first question is answered quickly.
         if (Active && Node.Peers.Count > 0)
             foreach (var e in ConfigService.Current.Modules.ToList()) ModuleStopped(e.Id);
+        _ = SyncJobs();
+    }
+
+    // ---------- Night Shift's jobs ----------
+
+    /// <summary>The other PCs' Night Shift jobs were refreshed. Raised on the UI thread.</summary>
+    public static event Action? JobsChanged;
+
+    static bool _syncingJobs;
+
+    /// <summary>Refreshes the other PCs' jobs now (it also happens every minute). Call on the UI thread.</summary>
+    public static async Task SyncJobs()
+    {
+        if (_syncingJobs || Offline || !Active) return;
+        _syncingJobs = true;
+        try { await Task.Run(() => Node.SyncJobs()); }
+        catch (OperationCanceledException) { }
+        finally { _syncingJobs = false; }
+    }
+
+    static async Task<ModuleHost?> RunningNightShift() =>
+        Ui is { } ui && await ui.InvokeAsync(() => ModuleManager.Find("nightshift")) is { State: ModuleState.Running } h ? h : null;
+
+    /// <summary>From the module while it's running, else from nightshift.exe, which reads the same queue.</summary>
+    static async Task<List<LinkJob>?> NightShiftJobs()
+    {
+        if (Offline) return null;
+        JsonArray? jobs = null;
+        try
+        {
+            if (await RunningNightShift() is { } h) jobs = JsonNode.Parse(await Widgets.ModuleApi.GetAsync(h, "/api/jobs")) as JsonArray;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException) { }
+        jobs ??= (await LocalAi.NightShiftCli.List()).Jobs;
+        return jobs == null ? null : LinkJobs.Read(jobs, DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>Moves a waiting job to Ideas through Night Shift's own API, then checks that it's there.</summary>
+    static async Task<bool> HoldNightShiftJob(long id)
+    {
+        try
+        {
+            if (Offline || await RunningNightShift() is not { } h) return false;
+            await Widgets.ModuleApi.SendAsync(h, System.Net.Http.HttpMethod.Put, $"/api/jobs/{id}", new JsonObject { ["status"] = "idea" });
+            return JsonNode.Parse(await Widgets.ModuleApi.GetAsync(h, "/api/jobs")) is JsonArray jobs
+                && jobs.Any(j => (long?)j?["id"] == id && (string?)j?["status"] == "idea");
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or InvalidOperationException or System.Text.Json.JsonException) { return false; }
+    }
+
+    static void PostClash(LinkJob job, LinkPeer peer, JobClash clash, bool held)
+    {
+        if (clash == JobClash.RunningOnBoth)
+        {
+            NotificationCenter.Post($"Running on both PCs: {job.Title}", $"#{job.Id} here is also running on {peer.Name}. Stop one of them in Night Shift.", moduleId: "nightshift");
+            return;
+        }
+        var why = clash switch
+        {
+            JobClash.StartedThere => $"{peer.Name} has already started it",
+            JobClash.DoneThere => $"{peer.Name} has already done it",
+            _ => $"it's in {peer.Name}'s queue too",
+        };
+        NotificationCenter.Post(held ? $"Left to {peer.Name}: {job.Title}" : $"On both PCs: {job.Title}",
+            held ? $"#{job.Id} was moved to Ideas here because {why}. To run it here anyway, queue it again; it won't be moved twice."
+                 : $"#{job.Id} may be done twice: {why}. Open Night Shift in Orpheus so the link can hold it, or remove one.", moduleId: "nightshift");
     }
 
     public static void SetEnabled(bool on)
