@@ -149,8 +149,8 @@ const P = {
       r: v.map((h) => ({ n: String(h.habit?.name || h.name || '').slice(0, 14), t: h.streak ? `${h.streak} ${h.streak_unit || 'days'}` : '', v: h.recent.map((r) => S[typeof r === 'string' ? r : r.state || r.status] || 0) })) } } };
   }) },
   claude: { n: 'Claude spend', has: () => get('jobs'), draw() {
-    const v = byDay(14, (j) => localJob(j) ? 0 : j.cost_usd || 0), all = jobs().reduce((a, j) => a + (localJob(j) ? 0 : j.cost_usd || 0), 0), u = get('nightstate')?.usage, sum = v.slice(-7).reduce((a, b) => a + b, 0);
-    return { r: `<span>${u?.seven_day !== undefined && u.seven_day !== null ? Math.round(u.seven_day * 100) + '% of this week’s limit' : '14 days'}</span>`, b: `<div class="line1"><span class="mid v">$${sum.toFixed(2)}</span><span class="faint clip">Night Shift, last 7 days. $${all.toFixed(0)} all time</span></div>` + ch('s', 'Night Shift’s Claude spend by day, at API prices'),
+    const v = byDay(14, (j) => localJob(j) ? 0 : j.cost_usd || 0), all = jobs().reduce((a, j) => a + (localJob(j) ? 0 : j.cost_usd || 0), 0), u = get('nightstate')?.usage, own = accountsUsed().find((a) => a.main)?.name, sum = v.slice(-7).reduce((a, b) => a + b, 0);
+    return { r: `<span>${u?.seven_day !== undefined && u.seven_day !== null ? (own ? esc(own) + ' ' : '') + Math.round(u.seven_day * 100) + '% of this week’s limit' : '14 days'}</span>`, b: `<div class="line1"><span class="mid v">$${sum.toFixed(2)}</span><span class="faint clip">Night Shift, last 7 days. $${all.toFixed(0)} all time</span></div>` + ch('s', 'Night Shift’s Claude spend by day, at API prices'),
       c: { s: { k: 'bars', x: dayNames(14, { day: 'numeric' }), full: dayNames(14, { day: 'numeric', month: 'short' }), s: [{ n: 'Claude', v, c: 'var(--c1)' }], f: (x) => '$' + x.toFixed(x % 1 && x < 100 ? 1 : 0) } } };
   } },
   time: { n: 'Home and away', draw(q) {

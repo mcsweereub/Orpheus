@@ -45,6 +45,12 @@ public static partial class DevTools
             await v.TestScript("document.querySelector('.w-todo .td input').click()");
             await Task.Delay(700);
             Check(await v.TestScript("document.querySelector('.w-todo .td input').checked") == "true", "a to-do can be ticked");
+            // Several Claude accounts: each one's name (as text) and week.
+            await v.TestScript("(()=>{const n=Date.now()/1000,u=(w,f)=>({at:n-600,five_hour:f,five_hour_resets_at:n+9000,seven_day:w,seven_day_resets_at:n+260000});src.nightstate={data:{usage:u(.79,.31),accounts:[{key:'b',name:'Second <b>',enabled:true,usage:u(.42,.66)},{key:'',name:'Mine',main:true,enabled:true,usage:u(.79,.31)}]}};draw()})()");
+            Check(await v.TestScript("planUse().map((x)=>x.n+' '+x.v+' '+x.five).join()==='Second <b> 42 66,Mine 79 31'") == "true", "each Claude account's usage is shown");
+            Check(await v.TestScript("(()=>{const d=document.createElement('div');d.innerHTML=useHtml();return d.querySelectorAll('.fu').length===2&&d.querySelector('.fu span').textContent==='Second <b>'})()") == "true", "account names are not treated as HTML");
+            await Task.Delay(400);
+            await v.TestPicture(Path.Combine(dir, "Accounts.png"));
             // Figures round the Swarm, and This PC at each size, with an hour of made-up readings.
             await v.TestScript("(()=>{const n=Date.now()/1000;src.nightstate={data:{usage:{at:n-600,five_hour:.08,five_hour_resets_at:n+9000,seven_day:.56,seven_day_resets_at:n+260000}}};src.pc={data:Array.from({length:60},(_,i)=>[n-3570+i*60,Math.max(2,Math.round(28+18*Math.sin(i/5)+14*Math.sin(i*1.7))),Math.round(52+6*Math.sin(i/14)),63])};draw()})()");
             foreach (var (name, size, tall, by) in new[] { ("small", "s", "0", "cpu"), ("normal", "", "", "cpu"), ("tall", "m", "1", "mem"), ("wide", "f", "0", "cpu") })

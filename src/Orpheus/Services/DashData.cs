@@ -43,7 +43,7 @@ public static class DashData
     /// <summary>Module data, by key: which module, its API path, and which parts are kept.</summary>
     static readonly (string Key, string Module, string Path, Func<JsonNode, JsonNode?> Trim)[] ModuleSources =
     {
-        ("nightstate", "nightshift", "/api/state", n => Pick(n, "counts", "usage", "caps", "settings", "totals")),
+        ("nightstate", "nightshift", "/api/state", n => Pick(n, "counts", "usage", "accounts", "caps", "settings", "totals")),
         ("money", "finigan", "/api/overview", n => Pick(n, "empty", "month", "day", "days_in_month", "last_date", "days_old", "is_current", "kpis", "pace", "budgets", "left_to_spend", "per_day")),
         ("habits", "momentum", "/api/habits", n => Pick(n, "habits")),
         ("habitsToday", "momentum", "/api/today", n => Pick(n, "due", "done")),

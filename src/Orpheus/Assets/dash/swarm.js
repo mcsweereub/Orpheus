@@ -6,21 +6,30 @@ window.orpheusCore = { setState: (s) => voice(['listening', 'talking'].includes(
 let look = { c1: [255, 138, 61], c2: [255, 92, 147], light: false };
 function heroHtml() {
   if (classic()) {
-    const b = brief(), m = toMerge().length, say = st.voice === 'listening' ? askBox() : answering() ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}</div>${pan('hero').s?.facts === '0' || !planUse().length ? '' : `<p class="fc">Claude used: ${planUse().map((x) => `<b>${x.v}%</b> ${x.wk ? 'this week' : 'these 5 hours'}`).join(', ')}</p>`}`;
+    const b = brief(), m = toMerge().length, say = st.voice === 'listening' ? askBox() : answering() ? qaBox() : `<div class="greet">${greeting()}${loc.setup.name ? ', ' + esc(loc.setup.name) : ''}</div>${b.map(([x, y]) => `<p>${x ? `<b>${esc(x)}</b> ` : ''}${esc(y)}</p>`).join('') || '<p>Nothing to report yet. Panels fill in as their data arrives.</p>'}<div class="acts">${m ? act({ t: 'open', page: 'module:nightshift' }, 'Review merges', 'go') : act({ t: 'open', page: 'Today' }, 'See today', 'go')}</div>${pan('hero').s?.facts === '0' || !planUse().length ? '' : `<p class="fc">Claude used: ${accountsUsed().length ? 'this week, ' + planUse().map((x) => `${esc(x.n)} <b>${x.v}%</b>`).join(', ') : planUse().map((x) => `<b>${x.v}%</b> ${x.wk ? 'this week' : 'these 5 hours'}`).join(', ')}</p>`}`;
     return `<div class="brief">${say}</div>${pill()}`;
   }
   return `<div class="word">${st.voice === 'listening' ? askBox() : (answering() ? qaBox() : '') + pill()}</div>`;
 }
-/** How much of your Claude plan is used, as Night Shift last saw it. */
-function planUse() {
-  const u = get('nightstate')?.usage, now = Date.now() / 1000; if (!u?.at) return [];
+/** The Claude accounts Night Shift uses, when there's more than one with figures. */
+function accountsUsed() {
+  const a = (get('nightstate')?.accounts || []).filter((x) => x.enabled && x.usage?.at); return a.length > 1 ? a : [];
+}
+function useOf(u) {
+  const now = Date.now() / 1000;
   return [['This week', u.seven_day, u.seven_day_resets_at, 1], ['5 hours', u.five_hour, u.five_hour_resets_at, 0]].filter((x) => typeof x[1] === 'number')
     .map(([n, v, t, wk]) => ({ n, wk, v: t && t <= now ? 0 : Math.round(v * 100), t: t > now ? (wk ? new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'short' }) + ' ' : '') + hm(t * 1000) : '', at: u.at }));
+}
+/** How much of your Claude plan is used, as Night Shift last saw it; with several accounts, each one's week. */
+function planUse() {
+  const many = accountsUsed(), u = get('nightstate')?.usage;
+  if (many.length) return many.flatMap((a) => { const [wk, five] = useOf(a.usage); return wk ? [{ ...wk, n: a.name, five: five?.v }] : []; });
+  return u?.at ? useOf(u) : [];
 }
 /** The same, along the foot of the Needs you card. */
 function useHtml() {
   const use = pan('focus').s?.facts === '0' ? [] : planUse(); if (!use.length) return '';
-  return `<button class="use" data-do="${esc('{"t":"open","page":"module:nightshift"}')}" aria-label="Claude used: ${use.map((x) => `${x.n.toLowerCase()} ${x.v}%${x.t ? ', resets ' + x.t : ''}`).join('; ')}" title="How much of your Claude plan's limits is used, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => x.t).map((x) => ` ${x.n}: resets ${x.t}.`).join('')}"><span class="ul">Claude used</span>${use.map((x) => `<span class="fu"><span>${x.n}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b>${x.t ? `<small>resets ${x.t}</small>` : ''}</span>`).join('')}</button>`;
+  return `<button class="use" data-do="${esc('{"t":"open","page":"module:nightshift"}')}" aria-label="Claude used: ${use.map((x) => `${esc(x.five === undefined ? x.n.toLowerCase() : x.n + ' this week')} ${x.v}%${x.t ? ', resets ' + x.t : ''}`).join('; ')}" title="How much of your Claude plan's limits is used, as Night Shift last saw them at ${hm(use[0].at * 1000)}.${use.filter((x) => x.t).map((x) => ` ${esc(x.n)}: ${x.five === undefined ? '' : `${x.v}% of the week and ${x.five}% of the 5 hours, `}resets ${x.t}.`).join('')}"><span class="ul">Claude used</span>${use.map((x) => `<span class="fu"><span class="clip">${esc(x.n)}</span><i><b style="width:${Math.min(100, x.v)}%"></b></i><b class="v">${x.v}%</b>${x.t ? `<small>${x.five === undefined ? '' : `5 hours ${x.five}%, week `}resets ${x.t}</small>` : ''}</span>`).join('')}</button>`;
 }
 /** The one thing under the Swarm: what it's doing, or that you can talk to it. It does the same as clicking the Swarm. */
 function pill() {
