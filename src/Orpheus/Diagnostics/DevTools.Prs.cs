@@ -113,6 +113,35 @@ public static partial class DevTools
             await Task.Delay(500);
             var one = await v.TestScript("(()=>{const c=cards.focus,t=c.querySelector('.prt');return [c.querySelector('.fh').textContent,c.querySelector('.prc').textContent,t.scrollHeight<=t.clientHeight+1,c.querySelector('.body').scrollHeight<=c.clientHeight].join('|')})()");
             Check(one == "\"Update The Informant from Dependabot|Checks passed|true|true\"", "one pull request in the headline: " + one);
+            // Nothing in the card is cut off: the widest heading font, at the sizes the card comes in, with one or several Claude accounts.
+            await v.TestScript("""
+                (()=>{const n=Date.now()/1000,u=(w,f)=>({at:n,five_hour:f,five_hour_resets_at:n+9000,seven_day:w,seven_day_resets_at:n+260000});window.__ns=src.nightstate;
+                window.__acc=(k)=>{src.nightstate={data:{usage:u(.71,.1),accounts:k?[{name:'Secondary',enabled:true,usage:u(0,.01)},{name:'Main',main:true,enabled:true,usage:u(.71,.1)}]:[]}}};
+                src.prs.data.list[0].title='Update uv-build requirement from <0.14.0,>=0.13.9 to >=0.14.0,<0.15.0 in the python-dependencies group across 1 directory';
+                draw()})()
+                """);
+            var theme = ConfigService.Current.Theme;
+            var headingWas = theme.HeadingFont;
+            theme.HeadingFont = "Michroma";
+            ThemeService.Apply(theme);
+            await Task.Delay(1500);
+            Check(await v.TestScript("[...document.fonts].some(f=>/Michroma/.test(f.family)&&f.status==='loaded')") == "true", "the wide heading font is in use");
+            var cutOff = await v.TestScript("""
+                (()=>{const c=cards.focus,bad=[];for(const k of [0,1])for(const [w,h] of [[760,210],[637,288],[520,230],[900,250],[480,300],[380,320]]){__acc(k);c.style.cssText=`width:${w}px;height:${h}px;min-height:0`;c.__key='';render('focus');
+                const r=c.getBoundingClientRect(),t=c.querySelector('.fh'),p=c.querySelector('.prt'),out=[...c.querySelectorAll('.body *')].filter(e=>{const x=e.getBoundingClientRect();return x.height&&(x.bottom>r.bottom+1||x.top<r.top-1||x.right>r.right+1)}).length;
+                if(out||t.scrollHeight>t.clientHeight+2||p.scrollHeight>p.clientHeight+2)bad.push([k,w,h,out,c.className].join(' '))}return bad.join('; ')})()
+                """);
+            Check(cutOff == "\"\"", "nothing in Needs you is cut off, at any size: " + cutOff);
+            foreach (var (k, wide, high) in new[] { (0, 760, 210), (1, 760, 210), (1, 480, 300) })
+            {
+                await v.TestScript($"__acc({k});cards.focus.style.cssText='width:{wide}px;height:{high}px;min-height:0';cards.focus.__key='';render('focus')");
+                await Task.Delay(300);
+                await v.TestPicture(Path.Combine(dir, $"Fit-{k}-{wide}.png"));
+            }
+            await v.TestScript("cards.focus.style.cssText='';src.nightstate=window.__ns;draw()");
+            theme.HeadingFont = headingWas;
+            ThemeService.Apply(theme);
+            await Task.Delay(500);
             CaptureScreen(w, Path.Combine(dir, "Dash-pr.png"));
             await v.TestScript("src.prs=__prs;loc.modules=__mods;draw()");
             w.Navigate("Today");

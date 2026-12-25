@@ -79,7 +79,7 @@ const P = {
   focus: { n: 'Needs you', cls: 'focus', has: () => !classic(), draw() {
     const all = focusList(), v = all.filter((x) => !st.later.has(x.k || x.a)), x = v[0];
     if (!x) return { b: `<div class="fh" style="--n:18">${all.length ? 'That can all wait.' : 'Nothing needs you.'}</div><p>${all.length ? `${plural(all.length, 'thing')} put off for now` : esc(calm())}</p><div class="acts">${all.length ? '<button data-ui="unlater">Show them again</button>' : act({ t: 'open', page: 'Today' }, 'See today')}</div>${useHtml()}` };
-    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="${x.pr ? 'prt' : 'clip'}" title="${esc(x.b)}">${esc(x.b)}</p>${states(x)}<div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.k || x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>${useHtml()}` };
+    return { b: `<div class="fh" style="--n:${Math.max(14, x.a.length)}">${esc(x.a)}</div><p class="prt" title="${esc(x.b)}">${esc(x.pr ? x.b.replace(/ in the \S+ group( across .*)?$/, '') : x.b)}</p>${states(x)}<div class="fr1"><div class="acts">${act(x.o, x.go, 'go3')}<button class="soft" data-ui="later" data-key="${esc(x.k || x.a)}" title="Put it off until Orpheus restarts">Later</button></div>${states(x).replace('class="prc"', 'class="prc in"')}${v.length > 1 ? `<ul>${v.slice(1, 4).map((y) => `<li><button class="plain clip" data-do="${esc(JSON.stringify(y.go === 'Done' ? { t: 'open', page: 'Today' } : y.o))}" title="${esc(y.b)}">${esc(y.a)}</button></li>`).join('')}</ul><button class="plain more" data-do='{"t":"open","page":"Today"}'>${v.length - 1} more</button>` : ''}</div>${useHtml()}` };
   } },
   weather: { n: 'Weather', tall: 1, draw(q) {
     const k = q.src[0] || 'weather', w = get(k), place = q.place;
@@ -104,7 +104,7 @@ const P = {
     if (miss >= 0) return { r, b: wait(`m:${ps[miss]}=X:${p}`) };
     const n = Math.min(...ms.map((m) => m.v.length)), rel = (m) => m.v.slice(-n).map((v) => (v / m.v[m.v.length - n] - 1) * 100), t = ms[0].t.slice(-n), rate = (v) => v.toFixed(v < 20 ? 4 : 2);
     const conv = q.s.conv === '1' ? `<label class="conv"><input id="amt-${q.id}" data-amt="${q.id}" inputmode="decimal" maxlength="12" aria-label="Amount in ${ps[0].slice(0, 3)}" value="${esc(q.s.amount || 100)}"><span>${ps[0].slice(0, 3)} is</span><b class="v clip" data-conv="${q.id}">${converted(q)}</b></label>` : '';
-    return { r, b: `<div class="line1" style="gap:1.3em">${ps.map((x, i) => `<span class="key"><i style="background:var(--c${i + 1})"></i>${nm(x)} <b class="v" style="color:var(--text)">${rate(ms[i].price)}</b></span>`).join('')}${ps.length < 3 ? `<span class="faint clip">change ${SPAN[p]}</span>` : ''}</div>` + ch('x', 'Change in each rate') + conv,
+    return { r, b: `<div class="line1" style="gap:.1em 1.3em;flex-wrap:wrap">${ps.map((x, i) => `<span class="key"><i style="background:var(--c${i + 1})"></i>${nm(x)} <b class="v" style="color:var(--text)">${rate(ms[i].price)}</b></span>`).join('')}${ps.length < 3 ? `<span class="faint clip">change ${SPAN[p]}</span>` : ''}</div>` + ch('x', 'Change in each rate') + conv,
       c: { x: { k: 'line', s: ps.map((x, i) => ({ n: nm(x), v: rel(ms[i]), c: `var(--c${i + 1})` })), f: (v) => (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) < 10 ? 1 : 0) + '%', ref: { v: 0, n: '' }, x: ticks(t, p), xt: stamp(t, p) } } };
   } },
   night: { n: 'Night Shift', open: 'module:nightshift', has: () => get('jobs') || mod('nightshift'), draw() {
@@ -295,6 +295,20 @@ function card(id, p, into) {
   else el.innerHTML = `<div class="head"><span class="h"></span><span class="r"></span>${p.today ? '' : DOTS}</div><div class="body"></div>`;
   into.append(el); cards[id] = el; box.observe(el);
 }
+/** Makes everything in the Needs you card fit, whatever the font, the text and the card's size: the least important parts tighten first, one step at a time. */
+function fitFocus(el) {
+  const b = el.querySelector('.body'), h = b?.querySelector('.fh'); if (!h || !el.clientHeight) return;
+  const t = b.querySelector('.prt'), cut = (x) => x && (x.scrollHeight > x.clientHeight + 2 || x.scrollWidth > x.clientWidth + 1);
+  const em = parseFloat(getComputedStyle(el).fontSize), room = el.clientHeight - em * .9;
+  const over = () => [...b.children].reduce((y, c) => Math.max(y, c.getBoundingClientRect().bottom), 0) - b.getBoundingClientRect().top > room;
+  el.classList.remove('f1', 'f2', 'f3', 'f4'); h.style.fontSize = '';
+  let px = parseFloat(getComputedStyle(h).fontSize); const down = (to) => { while (px > to && (over() || cut(h))) h.style.fontSize = (px -= 1) + 'px'; };
+  // Big enough to be the headline first; the rest gives way before it gets small.
+  while (px > em * 1.5 && cut(h)) h.style.fontSize = (px -= 1) + 'px';
+  for (const f of ['f1', 'f2', 'f3']) if (over()) { el.classList.add(f); down(em * (f === 'f1' ? 1.7 : 1.35)); }
+  down(em * 1.1);
+  if (over() || cut(t)) el.classList.add('f4');
+}
 function render(id) {
   const q = pan(id), p = P[q.type] || T[id], el = cards[id]; if (!el || !p || el.__hold) return; // held: you're dragging something in it
   if (p.raw) return cores();
@@ -313,6 +327,7 @@ function render(id) {
   charts(el, true);
 }
 function charts(el, force) {
+  if (el.classList.contains('focus')) fitFocus(el);
   for (const c of el.querySelectorAll('[data-c]')) {
     const d = el.__c?.[c.dataset.c]; if (!d || !c.clientWidth || c.clientHeight < 12) continue;
     const k = c.clientWidth + 'x' + c.clientHeight; if (!force && c.__k === k) continue; c.__k = k;

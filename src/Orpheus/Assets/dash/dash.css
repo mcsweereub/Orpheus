@@ -127,6 +127,11 @@ button.soft { color: var(--text); border-color: color-mix(in srgb, var(--a3) 55%
 @container (height > 215px) { .fu small { display: block; } }
 @container (235px < height < 305px) { .body:has(.use) .fr1 ul { display: none; } .body:has(.use) .fr1 .more { display: inline-block; } }
 @container (height < 205px) { .focus .body:has(.use) { gap: .1em; } .body:has(.use) .fh { font-size: clamp(1.2em, min(calc(92cqw / var(--n) / .57), 16cqh), 2em); -webkit-line-clamp: 1; } .body:has(.use) .fr1 { margin-top: .3em; } .use { margin-top: .5em; padding-top: .45em; } }
+/* When it doesn't all fit (fitFocus): the checks move beside the buttons, then the spaces and small print tighten, then the text gets smaller. */
+.fr1 .prc { display: none; } .f1 .body > .prc { display: none; } .f1 .fr1 .prc { display: flex; } .f1 .fr1 ul { display: none !important; } .f1 .fr1 .more { display: inline-block !important; }
+.f1 .fr1 { align-items: center; margin-top: .6em; } .f1 .use { margin-top: .6em; padding-top: .5em; }
+.f2 .fu small { display: none !important; } .focus.f2 .body { gap: .15em; } .f2 .fr1 { margin-top: .35em; } .f2 .use { margin-top: .4em; padding-top: .4em; }
+.f3 .prt { font-size: .92em; } .f3 .acts button { min-height: 2.1em; padding-block: .2em; } .focus.f4 .prt { -webkit-line-clamp: 1; }
 /* Coming up: times down a line */
 .tl { gap: 0; } .tr { display: grid; grid-template-columns: 3.7em 1.1em minmax(0, 1fr); padding-bottom: .9em; position: relative; flex: none; } .tr > .v { color: var(--sub); font-size: .92em; padding-top: .1em; } .tr b { font-weight: 600; display: block; } .tr small { display: block; color: var(--sub); font-size: .92em; }
 .tr i { width: .55em; height: .55em; border-radius: 50%; border: 2px solid var(--a1); margin-top: .45em; box-sizing: content-box; margin-left: -.15em; } .tr.on i { background: var(--a1); } .tr:not(:last-child)::before { content: ''; position: absolute; left: calc(3.7em + .22em); top: 1.35em; bottom: -.3em; width: 1px; background: var(--edge); }
