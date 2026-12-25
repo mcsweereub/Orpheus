@@ -295,6 +295,7 @@ public static partial class DevTools
             File.WriteAllText(Path.Combine(dir, "claude.txt"),
                 $"send {send.ActualWidth}x{send.ActualHeight}; arrow {glyph.ActualWidth:F1}x{glyph.ActualHeight:F1} at {at.X:F1},{at.Y:F1}\n" +
                 $"chat model: {Claude.ClaudeModels.Chat}; finigan: {Claude.ClaudeModels.ForModule("finigan")}; chat for finigan: {Claude.ClaudeModels.ChatFor("finigan")}; for momentum: {Claude.ClaudeModels.ChatFor("momentum")}\n");
+            await CapturePromptDialog(cv, dir);
             w.Navigate("Settings:Claude");
             await Task.Delay(700);
             if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.FindName("ModuleModelsList") is FrameworkElement list)
@@ -520,6 +521,46 @@ public static partial class DevTools
         }
 
         Application.Current.Shutdown();
+    }
+
+    /// <summary>The "Save a prompt" dialog and its open drop-down, in the current scheme and in Paper (light).</summary>
+    static async Task CapturePromptDialog(Views.Pages.ClaudeView cv, string dir)
+    {
+        var original = ConfigService.Current.Theme.Clone();
+        // Enough made-up modules that the list has to scroll; taken out again afterwards.
+        var samples = Enumerable.Range(1, 14).Select(i => new ModuleEntry { Id = $"sample{i}", Name = $"Sample_module {i}" }).ToList();
+        ConfigService.Current.Modules.AddRange(samples);
+        foreach (var light in new[] { false, true })
+        {
+            if (light)
+            {
+                ConfigService.Current.Theme.CopyColorsFrom(ThemePresets.Find("Paper")!);
+                ThemeService.Apply(ConfigService.Current.Theme);
+            }
+            var suffix = light ? "-light" : "";
+            var done = new TaskCompletionSource();
+            // TestEditPrompt blocks while the dialog is open, so this runs inside the dialog's own message loop.
+            _ = Application.Current.Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(900);
+                var dialog = Application.Current.Windows.OfType<Window>().First(x => x.Title == "Save a prompt");
+                Render(dialog, Path.Combine(dir, $"Prompt{suffix}.png"));
+                var pick = FindAll<Controls.ChoiceButton>(dialog).Single();
+                pick.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                await Task.Delay(600);
+                var menu = PresentationSource.CurrentSources.Cast<PresentationSource>()
+                    .SelectMany(s => FindAll<System.Windows.Controls.ContextMenu>(s.RootVisual)).First(m => m.IsOpen);
+                RenderElement(menu, Path.Combine(dir, $"Prompt-menu{suffix}.png"));
+                menu.IsOpen = false;
+                dialog.Close();
+                done.SetResult();
+            });
+            cv.TestEditPrompt();
+            await done.Task;
+        }
+        foreach (var s in samples) ConfigService.Current.Modules.Remove(s);
+        ConfigService.Current.Theme = original;
+        ThemeService.Apply(original);
     }
 
     /// <summary>One element on its own, over the theme background colour.</summary>

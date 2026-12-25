@@ -78,10 +78,10 @@ public sealed partial class ClaudeView
             Text = existing?.Text ?? _input.Text.Trim(), Tag = "What to ask Claude", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
             MinHeight = 90, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 6, 0, 0),
         };
-        var module = new ComboBox { Margin = new Thickness(0, 6, 0, 0) };
-        module.Items.Add(new ComboBoxItem { Content = "All of Orpheus", Tag = "" });
-        foreach (var m in ConfigService.Current.Modules) module.Items.Add(new ComboBoxItem { Content = m.Name, Tag = m.Id });
-        module.SelectedItem = module.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (existing?.Module ?? _workingOn ?? "")) ?? module.Items[0];
+        var module = new Controls.ChoiceButton { Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var choices = ConfigService.Current.Modules.Select(m => (Label: m.Name, Value: m.Id)).Prepend((Label: "All of Orpheus", Value: "")).ToList();
+        var current = existing?.Module ?? _workingOn ?? "";
+        module.SetOptions(choices, choices.Any(c => c.Value == current) ? current : ""); // a module since removed means all of Orpheus
 
         var form = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         form.Children.Add(Ui.Text("Name", 12.5, "SubTextBrush"));
@@ -99,11 +99,16 @@ public sealed partial class ClaudeView
         var p = existing ?? new SavedPrompt();
         p.Name = name.Text.Trim();
         p.Text = text.Text.Trim();
-        p.Module = (module.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        p.Module = module.Value;
         if (existing == null) Prompts.Add(p);
         ConfigService.Save();
         BuildActions();
     }
+
+#if DEBUG
+    /// <summary>For --capture: opens the "Save a prompt" dialog.</summary>
+    internal void TestEditPrompt() => EditPrompt(null);
+#endif
 
     static Button ActionChip(string glyph, string text, Action onClick)
     {

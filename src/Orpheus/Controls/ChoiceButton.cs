@@ -6,7 +6,7 @@ using Orpheus.Helpers;
 namespace Orpheus.Controls;
 
 /// <summary>
-/// A themed drop-down: a button showing the chosen option that opens a menu of the options. Used instead of
+/// The app's drop-down: a button showing the chosen option that opens a menu of the options. Use it instead of
 /// ComboBox, which has no Orpheus style and would draw in the Windows default look.
 /// </summary>
 public sealed class ChoiceButton : Button
