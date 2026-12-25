@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>Scratch vault</title>
+<body style="margin:0;background:#243"><textarea id="t" style="width:100vw;height:100vh;box-sizing:border-box"></textarea>
+<script>
+const { ipcRenderer } = require("electron");
+t.addEventListener("input", () => ipcRenderer.send("log", { e: "typed", value: t.value }));
+addEventListener("resize", () => ipcRenderer.send("log", { e: "size", w: Math.round(innerWidth * devicePixelRatio), h: Math.round(innerHeight * devicePixelRatio) }));
+</script></body>
