@@ -341,6 +341,9 @@ public class NightShiftHero : WidgetBase
             main.Children.Add(Title(queued > 0 ? $"{queued} job{(queued == 1 ? "" : "s")} in the queue" : "Nothing queued"));
             main.Children.Add(Sub(_error ?? (waiting ? "It carries on when your usage drops below the limits you set." : "Queue work in Night Shift and it runs while you're away.")));
         }
+        // Orpheus Link: what Night Shift is doing on the other PC.
+        if (Link.LinkService.Active)
+            foreach (var o in Link.LinkService.Node.OtherJobs) main.Children.Add(Sub("On " + Views.Dialogs.LinkDialogs.JobsLine(o)));
         actions.Children.Add(open);
         if (toMerge > 0)
         {

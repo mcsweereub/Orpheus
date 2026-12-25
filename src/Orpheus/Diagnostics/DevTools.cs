@@ -695,12 +695,18 @@ public static class DevTools
                 new() { At = DateTime.Now.AddHours(-3), Module = "Scholar", What = "failed", Pc = peer.Name, Note = "The connection dropped part-way." },
             ];
         });
+        node.ShowJobsForTest(new Link.PeerJobs(peer.Id, peer.Name,
+        [
+            new() { Id = 12, Title = "Finigan: import Monzo pots", Status = "running", Kind = "build", Project = "Finigan", Progress = "Running the tests" },
+            new() { Id = 14, Title = "Quizzler: switch scheduling to FSRS-6", Status = "queued", Kind = "build", Project = "Quizzler" },
+            new() { Id = 9, Title = "Research: train delay refunds", Status = "done", Kind = "research", Project = "claude-config" },
+        ], DateTime.UtcNow, ""));
         w.Navigate("Settings:Link");
         await Task.Delay(1200);
         Render(w, Path.Combine(dir, "Settings-link.png"));
         if (FindAll<Views.Pages.SettingsView>(w).FirstOrDefault()?.Content is System.Windows.Controls.ScrollViewer sv)
         {
-            sv.ScrollToVerticalOffset(sv.VerticalOffset + 620);
+            sv.ScrollToVerticalOffset(sv.VerticalOffset + 480);
             await Task.Delay(400);
             Render(w, Path.Combine(dir, "Settings-link-2.png"));
         }
@@ -719,6 +725,11 @@ public static class DevTools
         }
         Link.CopyInfo Copy(long version, long bytes, int daysAgo) => new() { Version = version, Bytes = bytes, Files = 1, Hash = version.ToString(), Modified = version == 0 ? default : DateTime.UtcNow.AddDays(-daysAgo) };
         Link.LinkModule Mod(string name) => new(name.ToLowerInvariant(), name, dir, false);
+        LocalAi.NightShiftCli.TestExe = "nightshift.exe (capture)";
+        var queue = Shot("Night Shift queue", "Link-queue.png");
+        w.LocalAiPage.ShowQueueForTest();
+        await queue;
+        LocalAi.NightShiftCli.TestExe = null;
         var review = Shot("Sync with OLD-LAPTOP", "Link-review.png");
         Views.Dialogs.LinkDialogs.ShowReview(w, peer,
         [

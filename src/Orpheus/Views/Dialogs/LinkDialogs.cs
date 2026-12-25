@@ -23,6 +23,15 @@ public static class LinkDialogs
 
     public static string When(DateTime utc) => utc == default ? "" : utc.ToLocalTime().ToString("d MMM yyyy, HH:mm");
 
+    /// <summary>The other PC's Night Shift in one line.</summary>
+    public static string JobsLine(PeerJobs p)
+    {
+        if (p.Problem.Length > 0) return $"{p.Pc}: {p.Problem}{(p.At is { } at ? $" Last seen {When(at)}." : "")}";
+        var running = p.Jobs.Where(j => j.Status == "running").Select(j => j.Title).ToList();
+        int waiting = p.Jobs.Count(j => j.Status != "running" && j.Status != "done");
+        return $"{p.Pc}: {(running.Count == 0 ? "nothing running" : "running " + string.Join(", ", running))} · {waiting} waiting";
+    }
+
     static string About(CopyInfo c) =>
         c.Version == 0 ? "no data" :
         c.Running && c.Files == 0 ? "open now" :

@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Orpheus.Link;
 
 namespace Orpheus.Diagnostics;
@@ -84,6 +85,7 @@ public static class LinkTest
             await Syncing(a, b, Check).ConfigureAwait(false);
             await BadCopies(a, b, Check).ConfigureAwait(false);
             await SharingOllama(a, b, Check).ConfigureAwait(false);
+            await NightShiftJobs(a, b, Check).ConfigureAwait(false);
             await Offline(a, b, Check).ConfigureAwait(false);
         }
         catch (Exception ex) { Check(false, "stopped early: " + ex); }
@@ -319,7 +321,9 @@ public static class LinkTest
         b.Node.Update(s => s.Sync["beta"] = false);
         await a.Use("beta", "newest").ConfigureAwait(false);
         check((await b.Open("beta").ConfigureAwait(false)).Kind == LinkOutcomeKind.Off && b.Read("beta") == "newer", "sync off for a module: left alone");
-        check(!b.Node.Syncs("nightshift"), "Night Shift's queue doesn't sync by default");
+        check(new[] { "guardian", "privacy", "nightshift" }.All(m => !LinkNode.SyncsByDefault(m)) && LinkNode.SyncsByDefault("finigan"), "every module syncs by default except Night Shift, Guardian and Privacy");
+        b.Node.Update(s => s.Sync["nightshift"] = s.Sync["guardian"] = true);
+        check(b.Node.Syncs("guardian") && !b.Node.Syncs("nightshift"), "Guardian can be switched on; Night Shift's folder is never copied, even if link.json says so");
         check(b.Node.Log.Any(l => l is { What: "received", Bytes: > 0 }) && a.Node.Log.Any(l => l is { What: "sent", Bytes: > 0 }), "transfers are logged on both ends");
     }
 
@@ -441,6 +445,154 @@ public static class LinkTest
             check((await Call(m, path, m == HttpMethod.Get ? null : "{}").ConfigureAwait(false)).Item1 is 403 or 404, $"sharing on: {m} {path} refused");
         check(seen.Count == before, "none of those reached Ollama");
         b.Node.Update(s => s.OllamaFrom = "");
+    }
+
+    /// <summary>A pretend Night Shift: a job list in the shape `nightshift list --json` prints, whose jobs can be held.</summary>
+    sealed class Queue
+    {
+        public readonly JsonArray Jobs = new();
+        public readonly List<string> Told = new();
+        public bool CanHold = true;
+        public Action? AfterRead;
+
+        public Queue(Pc pc)
+        {
+            pc.Node.OwnJobs = () =>
+            {
+                var read = LinkJobs.Read((JsonArray)Jobs.DeepClone(), DateTimeOffset.UtcNow);
+                AfterRead?.Invoke();
+                return Task.FromResult<List<LinkJob>?>(read);
+            };
+            pc.Node.HoldJob = id =>
+            {
+                if (!CanHold || Status(id) != "queued") return Task.FromResult(false);
+                Set(id, "idea");
+                return Task.FromResult(true);
+            };
+            pc.Node.JobClashed += (j, _, clash, held) => Told.Add($"{j.Id} {clash} {held}");
+        }
+
+        public JsonObject Job(long id) => Jobs.OfType<JsonObject>().First(j => (long)j["id"]! == id);
+        public string Status(long id) => (string)Job(id)["status"]!;
+        public void Set(long id, string status) => Job(id)["status"] = status;
+
+        public void Add(long id, string title, string status, long created, string project = @"C:\Code\Finigan", string kind = "task", string? text = null, long finished = 0) => Jobs.Add(new JsonObject
+        {
+            ["id"] = id, ["title"] = title, ["status"] = status, ["created_at"] = created, ["finished_at"] = finished == 0 ? null : finished, ["repo"] = project,
+            ["kind"] = kind, ["kind_name"] = "build", ["prompt"] = "A PRIVATE PROMPT", ["progress"] = "Step 3", ["local"] = text == null ? null : new JsonObject { ["text"] = text },
+        });
+    }
+
+    static async Task NightShiftJobs(Pc a, Pc b, Action<bool, string> check)
+    {
+        using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false });
+        async Task<(int Status, string Body)> AskA(string? key)
+        {
+            using var r = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{a.Node.ListenPort}/link/nightshift/jobs");
+            if (key != null) r.Headers.Add(LinkNode.KeyHeader, key);
+            using var resp = await http.SendAsync(r).ConfigureAwait(false);
+            return ((int)resp.StatusCode, await resp.Content.ReadAsStringAsync().ConfigureAwait(false));
+        }
+        async Task Both() { await a.Node.SyncJobs().ConfigureAwait(false); await b.Node.SyncJobs().ConfigureAwait(false); }
+
+        check((await AskA(KeyOf(b)).ConfigureAwait(false)).Status == 503, "jobs: no Night Shift on that PC says so");
+        var (qa, qb) = (new Queue(a), new Queue(b));
+        long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        qa.Add(1, "Dark mode", "running", now - 900);
+        qa.Add(2, "Only on A", "queued", now - 800);
+        qa.Add(3, "Just an idea", "idea", now - 800);
+        qa.Add(4, "Given away", "sent", now - 800);
+        check((await AskA(null).ConfigureAwait(false)).Status == 401, "jobs: no key, refused");
+        var (code, body) = await AskA(KeyOf(b)).ConfigureAwait(false);
+        check(code == 200 && body.Contains("Dark mode") && !body.Contains("PRIVATE") && !body.Contains("Code") && !body.Contains("Just an idea") && !body.Contains("Given away"),
+            "jobs: running and waiting ones are shared, without prompts, paths, ideas or sent jobs");
+
+        // Running on A, waiting on B (typed a little differently, in a projects folder elsewhere).
+        qb.Add(11, "dark  mode!", "queued", now - 1000, @"D:\Work\finigan\");
+        qb.Add(12, "Dark mode", "queued", now - 1000, @"C:\Code\Quizzler");
+        qb.Add(13, "Only on B", "queued", now - 1000);
+        await Both().ConfigureAwait(false);
+        check(qb.Status(11) == "idea" && qa.Status(1) == "running" && qb.Told.SequenceEqual(["11 StartedThere True"]), "same job started on A: B holds its copy and says so once");
+        check(qb.Status(12) == "queued" && qb.Status(13) == "queued" && qa.Status(2) == "queued", "the same title in another project, and other jobs, are left alone");
+        check(b.Node.OtherJobs is [{ Problem: "" } seen] && seen.Jobs.Count == 2 && seen.Jobs[0] is { Status: "running", Progress: "Step 3" }, "B sees A's running and waiting jobs");
+        qa.Set(2, "running");
+        await b.Node.SyncJobs().ConfigureAwait(false);
+        check(b.Node.OtherJobs[0].Jobs.Count(j => j.Status == "running") == 2, "a job that starts on A shows as running on B");
+        qb.Set(11, "queued");
+        await Both().ConfigureAwait(false);
+        check(qb.Status(11) == "queued", "queued again by hand after being held: left alone");
+
+        // Waiting on both: one stays, whichever PC looks first and even if both look at once.
+        for (int round = 0; round < 3; round++)
+        {
+            long id = 20 + round;
+            qa.Add(id, $"On both {round}", "queued", now - 500 + (round == 1 ? 50 : 0));
+            qb.Add(id, $"On both {round}", "queued", now - 500 + (round == 0 ? 50 : 0));
+            if (round == 1) { await b.Node.SyncJobs().ConfigureAwait(false); await a.Node.SyncJobs().ConfigureAwait(false); }
+            else await Task.WhenAll(a.Node.SyncJobs(), b.Node.SyncJobs()).ConfigureAwait(false);
+            await Both().ConfigureAwait(false);
+            var left = (qa.Status(id), qb.Status(id));
+            check(round switch { 0 => left == ("queued", "idea"), 1 => left == ("idea", "queued"), _ => left is ("queued", "idea") or ("idea", "queued") },
+                $"waiting on both ({(round == 0 ? "A's is older" : round == 1 ? "B's is older" : "same second")}): exactly one stays");
+        }
+
+        // Done on A while B couldn't see it; and an old one from before B's was queued.
+        qa.Add(30, "Finished meanwhile", "done", now - 700, finished: now - 60);
+        qb.Add(30, "Finished meanwhile", "queued", now - 600);
+        qa.Add(31, "Weekly tidy", "done", now - 90_000, finished: now - 80_000);
+        qb.Add(31, "Weekly tidy", "queued", now - 600);
+        await Both().ConfigureAwait(false);
+        check(qb.Status(30) == "idea" && qb.Status(31) == "queued", "done there since it was queued here: held; done long before: runs");
+
+        // Local jobs share titles, so their text counts; Night Shift's own upkeep and follow-ups never match.
+        qa.Add(40, "Summarise notes", "running", now - 400, "", "local", "Monday");
+        qb.Add(40, "Summarise notes", "queued", now - 300, "", "local", "Tuesday");
+        qb.Add(41, "Summarise notes", "queued", now - 300, "", "local", "Monday");
+        qa.Add(42, "Check which ideas are still needed", "running", now - 400);
+        qb.Add(42, "Check which ideas are still needed", "queued", now - 300);
+        qa.Add(43, "Revise: a choice", "running", now - 400, kind: "revise");
+        qb.Add(43, "Revise: a choice", "queued", now - 300, kind: "revise");
+        await Both().ConfigureAwait(false);
+        check((qb.Status(40), qb.Status(41)) == ("queued", "idea"), "local jobs match only with the same text");
+        check(qb.Status(42) == "queued" && qb.Status(43) == "queued", "upkeep jobs and follow-ups are left alone");
+
+        // A job being sent from A to B: B read its queue after it arrived, so A must already show it as sent.
+        qa.Add(50, "Handed over", "queued", now - 200);
+        qb.AfterRead = () => { qb.AfterRead = null; qa.Set(50, "sent"); qb.Add(50, "Handed over", "queued", now); };
+        await b.Node.SyncJobs().ConfigureAwait(false);
+        await Both().ConfigureAwait(false);
+        check(qb.Status(50) == "queued", "a job sent from A to B isn't held on B");
+
+        // Running on both, and one that can't be held: said once each.
+        qa.Add(60, "Too late", "running", now - 100);
+        qb.Add(60, "Too late", "running", now - 100);
+        qa.Add(61, "Stuck", "running", now - 100);
+        qb.Add(61, "Stuck", "queued", now - 100);
+        qb.CanHold = false;
+        await Both().ConfigureAwait(false);
+        await Both().ConfigureAwait(false);
+        check(qb.Told.Count(t => t == "60 RunningOnBoth False") == 1 && qb.Status(60) == "running", "running on both: said once, neither stopped");
+        check(qb.Told.Count(t => t == "61 StartedThere False") == 1, "can't be held yet: said once");
+        qb.CanHold = true;
+        await b.Node.SyncJobs().ConfigureAwait(false);
+        check(qb.Status(61) == "idea", "and held as soon as it can be");
+
+        // Sharing off, and unreachable.
+        a.Node.Update(s => s.ShareJobs = false);
+        qa.Add(70, "Not shared", "running", now - 100);
+        qb.Add(70, "Not shared", "queued", now - 100);
+        await Both().ConfigureAwait(false);
+        check((await AskA(KeyOf(b)).ConfigureAwait(false)).Status == 403 && b.Node.OtherJobs[0].Problem.Contains("isn't sharing") && qb.Status(70) == "queued", "sharing off on A: refused, nothing held on B");
+        check(a.Node.OtherJobs.Count == 0, "sharing off: this PC shows nothing either");
+        a.Node.Update(s => s.ShareJobs = true);
+        int port = b.Peer.Port;
+        a.Node.StopListening();
+        await b.Node.SyncJobs().ConfigureAwait(false);
+        check(b.Node.OtherJobs[0] is { Problem.Length: > 0, Jobs.Count: > 0 } && qb.Status(70) == "queued", "A offline: its last known jobs are shown as such, nothing held");
+        a.Node.Listen(IPAddress.Loopback, port);
+        await b.Node.SyncJobs().ConfigureAwait(false);
+        check(b.Node.OtherJobs[0].Problem == "" && qb.Status(70) == "idea", "A back: caught up");
+        check(File.ReadAllText(Path.Combine(b.Root, "local", "link.json")).Contains("\"held_jobs\""), "held jobs are remembered across restarts");
     }
 
     static async Task Offline(Pc a, Pc b, Action<bool, string> check)

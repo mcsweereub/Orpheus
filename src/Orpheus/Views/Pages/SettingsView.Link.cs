@@ -13,11 +13,11 @@ namespace Orpheus.Views.Pages;
 // Built in code into LinkPanel.
 public partial class SettingsView
 {
-    CheckBox _linkOn = null!, _linkShareOllama = null!;
+    CheckBox _linkOn = null!, _linkShareOllama = null!, _linkShareJobs = null!;
     TextBlock _linkStatus = null!;
     TextBox _linkName = null!;
     Button _linkShowCode = null!, _linkEnterCode = null!;
-    StackPanel _linkBody = null!, _linkPeers = null!, _linkModules = null!, _linkLog = null!;
+    StackPanel _linkBody = null!, _linkPeers = null!, _linkModules = null!, _linkJobs = null!, _linkLog = null!;
     Controls.ChoiceButton _linkOllamaFrom = null!;
     bool _linkRefreshQueued, _linkLogAll;
 
@@ -72,9 +72,21 @@ public partial class SettingsView
         _linkBody.Children.Add(_linkPeers);
 
         _linkBody.Children.Add(SubHeading("Modules that sync"));
-        _linkBody.Children.Add(Hint("Files that look like keys, passwords or tokens (.env, *.key, *.pem…) never leave this PC. Night Shift, Guardian and Privacy start off because their data is about the PC they're on."));
+        _linkBody.Children.Add(Hint("Files that look like keys, passwords or tokens (.env, *.key, *.pem…) never leave this PC. Guardian and Privacy start off because their data is about the PC they're on. Night Shift shares its jobs instead (below)."));
         _linkModules = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         _linkBody.Children.Add(_linkModules);
+
+        _linkBody.Children.Add(SubHeading("Night Shift jobs"));
+        _linkShareJobs = new CheckBox { Content = "Share Night Shift's jobs with paired PCs" };
+        _linkShareJobs.Click += (_, _) =>
+        {
+            LinkService.Node.Update(s => s.ShareJobs = _linkShareJobs.IsChecked == true);
+            _ = LinkService.SyncJobs();
+        };
+        _linkBody.Children.Add(_linkShareJobs);
+        _linkBody.Children.Add(Hint("Each PC shows what the other is running and has waiting, refreshed every minute. If the same job (same project and title) is on both, only one PC does it: the other moves its copy to Ideas and tells you. Titles and progress are shared, never prompts. It needs this switched on, and Orpheus open with Night Shift running in it, on both PCs."));
+        _linkJobs = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        _linkBody.Children.Add(_linkJobs);
 
         _linkBody.Children.Add(SubHeading("Local models"));
         _linkShareOllama = new CheckBox { Content = "Share my local models (Ollama) with paired PCs" };
@@ -97,6 +109,7 @@ public partial class SettingsView
         LinkService.Node.Changed += QueueLinkRefresh;
         LinkService.ListenerChanged += QueueLinkRefresh;
         LinkService.StatusChanged += _ => QueueLinkRefresh();
+        LinkService.JobsChanged += QueueLinkRefresh;
     }
 
     void QueueLinkRefresh()
@@ -127,6 +140,9 @@ public partial class SettingsView
         if (!_linkName.IsKeyboardFocused) _linkName.Text = s.PcName;
         _linkShowCode.IsEnabled = _linkEnterCode.IsEnabled = node.Listening;
         _linkShareOllama.IsChecked = s.ShareOllama;
+        _linkShareJobs.IsChecked = s.ShareJobs;
+        _linkJobs.Children.Clear();
+        foreach (var o in node.OtherJobs) _linkJobs.Children.Add(Ui.Text(LinkDialogs.JobsLine(o), 13));
         var peers = node.Peers;
         _linkOllamaFrom.SetOptions(peers.Select(x => (x.Name, x.Id)).Prepend(("This PC", "")), s.OllamaFrom);
 
@@ -135,7 +151,7 @@ public partial class SettingsView
         foreach (var peer in peers) _linkPeers.Children.Add(PeerRow(peer));
 
         _linkModules.Children.Clear();
-        foreach (var e in ConfigService.Current.Modules) _linkModules.Children.Add(LinkModuleRow(e, peers));
+        foreach (var e in ConfigService.Current.Modules.Where(m => LinkNode.CanSync(m.Id))) _linkModules.Children.Add(LinkModuleRow(e, peers));
         if (ConfigService.Current.Modules.Count == 0) _linkModules.Children.Add(Hint("No modules yet."));
 
         BuildLinkLog();
