@@ -147,6 +147,10 @@ public sealed partial class ModuleHost
                 psi.Environment["PATH"] = Path.Combine(venv, "Scripts") + ";" + Environment.GetEnvironmentVariable("PATH");
             }
             foreach (var (k, v) in m.Env) psi.Environment[k] = Fill(v, allowToken: true);
+#if DEBUG
+            // After the manifest's own variables: a test run's modules must not reach your real settings.
+            ScratchData.PassTo(psi, ConfigService.IsScratch ? ConfigService.DataDir : null);
+#endif
             // The Claude model you gave this module in Orpheus, for its own AI features (absent = its own setting).
             StartedModel = Claude.ClaudeModels.ForModule(Entry.Id);
             psi.Environment.Remove(Claude.ClaudeModels.EnvVar);
