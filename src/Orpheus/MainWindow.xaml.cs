@@ -734,8 +734,45 @@ public partial class MainWindow : Window
         SetHotkey(ConfigService.Current.HotkeyEnabled);
     }
 
+    bool _sent;
+    static readonly TimeSpan SendWait = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Orpheus Link: the stopped modules' changes go to the other PC before this one stops answering. At most a few
+    /// seconds, with a window saying why once it's long enough to notice. What doesn't make it goes next time.
+    /// </summary>
+    async void SendThenClose()
+    {
+        await Task.Yield(); // Close() isn't allowed until the Closing event has returned
+        IsEnabled = false;
+        Window? note = null;
+        try
+        {
+            var sent = Link.LinkService.Sent();
+            var limit = Task.Delay(SendWait);
+            if (await Task.WhenAny(sent, limit, Task.Delay(400)) != sent && !limit.IsCompleted)
+            {
+                var skip = new TaskCompletionSource();
+                note = Views.Dialogs.LinkDialogs.Sending(this, () => skip.TrySetResult());
+                await Task.WhenAny(sent, limit, skip.Task);
+            }
+        }
+        finally
+        {
+            _sent = true;
+            _closing = false;
+            note?.Close();
+            Close();
+        }
+    }
+
+    /// <summary>Set when Windows is signing out or shutting down: then nothing may hold the window open.</summary>
+    public bool SessionIsEnding;
+    bool _closing;
+
     void OnClosing(object? sender, CancelEventArgs e)
     {
+        if (_closing) { e.Cancel = true; return; } // already on its way: the last changes are being sent
         var c = ConfigService.Current;
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
         if (!r.IsEmpty)
@@ -749,6 +786,12 @@ public partial class MainWindow : Window
         ConfigService.Save();
         DashData.Save();
         ModuleManager.StopAll();
+        if (!_sent && !SessionIsEnding && Link.LinkService.Active && !Link.LinkService.Sent().IsCompleted)
+        {
+            e.Cancel = _closing = true;
+            SendThenClose();
+            return;
+        }
         TrayIcon.Remove();
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd != IntPtr.Zero) Native.UnregisterHotKey(hwnd, HotkeyId);

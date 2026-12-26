@@ -138,24 +138,29 @@ public sealed partial class LinkNode
     {
         var peers = Peers;
         if (!Syncs(m.Id)) return Task.FromResult(new LinkOutcome(LinkOutcomeKind.Off));
-        return WithGate(m.Id, async () =>
+        return WithGateAsking(m.Id, async () =>
         {
             LinkData.Recover(m.Project, Parking(m));
             var result = new LinkOutcome(LinkOutcomeKind.UpToDate);
             foreach (var peer in peers)
             {
-                LinkOutcome one;
-                try { one = await SyncWith(peer, m, ask, ct).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException)
-                {
-                    LinkData.Recover(m.Project, Parking(m));
-                    one = Fail(m, peer, ex.Message);
-                }
+                var one = await TrySync(peer, m, ask, ct).ConfigureAwait(false);
                 // With several PCs, report the one most worth knowing about.
                 if (one.Kind > result.Kind) result = one;
             }
             return result;
         });
+    }
+
+    /// <summary><see cref="SyncWith"/>, with a failure logged and this PC's folder put back.</summary>
+    async Task<LinkOutcome> TrySync(LinkPeer peer, LinkModule m, Func<LinkOutcome, Task<LinkChoice>>? ask, CancellationToken ct)
+    {
+        try { return await SyncWith(peer, m, ask, ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException)
+        {
+            LinkData.Recover(m.Project, Parking(m));
+            return Fail(m, peer, ex.Message);
+        }
     }
 
     LinkOutcome Fail(LinkModule m, LinkPeer peer, string why)
@@ -312,7 +317,7 @@ public sealed partial class LinkNode
     }
 
     /// <summary>Carries out the owner's choice for a stopped module.</summary>
-    public Task<LinkOutcome> Resolve(LinkPeer peer, string moduleId, LinkChoice choice, CancellationToken ct = default) => WithGate(moduleId, async () =>
+    public Task<LinkOutcome> Resolve(LinkPeer peer, string moduleId, LinkChoice choice, CancellationToken ct = default) => WithGateAsking(moduleId, async () =>
     {
         var m = await FindModule(moduleId).ConfigureAwait(false) ?? throw new IOException("That module isn't in Orpheus any more.");
         try

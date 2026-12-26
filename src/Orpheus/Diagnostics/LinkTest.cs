@@ -24,7 +24,7 @@ public static class LinkTest
         public readonly string Root;
         public readonly HashSet<string> Running = new();
         public readonly LinkNode Node;
-        public readonly List<string> Ids = ["alpha", "beta", "gamma", "delta", "nightshift"];
+        public readonly List<string> Ids = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "nightshift"];
 
         public Pc(string root, string name)
         {
@@ -85,6 +85,7 @@ public static class LinkTest
             await Syncing(a, b, Check).ConfigureAwait(false);
             await BadCopies(a, b, Check).ConfigureAwait(false);
             await SharingOllama(a, b, Check).ConfigureAwait(false);
+            await Prefetching(a, b, Check).ConfigureAwait(false);
             await NightShiftJobs(a, b, Check).ConfigureAwait(false);
             await Offline(a, b, Check).ConfigureAwait(false);
         }
@@ -610,6 +611,107 @@ public static class LinkTest
         await b.Node.SyncJobs().ConfigureAwait(false);
         check(b.Node.OtherJobs[0].Problem == "" && qb.Status(70) == "idea", "A back: caught up");
         check(File.ReadAllText(Path.Combine(b.Root, "local", "link.json")).Contains("\"held_jobs\""), "held jobs are remembered across restarts");
+    }
+
+    /// <summary>A module stops on one PC, which tells the other, which fetches without anyone opening anything.</summary>
+    static async Task Prefetching(Pc a, Pc b, Action<bool, string> check)
+    {
+        var heard = new List<(string Module, LinkOutcome Outcome)>();
+        void Heard(LinkModule m, LinkOutcome o) { lock (heard) heard.Add((m.Id, o)); }
+        b.Node.Prefetched += Heard;
+        async Task Change(Pc pc, string id, string value)
+        {
+            pc.Write(id, value);
+            await pc.Node.StoppedAndTell(id).ConfigureAwait(false);
+        }
+
+        await a.Use("epsilon", "one").ConfigureAwait(false);
+        await b.Open("epsilon", LinkChoice.TakeTheirs).ConfigureAwait(false);
+        int backups = b.Node.Backups("epsilon").Count;
+        await Change(a, "epsilon", "two").ConfigureAwait(false);
+        check(b.Read("epsilon") == "two", "prefetch: the change has arrived by the time the sender is done, without opening the module");
+        check(b.Node.Backups("epsilon").Count == backups + 1 && heard is [("epsilon", { Kind: LinkOutcomeKind.Received })], "prefetch: backed up first, and reported");
+        await a.Node.StoppedAndTell("epsilon").ConfigureAwait(false);
+        check(heard.Count == 1, "prefetch: nothing new, nothing sent");
+        check((await b.Open("epsilon").ConfigureAwait(false)).Kind == LinkOutcomeKind.UpToDate, "prefetch: opening then finds it up to date");
+
+        // Only a key from pairing gets a message through.
+        a.Write("epsilon", "three");
+        await a.Node.NoteStopped("epsilon").ConfigureAwait(false);
+        using (var http = new HttpClient(new SocketsHttpHandler { UseProxy = false }))
+        {
+            async Task<int> Post(string? key, HttpMethod? method = null)
+            {
+                using var r = new HttpRequestMessage(method ?? HttpMethod.Post, $"http://127.0.0.1:{b.Node.ListenPort}/link/changed/epsilon");
+                if (key != null) r.Headers.Add(LinkNode.KeyHeader, key);
+                using var resp = await http.SendAsync(r).ConfigureAwait(false);
+                return (int)resp.StatusCode;
+            }
+            check(await Post(null).ConfigureAwait(false) == 401, "prefetch: no key, refused");
+            check(await Post(Convert.ToHexString(RandomNumberGenerator.GetBytes(32))).ConfigureAwait(false) == 401, "prefetch: wrong key, refused");
+            check(await Post(KeyOf(b)).ConfigureAwait(false) == 401, "prefetch: that PC's own key, refused");
+            check(await Post(KeyOf(a), HttpMethod.Get).ConfigureAwait(false) == 404, "prefetch: only as a POST");
+            check(b.Read("epsilon") == "two" && heard.Count == 1, "prefetch: none of those fetched anything");
+        }
+
+        // Open here: left alone, and said again later.
+        b.Running.Add("epsilon");
+        await a.Node.StoppedAndTell("epsilon").ConfigureAwait(false);
+        check(b.Read("epsilon") == "two" && heard.Count == 1, "prefetch: module running here, untouched");
+        b.Running.Clear();
+        await a.Node.TellAgain().ConfigureAwait(false);
+        check(b.Read("epsilon") == "three", "prefetch: fetched once it's closed");
+
+        // Open on the sender again: nothing to say yet.
+        a.Running.Add("epsilon");
+        a.Write("epsilon", "still open");
+        await a.Node.StoppedAndTell("epsilon").ConfigureAwait(false);
+        check(b.Read("epsilon") == "three", "prefetch: nothing sent while the module is running on the sender");
+        a.Running.Clear();
+
+        // Changed on both.
+        b.Write("epsilon", "B side");
+        var meta = b.Meta("epsilon");
+        backups = b.Node.Backups("epsilon").Count;
+        await Change(a, "epsilon", "A side").ConfigureAwait(false);
+        check(b.Read("epsilon") == "B side" && a.Read("epsilon") == "A side" && heard[^1].Outcome is { Kind: LinkOutcomeKind.NeedsChoice, Compare: LinkCompare.Conflict },
+            "prefetch: conflict, nothing overwritten on either PC");
+        check(b.Node.Backups("epsilon").Count == backups && b.Meta("epsilon").SyncedFrom.SequenceEqual(meta.SyncedFrom), "prefetch: conflict leaves no backup and no new match");
+
+        // Never matched.
+        b.Write("zeta", "only on B");
+        await Change(a, "zeta", "only on A").ConfigureAwait(false);
+        check(b.Read("zeta") == "only on B" && heard[^1].Outcome is { Kind: LinkOutcomeKind.NeedsChoice, Compare: LinkCompare.FirstSync }, "prefetch: first sync, untouched");
+
+        // The other PC is asleep.
+        await b.Node.Resolve(b.Peer, "epsilon", LinkChoice.TakeTheirs).ConfigureAwait(false);
+        int port = a.Peer.Port;
+        b.Node.StopListening();
+        await Change(a, "epsilon", "while asleep").ConfigureAwait(false);
+        check(b.Read("epsilon") == "A side", "prefetch: other PC unreachable, the sender just carries on");
+        b.Node.Listen(IPAddress.Loopback, port);
+        await a.Node.TellAgain().ConfigureAwait(false);
+        check(b.Read("epsilon") == "while asleep", "prefetch: arrives when it's back");
+
+        // This PC's own link isn't up yet (Tailscale still connecting).
+        int own = a.Node.ListenPort;
+        a.Node.StopListening();
+        await Change(a, "epsilon", "before Tailscale").ConfigureAwait(false);
+        a.Node.Listen(IPAddress.Loopback, own);
+        await a.Node.TellAgain().ConfigureAwait(false);
+        check(b.Read("epsilon") == "before Tailscale", "prefetch: said once this PC's link is up");
+
+        // Both PCs close a module at the same moment: neither waits on the other for good.
+        await a.Use("delta", "start").ConfigureAwait(false);
+        await b.Open("delta", LinkChoice.TakeTheirs).ConfigureAwait(false);
+        a.Write("epsilon", "from A");
+        b.Write("delta", "from B");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        await Task.WhenAll(a.Node.StoppedAndTell("epsilon"), b.Node.StoppedAndTell("delta")).ConfigureAwait(false);
+        await a.Node.TellAgain().ConfigureAwait(false);
+        await b.Node.TellAgain().ConfigureAwait(false);
+        check(b.Read("epsilon") == "from A" && a.Read("delta") == "from B" && clock.Elapsed < TimeSpan.FromSeconds(10), $"prefetch: both directions at once ({clock.ElapsedMilliseconds} ms)");
+        b.Node.Prefetched -= Heard;
     }
 
     static async Task Offline(Pc a, Pc b, Action<bool, string> check)
