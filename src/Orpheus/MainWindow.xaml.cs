@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     HwndSource? _source;
     readonly Dictionary<string, ModuleView> _moduleViews = new();
     ClaudeView? _claude;
-    NotesView? _notes;
+    NotesPage? _notes;
     LocalAiView? _localAi;
     DashView? _dash;
 
@@ -278,7 +278,7 @@ public partial class MainWindow : Window
     {
         if (_notes == null)
         {
-            _notes = new NotesView();
+            _notes = new NotesPage();
             ModuleLayer.Children.Add(_notes);
         }
         ShowInLayer(_notes);
@@ -792,6 +792,7 @@ public partial class MainWindow : Window
             SendThenClose();
             return;
         }
+        _notes?.Leave();
         TrayIcon.Remove();
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd != IntPtr.Zero) Native.UnregisterHotKey(hwnd, HotkeyId);

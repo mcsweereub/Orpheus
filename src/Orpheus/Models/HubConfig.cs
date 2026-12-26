@@ -270,6 +270,8 @@ public class NotesSettings
     public string Folder { get; set; } = "";
     /// <summary>The notes folder is shared with Obsidian ("Open in Obsidian" is shown).</summary>
     public bool Obsidian { get; set; }
+    /// <summary>With Obsidian sharing on and Obsidian installed, the Notes page shows Obsidian itself.</summary>
+    public bool ObsidianPage { get; set; } = true;
     /// <summary>In an existing vault, the folder that module and Claude notes go into (empty = the top).</summary>
     public string Subfolder { get; set; } = "";
     /// <summary>From the old one-way copy: a vault still to be moved to. Empty once that's done.</summary>

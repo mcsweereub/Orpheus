@@ -240,6 +240,11 @@ read-only on the Notes page (title, tags and folder can still be changed), becau
   notes in that folder; Claude and you can reach the whole vault.
 - **Use my notes folder as a vault.** Nothing moves. In Obsidian, choose **Open folder as vault** and pick the folder.
 
+With sharing on and Obsidian installed, the **Notes page is Obsidian itself**: its real window, held over the page, with
+your plugins and settings. The first time, the page shows the one step needed in Obsidian. **Pop out** makes it an
+ordinary window until you open Notes again, and **Use Orpheus's editor** switches back to the built-in one. Closing
+Orpheus closes Obsidian too if Orpheus started it. While you're typing in Obsidian, its own shortcuts apply, not Orpheus's.
+
 Then **Open in Obsidian** (Settings, or on a note) opens that file. Orpheus never edits Obsidian's own settings. Renaming
 a note in Orpheus doesn't update `[[links]]` to it, so rename linked notes in Obsidian. Restart running modules after
 changing the folder. Anyone who used the earlier one-way "Copy to Obsidian" is moved to the shared vault at the next
@@ -451,6 +456,7 @@ dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app sca
 dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG (Local AI with sample data, normal and
                                                       # short window, plus its forms; never contacts Ollama or runs Night Shift)
 dotnet run -- --notestest $env:TEMP\orpheus-test\notes # notes shared with Obsidian, on temporary folders -> notestest.txt
+# the docked Obsidian: set ORPHEUS_TEST_OBSIDIAN (made-up vault) and ORPHEUS_OBSIDIAN_PROFILE (scratch profile), then --capture <folder> -> obsidian.txt
 dotnet run -- --linktest $env:TEMP\orpheus-test\link  # two link ends on loopback with made-up data -> linktest.txt
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
 dotnet run -- --hubkit ../../hub-kit <out dir>       # hub-kit: values match the hub's, contrast in every scheme, pictures

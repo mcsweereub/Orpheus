@@ -1,6 +1,8 @@
 # Obsidian inside Orpheus: is it feasible, and how?
 
-Researched 25 December 2026. Nothing in Orpheus has been changed yet; this is the options paper.
+Researched 25 December 2026. Both steps were built on 26 December: the shared folder, and the docked window, which passed
+`Diagnostics/ObsidianTest.cs` with Obsidian 1.16.2 (docking, moving, minimising, menus and dialogs in front, typing,
+opening notes, popping out, closing). Not tried: several monitors with different scaling. The rest is the options paper.
 
 ## The short answer
 

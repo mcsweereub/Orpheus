@@ -46,6 +46,25 @@ public static partial class DevTools
         ReleaseDC(IntPtr.Zero, screen);
     }
 
+    /// <summary>What is on screen where the window is, including other windows held over it.</summary>
+    public static void CaptureDesktop(Window w, string file)
+    {
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        GetWindowRect(hwnd, out var r);
+        int width = r.Right - r.Left, height = r.Bottom - r.Top;
+        var screen = GetDC(IntPtr.Zero);
+        var mem = CreateCompatibleDC(screen);
+        var bmp = CreateCompatibleBitmap(screen, width, height);
+        var old = SelectObject(mem, bmp);
+        BitBlt(mem, 0, 0, width, height, screen, r.Left, r.Top, 0x00CC0020 /* SRCCOPY */);
+        SelectObject(mem, old);
+        var src = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(bmp, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+        SavePng(src, file);
+        DeleteObject(bmp);
+        DeleteDC(mem);
+        ReleaseDC(IntPtr.Zero, screen);
+    }
+
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     struct RECT { public int Left, Top, Right, Bottom; }
     static string WinSize(IntPtr h) { GetWindowRect(h, out var r); GetClientRect(h, out var c); return $"{r.Right - r.Left}x{r.Bottom - r.Top} (client {c.Right}x{c.Bottom})"; }
@@ -243,6 +262,13 @@ public static partial class DevTools
             fonts.AppendLine($"{name}: {(tf.TryGetGlyphTypeface(out var g) ? g.FontUri.ToString() : "not found")}");
         }
         File.WriteAllText(Path.Combine(dir, "fonts.txt"), fonts.ToString());
+        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_OBSIDIAN") is { Length: > 0 } vault)
+        {
+            await Task.Delay(1500);
+            try { await ObsidianTest.Run(w, dir, vault); } catch (Exception ex) { File.AppendAllText(Path.Combine(dir, "obsidian.txt"), "FAILED: " + ex); }
+            Application.Current.Shutdown();
+            return;
+        }
         await Task.Delay(2500);
         w.Navigate("Apps"); // off to start with, so this goes to its switch in Settings
         await Task.Delay(900);
