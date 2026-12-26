@@ -83,6 +83,19 @@ public static class AgentJournal
         Changed?.Invoke();
     }
 
+    /// <summary>The notes folder moved up to a vault: kept note paths now start with the folder they were copied into.</summary>
+    internal static void RebaseNotes(string subfolder)
+    {
+        if (subfolder.Length == 0 || !List.Any(c => c.Kind == "note")) return;
+        foreach (var c in List.Where(c => c.Kind == "note"))
+        {
+            c.Target = subfolder + "/" + c.Target;
+            foreach (var state in new[] { c.Before, c.After })
+                if (state?["path"] is { } path) state["path"] = subfolder + "/" + (string?)path;
+        }
+        Save();
+    }
+
     public static AgentChange Add(AgentChange c)
     {
         List.Add(c);

@@ -34,10 +34,15 @@
           <select id="folder" title="Folder"></select>
           <div id="tag-edit" class="tag-edit"></div>
           <span id="status" class="muted"></span>
+          <button id="obsidian" class="link" title="Open this note in Obsidian" hidden>Open in Obsidian</button>
           <button id="reveal" class="icon" title="Show in folder">&#xE838;</button>
           <button id="delete" class="icon danger" title="Delete (to the Recycle Bin)">&#xE74D;</button>
         </div>
         <div id="meta" class="muted small"></div>
+        <div id="readonly" class="banner" hidden>
+          <span>This note has links, embeds or callouts that this editor would damage, so its text is read-only here. Title, tags and folder can still be changed.</span>
+          <button id="readonly-open">Open in Obsidian</button>
+        </div>
         <div id="editor"></div>
       </div>
     </main>

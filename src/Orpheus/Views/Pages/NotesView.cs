@@ -203,7 +203,8 @@ public sealed class NotesView : UserControl
                     notes = NotesStore.List().Select(Info).ToList(),
                     folders = NotesStore.Folders(),
                     root = NotesStore.Folder,
-                    obsidian = ObsidianMirror.Enabled,
+                    obsidian = ConfigService.Current.Notes.Obsidian,
+                    inbox = NotesStore.InboxPath,
                 };
             case "read":
                 return Full(S(m, "path"));
@@ -212,9 +213,10 @@ public sealed class NotesView : UserControl
             case "save":
             {
                 bool force = m.TryGetProperty("force", out var f) && f.ValueKind == JsonValueKind.True;
-                var (path, version, updated) = NotesStore.Save(S(m, "path"), S(m, "version"), S(m, "title"),
-                    m.TryGetProperty("folder", out var fo) && fo.ValueKind == JsonValueKind.String ? fo.GetString() : null,
-                    L(m, "tags"), S(m, "body"), force);
+                string? Optional(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                // No body: the text wasn't touched, so the file's own is kept.
+                var (path, version, updated) = NotesStore.Save(S(m, "path"), S(m, "version"), S(m, "title"), Optional("folder"),
+                    L(m, "tags"), Optional("body"), force, loadedBody: Optional("loaded"));
                 return new { path, version, updated = updated.ToString("o") };
             }
             case "create":
@@ -234,6 +236,9 @@ public sealed class NotesView : UserControl
                 if (File.Exists(full)) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { "/select," + full } });
                 return null;
             }
+            case "obsidian":
+                if (NotesVault.Open(NotesStore.Resolve(S(m, "path"))) is { } problem) throw new InvalidOperationException(problem);
+                return null;
             case "link":
                 OpenLink(S(m, "url"));
                 return null;
@@ -258,6 +263,7 @@ public sealed class NotesView : UserControl
             Path = clean, note.Title, Folder = clean.Contains('/') ? clean[..clean.LastIndexOf('/')] : "",
             note.Tags, note.Sources, SourceLabels = note.Sources.Select(NotesStore.SourceLabel).ToList(),
             Created = note.Created.ToString("o"), Updated = note.Updated.ToString("o"), Version = version, note.Body,
+            ReadOnly = NoteFile.HasObsidianSyntax(note.Body),
         };
     }
 }

@@ -158,7 +158,7 @@ public sealed partial class ModuleHost
             try
             {
                 psi.Environment[Services.Notes.NotesInbox.InboxEnvVar] = Services.Notes.NotesInbox.DirFor(Entry.Id);
-                psi.Environment[Services.Notes.NotesInbox.FolderEnvVar] = Services.Notes.NotesStore.Folder;
+                psi.Environment[Services.Notes.NotesInbox.FolderEnvVar] = Services.Notes.NotesStore.Home;
             }
             catch (IOException) { }
 

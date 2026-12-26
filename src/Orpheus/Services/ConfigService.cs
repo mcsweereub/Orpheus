@@ -28,6 +28,7 @@ public static class ConfigService
     public static string DataDir { get; } = AppFolder(Environment.SpecialFolder.ApplicationData);
 #endif
 
+
     public static string FilePath => Path.Combine(DataDir, "config.json");
 
     /// <summary>Machine-local data (module logs, embedded browser profile): %LOCALAPPDATA%\Orpheus.</summary>
@@ -118,6 +119,7 @@ public static class ConfigService
         cfg.Notes ??= new();
         cfg.Notes.Folder ??= "";
         cfg.Notes.ObsidianVault ??= "";
+        cfg.Notes.Subfolder ??= "";
         if (string.IsNullOrWhiteSpace(cfg.Notes.ObsidianSubfolder)) cfg.Notes.ObsidianSubfolder = "Orpheus";
         // Renamed from MyHub: move the defaults it saved over to the new name.
         if (cfg.Notes.ObsidianSubfolder == "MyHub" && string.IsNullOrWhiteSpace(cfg.Notes.ObsidianVault)) cfg.Notes.ObsidianSubfolder = "Orpheus";

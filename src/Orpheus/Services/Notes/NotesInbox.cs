@@ -8,7 +8,7 @@ namespace Orpheus.Services.Notes;
 /// How modules send notes to Orpheus. Each module gets its own drop folder (HUB_NOTES_INBOX) and writes one JSON file
 /// per note there; Orpheus picks it up within a second, files it, and deletes the request. The module's identity comes
 /// from the folder, so a note always says which module wrote it. Modules may also read the notes folder (HUB_NOTES_DIR),
-/// for example to see what's already known about a topic.
+/// for example to see what's already known about a topic. Inside an Obsidian vault, that is Orpheus's folder in it.
 ///
 /// Request (UTF-8 JSON, written to a .tmp name then renamed to .json):
 ///   {"action": "append", "topic": "Career", "title": "Goals for 2027", "markdown": "…", "tags": ["goals"], "date": "2026-12-07"}

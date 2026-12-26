@@ -36,11 +36,19 @@ public partial class App : Application
 #if DEBUG
         // Developer checks; compiled out of the installed (Release) build.
         // None of them asks GitHub anything: they use made-up pull requests.
-        Services.PullRequests.TestOff = args.Any(a => a is "--selftest" or "--capture" or "--linktest" or "--moduletest" or "--hubkit");
+        Services.PullRequests.TestOff = args.Any(a => a is "--notestest" or "--selftest" or "--capture" or "--linktest" or "--moduletest" or "--hubkit");
         if (args.Contains("--selftest"))
         {
             Diagnostics.DevTools.SelfTest(ArgAfter(args, "--selftest") ?? Path.GetTempPath());
             Shutdown();
+            return;
+        }
+        if (args.Contains("--notestest"))
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            Services.ConfigService.Load();
+            bool ok = await Diagnostics.NotesTest.RunAsync(ArgAfter(args, "--notestest") ?? Path.Combine(Path.GetTempPath(), "orpheus-notestest"));
+            Shutdown(ok ? 0 : 1);
             return;
         }
         if (args.Contains("--linktest"))

@@ -14,6 +14,7 @@ namespace Orpheus.Diagnostics;
 /// Developer checks. Not shown in the UI:
 ///   Orpheus.exe --selftest &lt;dir&gt;   exercise services and write a report + sample icons
 ///   Orpheus.exe --capture &lt;dir&gt;    render each page to PNG and exit
+///   Orpheus.exe --notestest &lt;dir&gt;  the notes folder shared with Obsidian, on temporary folders (NotesTest)
 /// Add --data &lt;folder&gt; (or set ORPHEUS_DATA) to use a scratch folder and keep your real settings untouched.
 /// </summary>
 public static partial class DevTools

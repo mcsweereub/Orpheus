@@ -121,3 +121,8 @@ button.icon.danger:hover { color: var(--danger); }
 #editor .milkdown .ProseMirror h4, #editor .milkdown .ProseMirror h5, #editor .milkdown .ProseMirror h6 { font-size: 15.5px; margin: 1em 0 .2em; font-weight: 650; }
 #editor .milkdown .ProseMirror h2:first-of-type { border-top: 0; padding-top: 0; margin-top: .4em; }
 #editor .milkdown .ProseMirror > :first-child { margin-top: .4em; }
+
+button.link { background: none; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 4px 10px; color: var(--muted); }
+button.link:hover { background: var(--hover); color: var(--text); }
+.meta-row > button.link { align-self: center; }
+#readonly.banner { background: var(--panel); border-color: var(--line); }

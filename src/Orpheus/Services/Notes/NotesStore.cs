@@ -15,12 +15,13 @@ public sealed class NoteConflictException(string message) : Exception(message);
 /// <summary>
 /// The notes folder: one Markdown file per note, in subfolders (Topics, Trips, Ideas, or your own).
 /// Paths given to and returned from here are relative to the notes folder, with forward slashes ("Topics/Career.md").
-/// Every write goes through here, so the Obsidian copy and the Notes page stay in step.
+/// The folder may also be an Obsidian vault (<see cref="NotesVault"/>): files are edited by both, so every write here
+/// reads the file fresh and changes as little of it as it can.
 /// </summary>
 public static class NotesStore
 {
     public static readonly string[] DefaultFolders = ["Topics", "Trips", "Ideas"];
-    public const string InboxPath = "Inbox.md";
+    public static string InboxPath => Under("Inbox.md");
     const int MaxNotes = 5000;
 
     static readonly object Gate = new();
@@ -42,14 +43,27 @@ public static class NotesStore
         }
     }
 
+    /// <summary>Inside an existing vault, the folder that module and Claude notes go into ("" = the top).</summary>
+    public static string Subfolder => CleanFolder(ConfigService.Current.Notes.Subfolder);
+
+    /// <summary>Where Orpheus's own notes live: what modules are given as HUB_NOTES_DIR.</summary>
+    public static string Home => Subfolder.Length == 0 ? Folder : Path.Combine(Folder, Subfolder.Replace('/', Path.DirectorySeparatorChar));
+
+    static bool IsUnder(string rel) => Subfolder.Length == 0 || rel.StartsWith(Subfolder + "/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A path or folder moved into <see cref="Subfolder"/>, unless it's there already.</summary>
+    static string Under(string rel) => Subfolder.Length == 0 || string.Equals(rel, Subfolder, StringComparison.OrdinalIgnoreCase) || IsUnder(rel)
+        ? rel : rel.Length == 0 ? Subfolder : Subfolder + "/" + rel;
+
     /// <summary>Creates the folder (with Topics, Trips, Ideas and an Inbox note) if needed and watches it for changes.</summary>
     public static void Start()
     {
+        if (NotesVault.MigrateMirror() is { } moved && System.Windows.Application.Current is { } app)
+            app.Dispatcher.BeginInvoke(() => NotificationCenter.Post("Notes and Obsidian", moved, popup: false, source: "Notes"));
         var root = Folder;
         Directory.CreateDirectory(root);
-        foreach (var d in DefaultFolders) Directory.CreateDirectory(Path.Combine(root, d));
-        var inbox = Path.Combine(root, InboxPath);
-        if (!File.Exists(inbox))
+        foreach (var d in DefaultFolders) Directory.CreateDirectory(Path.Combine(Home, d));
+        if (!File.Exists(Resolve(InboxPath)))
             WriteFile(InboxPath, new NoteFile
             {
                 Title = "Inbox",
@@ -174,7 +188,7 @@ public static class NotesStore
                     seen.Add(full);
                     if (!InfoCache.TryGetValue(full, out var info) || info.Version != version)
                     {
-                        var note = NoteFile.Parse(File.ReadAllText(full), Path.GetFileNameWithoutExtension(full));
+                        var note = NoteFile.Load(full);
                         var rel = Relative(full);
                         info = new NoteInfo(rel, note.Title, FolderOf(rel), note.Tags, note.Sources, note.Created, note.Updated, fi.Length, version);
                         InfoCache[full] = info;
@@ -200,12 +214,19 @@ public static class NotesStore
             .OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>Every note file, skipping hidden folders and files (".obsidian", ".trash" and the like).</summary>
+    /// <summary>
+    /// Every note file, skipping hidden folders and files (".obsidian", ".trash" and the like). Orpheus's own come
+    /// first, so a very large vault can't push them past <see cref="MaxNotes"/>.
+    /// </summary>
     static IEnumerable<string> EnumerateNotes(string root)
     {
         var full = Path.GetFullPath(root);
-        return Directory.EnumerateFiles(full, "*.md", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true })
-            .Where(f => !Path.GetRelativePath(full, f).Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.')));
+        IEnumerable<string> In(string dir) => !Directory.Exists(dir) ? []
+            : Directory.EnumerateFiles(dir, "*.md", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 12, IgnoreInaccessible = true })
+                .Where(f => !Path.GetRelativePath(full, f).Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.')));
+        if (Subfolder.Length == 0) return In(full);
+        var own = Path.GetFullPath(Home) + Path.DirectorySeparatorChar;
+        return In(Path.GetFullPath(Home)).Concat(In(full).Where(f => !f.StartsWith(own, StringComparison.OrdinalIgnoreCase)));
     }
 
     static string FolderOf(string rel) => rel.Contains('/') ? rel[..rel.LastIndexOf('/')] : "";
@@ -214,7 +235,7 @@ public static class NotesStore
     {
         var full = Resolve(rel);
         if (!File.Exists(full)) throw new FileNotFoundException("That note doesn't exist any more.");
-        return (NoteFile.Parse(File.ReadAllText(full), Path.GetFileNameWithoutExtension(full)), VersionOf(full));
+        return (NoteFile.Load(full), VersionOf(full));
     }
 
     public static bool Exists(string rel)
@@ -222,13 +243,20 @@ public static class NotesStore
         try { return File.Exists(Resolve(rel)); } catch (ArgumentException) { return false; }
     }
 
-    /// <summary>Finds a note by path or title (case-insensitive), e.g. what Claude or a module calls "Career".</summary>
-    public static string? Find(string pathOrTitle)
+    /// <summary>
+    /// Finds a note by path or title (case-insensitive), e.g. what Claude or a module calls "Career". Orpheus's own
+    /// notes come first; with <paramref name="ownOnly"/> the rest of a vault isn't looked at.
+    /// </summary>
+    public static string? Find(string pathOrTitle, bool ownOnly = false)
     {
-        var q = (pathOrTitle ?? "").Trim();
+        var q = (pathOrTitle ?? "").Trim().Replace('\\', '/');
         if (q.Length == 0) return null;
-        if (q.EndsWith(".md", StringComparison.OrdinalIgnoreCase) && Exists(q)) return q.Replace('\\', '/');
-        var all = List();
+        if (q.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!ownOnly && Exists(q)) return q;
+            if (Exists(Under(q))) return Under(q);
+        }
+        var all = List().Where(n => !ownOnly || IsUnder(n.Path)).OrderBy(n => IsUnder(n.Path) ? 0 : 1).ToList();
         return all.FirstOrDefault(n => string.Equals(n.Title, q, StringComparison.OrdinalIgnoreCase))?.Path
             ?? all.FirstOrDefault(n => string.Equals(Path.GetFileNameWithoutExtension(n.Path), SafeName(q), StringComparison.OrdinalIgnoreCase))?.Path;
     }
@@ -240,10 +268,9 @@ public static class NotesStore
         var hits = new List<(SearchHit Hit, int Score)>();
         foreach (var full in EnumerateNotes(Folder).Take(MaxNotes))
         {
-            string text;
-            try { text = File.ReadAllText(full); }
+            NoteFile note;
+            try { note = NoteFile.Load(full); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
-            var note = NoteFile.Parse(text, Path.GetFileNameWithoutExtension(full));
             var hay = note.Title + "\n" + string.Join(' ', note.Tags.Select(t => "#" + t)) + "\n" + note.Body;
             if (!words.All(w => hay.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
             int score = words.Sum(w => (note.Title.Contains(w, StringComparison.OrdinalIgnoreCase) ? 10 : 0)
@@ -269,8 +296,13 @@ public static class NotesStore
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var tmp = full + ".tmp";
         File.WriteAllText(tmp, content, new UTF8Encoding(false));
+        // Replace keeps the file's creation date; some drives can't, and a plain move does there.
+        if (File.Exists(full))
+        {
+            try { File.Replace(tmp, full, null); return; }
+            catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException) { }
+        }
         File.Move(tmp, full, overwrite: true);
-        ObsidianMirror.Copy(rel, content);
     }
 
     // For undoing: whole files, exactly as they were.
@@ -291,17 +323,18 @@ public static class NotesStore
     /// <summary>Takes away a note's old name when it goes back to another.</summary>
     internal static void Drop(string rel)
     {
-        lock (Gate) { File.Delete(Resolve(rel)); ObsidianMirror.Remove(rel); }
+        lock (Gate) File.Delete(Resolve(rel));
     }
 
-    /// <summary>A new note. Returns its path.</summary>
+    /// <summary>A new note. Returns its path. Modules' and Claude's go into <see cref="Subfolder"/>.</summary>
     public static string Create(string title, string? folder, string body, IEnumerable<string>? tags, string source)
     {
         lock (Gate)
         {
             title = string.IsNullOrWhiteSpace(title) ? "Untitled" : title.Trim();
-            var rel = UniquePath(CleanFolder(folder), title);
-            var note = new NoteFile { Title = title, Body = body ?? "" };
+            var dir = CleanFolder(folder);
+            var rel = UniquePath(source == "you" ? dir : Under(dir), title);
+            var note = new NoteFile { Title = TitleFor(title, rel), Body = body ?? "" };
             note.Tags.AddRange(CleanTags(tags));
             if (source.Length > 0) note.Sources.Add(source);
             WriteFile(rel, note.Serialize());
@@ -309,12 +342,22 @@ public static class NotesStore
         }
     }
 
+    /// <summary>The title, or the file's name where that had to differ ("Plan 2"), since the file name is what counts.</summary>
+    static string TitleFor(string title, string rel)
+    {
+        var name = Path.GetFileNameWithoutExtension(rel);
+        return string.Equals(name, SafeName(title), StringComparison.Ordinal) ? title : name;
+    }
+
     /// <summary>
-    /// Saves an edit from the Notes page. A changed title or folder renames or moves the file. Throws
-    /// <see cref="NoteConflictException"/> if the file changed since <paramref name="version"/> (a module added to it, say).
+    /// Saves an edit. A changed title renames the file and a changed folder moves it; otherwise its name is left alone,
+    /// whatever it was renamed to elsewhere. A null <paramref name="tags"/> or <paramref name="body"/> keeps what's
+    /// there. <paramref name="loadedBody"/> is the editor's version of the body before typing, so that only the lines
+    /// changed since are written. Throws <see cref="NoteConflictException"/> if the file changed since
+    /// <paramref name="version"/> (a module added to it, say).
     /// </summary>
     public static (string Path, string Version, DateTime Updated) Save(string rel, string version, string title, string? folder,
-        IEnumerable<string>? tags, string body, bool force = false, string source = "you")
+        IEnumerable<string>? tags, string? body, bool force = false, string source = "you", string? loadedBody = null)
     {
         lock (Gate)
         {
@@ -322,25 +365,47 @@ public static class NotesStore
             if (!File.Exists(full)) throw new FileNotFoundException("That note doesn't exist any more.");
             if (!force && version.Length > 0 && VersionOf(full) != version)
                 throw new NoteConflictException("This note changed while you were editing it.");
-            var note = NoteFile.Parse(File.ReadAllText(full), Path.GetFileNameWithoutExtension(full));
-            note.Title = string.IsNullOrWhiteSpace(title) ? note.Title : title.Trim();
-            note.Tags = CleanTags(tags).ToList();
-            note.Body = body ?? "";
-            note.Updated = DateTime.UtcNow;
-            if (!note.Sources.Contains(source, StringComparer.OrdinalIgnoreCase)) note.Sources.Add(source);
+            var note = NoteFile.Load(full);
 
-            var newFolder = folder == null ? FolderOf(rel) : CleanFolder(folder);
-            var wanted = (newFolder.Length > 0 ? newFolder + "/" : "") + SafeName(note.Title) + ".md";
-            var target = string.Equals(wanted, rel, StringComparison.OrdinalIgnoreCase) || SafeName(note.Title).Length == 0
-                ? rel : UniquePath(newFolder, note.Title, rel);
-            WriteFile(target, note.Serialize());
-            if (!string.Equals(target, rel, StringComparison.OrdinalIgnoreCase))
+            bool renamed = !string.IsNullOrWhiteSpace(title) && title.Trim() != note.Title.Trim();
+            if (renamed) note.Title = title.Trim();
+            bool edited = renamed;
+            if (tags != null)
             {
-                File.Delete(full);
-                ObsidianMirror.Remove(rel);
+                // Tags the note already has are kept exactly; only new ones are tidied.
+                var next = tags.Select(t => note.Tags.Contains(t) ? t : NoteFile.CleanTag(t)).Where(t => t.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (!next.SequenceEqual(note.Tags)) { note.Tags = next; edited = true; }
+            }
+            if (body != null)
+            {
+                var next = (loadedBody != null ? NotesMerge.Apply(note.Body, loadedBody, body) : body).Replace("\r\n", "\n");
+                if (next.Trim('\n', ' ') != note.Body.Trim('\n', ' ')) { note.Body = next.Trim('\n'); edited = true; }
+            }
+
+            // Only a folder that's really different is cleaned: a vault may have names Orpheus wouldn't make.
+            var newFolder = folder == null || folder == FolderOf(rel) ? FolderOf(rel) : CleanFolder(folder);
+            var target = rel;
+            if (renamed && SafeName(note.Title).Length > 0) target = UniquePath(newFolder, note.Title, rel);
+            else if (newFolder != FolderOf(rel)) target = UniquePath(newFolder, Path.GetFileNameWithoutExtension(rel), rel);
+            bool moved = target != rel;
+
+            if (edited)
+            {
+                if (renamed && moved) note.Title = TitleFor(note.Title, target);
+                note.Updated = DateTime.UtcNow;
+                // "you" isn't worth giving a plain Obsidian file a header for.
+                if ((note.HasHeader || source != "you") && !note.Sources.Contains(source, StringComparer.OrdinalIgnoreCase)) note.Sources.Add(source);
+                WriteFile(rel, note.Serialize());
+            }
+            if (moved)
+            {
+                var to = Resolve(target);
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Move(full, to); // also a change of capitals only
             }
             var newFull = Resolve(target);
-            return (target, VersionOf(newFull), note.Updated);
+            return (target, VersionOf(newFull), edited ? DateTime.UtcNow : note.Updated);
         }
     }
 
@@ -348,6 +413,7 @@ public static class NotesStore
     /// Adds an entry to a growing note: a heading, a line with the date, where it came from and its tags, then the text.
     /// <paramref name="target"/> is a note's path or title; a title that doesn't exist yet becomes a new note in
     /// <paramref name="folderForNew"/> (Topics by default). Empty target = the Inbox. Returns the note's path.
+    /// Modules only reach notes in <see cref="Subfolder"/>, so a title can't land in your own vault notes.
     /// </summary>
     public static string Append(string? target, string? entryTitle, string markdown, IEnumerable<string>? tags, string source,
         DateTime? date = null, string? folderForNew = null)
@@ -357,38 +423,37 @@ public static class NotesStore
             var when = (date ?? DateTime.Now).Date;
             var entryTags = CleanTags(tags).ToList();
             string rel;
-            NoteFile note;
             if (string.IsNullOrWhiteSpace(target))
             {
                 if (!Exists(InboxPath)) Start();
                 rel = InboxPath;
             }
-            else rel = Find(target) ?? "";
+            else rel = Find(target, ownOnly: source is not ("claude" or "you")) ?? "";
 
-            if (rel.Length > 0)
-            {
-                note = NoteFile.Parse(File.ReadAllText(Resolve(rel)), Path.GetFileNameWithoutExtension(rel));
-            }
-            else
-            {
-                var folder = CleanFolder(folderForNew ?? "Topics");
-                rel = UniquePath(folder, target!.Trim());
-                note = new NoteFile { Title = target.Trim() };
-            }
+            var isNew = rel.Length == 0;
+            if (isNew) rel = UniquePath(Under(CleanFolder(folderForNew ?? "Topics")), target!.Trim());
 
-            var sb = new StringBuilder(note.Body.TrimEnd('\n', ' '));
-            if (sb.Length > 0) sb.Append("\n\n");
-            var heading = string.IsNullOrWhiteSpace(entryTitle) ? when.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("en-GB")) : entryTitle.Trim().Replace('\n', ' ');
-            sb.Append("## ").Append(heading).Append('\n');
-            sb.Append('*').Append(when.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))).Append(" · ").Append(SourceLabel(source)).Append('*');
-            foreach (var t in entryTags) sb.Append(" #").Append(t);
-            sb.Append("\n\n").Append((markdown ?? "").Trim()).Append('\n');
-            note.Body = sb.ToString();
-            foreach (var t in entryTags) if (!note.Tags.Contains(t, StringComparer.OrdinalIgnoreCase)) note.Tags.Add(t);
-            if (source.Length > 0 && !note.Sources.Contains(source, StringComparer.OrdinalIgnoreCase)) note.Sources.Add(source);
-            note.Updated = DateTime.UtcNow;
-            WriteFile(rel, note.Serialize());
-            return rel;
+            // Obsidian may save while we're at it: if the file moved on, read it again.
+            for (int attempt = 1; ; attempt++)
+            {
+                var version = isNew ? "" : VersionOf(Resolve(rel));
+                var note = isNew ? new NoteFile { Title = TitleFor(target!.Trim(), rel) } : NoteFile.Load(Resolve(rel));
+
+                var sb = new StringBuilder(note.Body.TrimEnd('\n', ' '));
+                if (sb.Length > 0) sb.Append("\n\n");
+                var heading = string.IsNullOrWhiteSpace(entryTitle) ? when.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("en-GB")) : entryTitle.Trim().Replace('\n', ' ');
+                sb.Append("## ").Append(heading).Append('\n');
+                sb.Append('*').Append(when.ToString("d MMM yyyy", CultureInfo.GetCultureInfo("en-GB"))).Append(" · ").Append(SourceLabel(source)).Append('*');
+                foreach (var t in entryTags) sb.Append(" #").Append(t);
+                sb.Append("\n\n").Append((markdown ?? "").Trim()).Append('\n');
+                note.Body = sb.ToString();
+                foreach (var t in entryTags) if (!note.Tags.Contains(t, StringComparer.OrdinalIgnoreCase)) note.Tags.Add(t);
+                if (source.Length > 0 && !note.Sources.Contains(source, StringComparer.OrdinalIgnoreCase)) note.Sources.Add(source);
+                note.Updated = DateTime.UtcNow;
+                if (!isNew && attempt < 3 && VersionOf(Resolve(rel)) != version) continue;
+                WriteFile(rel, note.Serialize());
+                return rel;
+            }
         }
     }
 
@@ -401,7 +466,6 @@ public static class NotesStore
             if (!File.Exists(full)) return;
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(full, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
                 Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-            ObsidianMirror.Remove(rel);
         }
     }
 

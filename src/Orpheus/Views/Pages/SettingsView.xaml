@@ -277,20 +277,15 @@
                             <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="0,0,0,14"
                                        Text="Plain Markdown files. Modules add to them through their notes inbox, and Claude can read and add to them with the notes tools."/>
 
-                            <TextBlock Text="Copy to an Obsidian vault" Margin="0,4,0,8"/>
+                            <TextBlock Text="Obsidian" Margin="0,4,0,8"/>
                             <DockPanel Margin="0,0,0,8">
-                                <TextBlock Text="Vault" Width="190" VerticalAlignment="Center"/>
-                                <Button DockPanel.Dock="Right" x:Name="ObsidianOff" Content="Turn off" Margin="8,0,0,0" Click="ObsidianOff_Click"/>
-                                <Button DockPanel.Dock="Right" Content="Choose…" Margin="8,0,0,0" Click="ObsidianVault_Click"/>
-                                <TextBlock x:Name="ObsidianVaultText" VerticalAlignment="Center" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"/>
-                            </DockPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <TextBlock Text="Folder in the vault" Width="190" VerticalAlignment="Center"/>
-                                <Button DockPanel.Dock="Right" Content="Save" Margin="8,0,0,0" Click="ObsidianSubfolder_Click"/>
+                                <TextBlock Text="Folder in an existing vault" Width="190" VerticalAlignment="Center"/>
                                 <TextBox x:Name="ObsidianSubfolderBox" VerticalContentAlignment="Center"/>
                             </DockPanel>
                             <WrapPanel>
-                                <Button x:Name="ObsidianCopyAll" Content="Copy all now" Margin="0,0,8,8" Click="ObsidianCopyAll_Click"/>
+                                <Button Content="Use an existing vault…" Margin="0,0,8,8" Click="ObsidianVault_Click"/>
+                                <Button x:Name="ObsidianUseFolder" Content="Use my notes folder as a vault" Margin="0,0,8,8" Click="ObsidianUseFolder_Click"/>
+                                <Button x:Name="ObsidianOpen" Content="Open in Obsidian" Margin="0,0,8,8" Click="ObsidianOpen_Click"/>
                             </WrapPanel>
                             <TextBlock x:Name="ObsidianStatus" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap"
                                        Text=""/>
