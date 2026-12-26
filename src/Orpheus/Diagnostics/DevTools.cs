@@ -14,10 +14,19 @@ namespace Orpheus.Diagnostics;
 /// Developer checks. Not shown in the UI:
 ///   Orpheus.exe --selftest &lt;dir&gt;   exercise services and write a report + sample icons
 ///   Orpheus.exe --capture &lt;dir&gt;    render each page to PNG and exit
+///   Orpheus.exe --notestest &lt;dir&gt;  the notes folder shared with Obsidian, on temporary folders (NotesTest)
 /// Add --data &lt;folder&gt; (or set ORPHEUS_DATA) to use a scratch folder and keep your real settings untouched.
 /// </summary>
 public static partial class DevTools
 {
+    /// <summary>The value after a command-line switch, e.g. "--part tools".</summary>
+    static string? Arg(string flag)
+    {
+        var args = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(args, flag);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
     /// <summary>Captures a window including WebView2 content (which RenderTargetBitmap can't see).</summary>
     public static void CaptureScreen(Window w, string file)
     {
@@ -259,7 +268,7 @@ public static partial class DevTools
             Application.Current.Shutdown();
             return;
         }
-        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH") is { Length: > 0 } part)
+        if ((Arg("--part") ?? Environment.GetEnvironmentVariable("ORPHEUS_TEST_DASH")) is { Length: > 0 } part)
         {
             if (part == "layouts") await LayoutTest.Run(w, dir); else if (part == "focal") await FocalTest(w, dir); else if (part == "voice") await VoiceTest(w, dir); else if (part == "sessions") await SessionsTest(w, dir); else if (part == "train") { w.Navigate("Dashboard"); await Task.Delay(6000); await TrainTest.Run(w, FindAll<Views.Pages.DashView>(w).First(), dir); } else if (part == "tools") await AgentTest.Tools(w, dir); else if (part == "agent") await AgentTest.Agent(w, dir); else await DashTest(w, dir, looks: part == "looks");
             Application.Current.Shutdown();
@@ -472,7 +481,7 @@ public static partial class DevTools
         }
 
         // The Notes page with a scratch notes folder (never the real one).
-        if (Environment.GetEnvironmentVariable("ORPHEUS_TEST_NOTES") is { Length: > 0 } notesFolder)
+        if ((Arg("--notes") ?? Environment.GetEnvironmentVariable("ORPHEUS_TEST_NOTES")) is { Length: > 0 } notesFolder)
         {
             ConfigService.Current.Notes.Folder = notesFolder;
             ConfigService.Current.Notes.ObsidianVault = "";
@@ -508,6 +517,26 @@ public static partial class DevTools
                 await Task.Delay(2500); // autosave waits 700 ms after the last key
                 var saved = File.ReadAllText(Path.Combine(notesFolder, "Trips", "Kyoto trip.md"));
                 File.AppendAllText(Path.Combine(dir, "notes.txt"), "---- saved after typing: " + saved.Contains("Typed by the capture test.") + "\n" + saved);
+                // An Obsidian note (links and callouts) opens read-only and isn't rewritten; in a plain note only the typed line changes.
+                const string vaultNote = "---\ntags:\n  - JapanTrip\n---\nSee [[Japan|the country]].\n\n![[photo.png]]\n\n> [!note] Title\n> Book early.\n";
+                const string plainNote = "- one\n- two\n\n\nSecond paragraph.\n";
+                var obsidianPath = Path.Combine(notesFolder, "Obsidian note.md");
+                var plainPath = Path.Combine(notesFolder, "Plain list.md");
+                File.WriteAllText(obsidianPath, vaultNote);
+                File.WriteAllText(plainPath, plainNote);
+                await Task.Delay(1500);
+                w.Navigate("notes:Obsidian note.md");
+                await Task.Delay(2500);
+                await nv.TestTypeAsync("Should not appear.");
+                await Task.Delay(2000);
+                CaptureScreen(w, Path.Combine(dir, "Notes-readonly.png"));
+                File.AppendAllText(Path.Combine(dir, "notes.txt"), "---- read-only note unchanged: " + (File.ReadAllText(obsidianPath) == vaultNote) + "\n");
+                w.Navigate("notes:Plain list.md");
+                await Task.Delay(2500);
+                await nv.TestTypeAsync(" Added.");
+                await Task.Delay(2500);
+                var plain = File.ReadAllText(plainPath);
+                File.AppendAllText(Path.Combine(dir, "notes.txt"), "---- only the typed line changed: " + (plain == plainNote.Replace("paragraph.", "paragraph. Added.")) + "\n" + plain);
             }
             CaptureScreen(w, Path.Combine(dir, "Notes-trip.png"));
             w.Navigate("Settings:Notes");
@@ -517,7 +546,7 @@ public static partial class DevTools
                 nf.BringIntoView(new Rect(0, -80, 10, 400));
                 await Task.Delay(500);
             }
-            CaptureScreen(w, Path.Combine(dir, "Settings-notes.png"));
+            Render(w, Path.Combine(dir, "Settings-notes.png"));
         }
 
         Application.Current.Shutdown();

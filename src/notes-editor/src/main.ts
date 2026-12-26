@@ -23,8 +23,8 @@ import "./notes.css";
 // ---------------------------------------------------------------- host bridge
 
 interface NoteInfo { path: string; title: string; folder: string; tags: string[]; sources: string[]; sourceLabels: string[]; created: string; updated: string; version: string; }
-interface Note extends NoteInfo { body: string; }
-interface ListData { notes: NoteInfo[]; folders: string[]; root: string; obsidian: boolean; }
+interface Note extends NoteInfo { body: string; readOnly: boolean; }
+interface ListData { notes: NoteInfo[]; folders: string[]; root: string; obsidian: boolean; inbox: string; }
 interface Hit { path: string; title: string; snippet: string; }
 
 const webview = (window as any).chrome?.webview;
@@ -66,6 +66,9 @@ function h(tag: string, attrs: Record<string, any> = {}, ...kids: (Node | string
   return el;
 }
 
+// Tags are the same whatever their capitals, as in Obsidian.
+const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
 function ago(iso: string): string {
   const d = new Date(iso);
   const s = (Date.now() - d.getTime()) / 1000;
@@ -85,7 +88,7 @@ function status(text: string, error = false) {
 
 // ---------------------------------------------------------------- state
 
-let data: ListData = { notes: [], folders: [], root: "", obsidian: false };
+let data: ListData = { notes: [], folders: [], root: "", obsidian: false, inbox: "Inbox.md" };
 let view = "all";            // all | inbox | folder:<name> | tag:<name>
 let when = "all";            // all | today | week | month
 let query = "";
@@ -103,15 +106,16 @@ let editorGen = 0;
 
 async function refresh() {
   data = await call<ListData>("list");
+  $("obsidian").hidden = !data.obsidian;
   if (query) hits = await call<Hit[]>("search", { q: query });
   renderSide();
   renderList();
 }
 
 function inView(n: NoteInfo): boolean {
-  if (view === "inbox" && n.path !== "Inbox.md") return false;
+  if (view === "inbox" && n.path !== data.inbox) return false;
   if (view.startsWith("folder:")) { const f = view.slice(7); if (n.folder !== f && !n.folder.startsWith(f + "/")) return false; }
-  if (view.startsWith("tag:") && !n.tags.includes(view.slice(4))) return false;
+  if (view.startsWith("tag:") && !n.tags.some(t => sameTag(t, view.slice(4)))) return false;
   if (when !== "all") {
     const days = when === "today" ? 1 : when === "week" ? 7 : 30;
     const start = when === "today" ? new Date(new Date().toDateString()).getTime() : Date.now() - days * 86400000;
@@ -127,7 +131,7 @@ function renderSide() {
     h("button", { class: "nav" + (view === key ? " on" : ""), style: indent ? `padding-left:${12 + indent * 14}px` : null, onclick: () => { view = key; renderSide(); renderList(); } },
       h("span", { class: "glyph" }, icon), h("span", { class: "label" }, label), h("span", { class: "count" }, String(count)));
   nav.append(item("all", "All notes", data.notes.length, ""));
-  nav.append(item("inbox", "Inbox", data.notes.some(n => n.path === "Inbox.md") ? 1 : 0, ""));
+  nav.append(item("inbox", "Inbox", data.notes.some(n => n.path === data.inbox) ? 1 : 0, ""));
   for (const f of data.folders) {
     const depth = f.split("/").length - 1;
     const count = data.notes.filter(n => n.folder === f || n.folder.startsWith(f + "/")).length;
@@ -140,7 +144,12 @@ function renderSide() {
     h("button", { class: "chip" + (when === k ? " on" : ""), onclick: () => { when = k; renderSide(); renderList(); } }, label)));
 
   const counts = new Map<string, number>();
-  for (const n of data.notes) for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const names = new Map<string, string>(); // one chip per tag, as first written
+  for (const n of data.notes) for (const t of n.tags) {
+    const name = names.get(t.toLowerCase()) ?? t;
+    names.set(t.toLowerCase(), name);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
   const tagsEl = $("tags");
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   tagsEl.replaceChildren(...(sorted.length ? sorted.map(([t, c]) =>
@@ -198,10 +207,11 @@ async function show(note: Note) {
   renderTags();
   renderMeta();
   status("");
-  await mountEditor(note.body);
+  $("readonly").hidden = !note.readOnly;
+  await mountEditor(note.body, note.readOnly);
 }
 
-async function mountEditor(markdown: string) {
+async function mountEditor(markdown: string, readOnly: boolean) {
   const gen = ++editorGen;
   if (editor) { const old = editor; editor = null; await old.destroy(); }
   if (gen !== editorGen) return;
@@ -216,11 +226,12 @@ async function mountEditor(markdown: string) {
     .addFeature(table)
     .addFeature(blockEdit, { advancedGroup: { image: null, math: null } });
   ed.on(api => api.markdownUpdated((_ctx, md) => {
-    if (ed !== editor) return;
+    if (ed !== editor || current?.readOnly) return;
     if (md !== baseline) markDirty();
   }));
   await ed.create();
   if (gen !== editorGen) { await ed.destroy(); return; }
+  ed.setReadonly(readOnly);
   editor = ed;
   baseline = ed.getMarkdown();
 }
@@ -237,16 +248,20 @@ async function save(force = false): Promise<void> {
   if (!current || !dirty) return;
   clearTimeout(saveTimer);
   const note = current;
-  const body = editor ? editor.getMarkdown() : note.body;
+  // The editor restyles Markdown, so the text is only sent if it was changed, with what it looked like before:
+  // Orpheus then writes just the changed lines.
+  const typed = editor && !note.readOnly ? editor.getMarkdown() : null;
+  const loaded = baseline;
+  const body = typed !== null && typed !== loaded ? typed : null;
   const title = ($("title") as HTMLInputElement).value.trim() || "Untitled";
   dirty = false;
   status("Saving…");
   saving = (async () => {
     try {
-      const r = await call<{ path: string; version: string; updated: string }>("save", { path: note.path, version: note.version, title, folder: note.folder, tags: note.tags, body, force });
+      const r = await call<{ path: string; version: string; updated: string }>("save", { path: note.path, version: note.version, title, folder: note.folder, tags: note.tags, body, loaded: body === null ? null : loaded, force });
       if (current === note) {
-        Object.assign(note, { path: r.path, version: r.version, updated: r.updated, title, body, folder: r.path.includes("/") ? r.path.slice(0, r.path.lastIndexOf("/")) : "" });
-        if (editor) baseline = body;
+        Object.assign(note, { path: r.path, version: r.version, updated: r.updated, title, folder: r.path.includes("/") ? r.path.slice(0, r.path.lastIndexOf("/")) : "" });
+        if (body !== null) baseline = body;
         status("Saved");
         renderMeta();
       }
@@ -321,8 +336,8 @@ function renderTags() {
   const box = $("tag-edit");
   const input = h("input", { class: "tag-input", placeholder: current?.tags.length ? "" : "Add tags", spellcheck: "false" }) as HTMLInputElement;
   const add = (raw: string) => {
-    const t = raw.trim().replace(/^#/, "").toLowerCase().replace(/\s+/g, "-").replace(/[^\p{L}\p{N}\-_/]/gu, "");
-    if (!t || !current || current.tags.includes(t)) return;
+    const t = raw.trim().replace(/^#/, "").replace(/\s+/g, "-").replace(/[^\p{L}\p{N}\-_/]/gu, "");
+    if (!t || !current || current.tags.some(x => sameTag(x, t))) return;
     current.tags.push(t);
     renderTags();
     markDirty();
@@ -350,6 +365,14 @@ function renderMeta() {
 $("title").addEventListener("input", markDirty);
 $("title").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); (document.querySelector("#editor .ProseMirror") as HTMLElement)?.focus(); } });
 
+async function openInObsidian() {
+  if (!current) return;
+  await flush();
+  try { await call("obsidian", { path: current.path }); }
+  catch (e: any) { alert(e.message); }
+}
+$("obsidian").addEventListener("click", openInObsidian);
+$("readonly-open").addEventListener("click", openInObsidian);
 $("reveal").addEventListener("click", () => current && call("reveal", { path: current.path }));
 $("delete").addEventListener("click", async () => {
   if (!current || !confirm(`Delete “${current.title}”? It goes to the Recycle Bin.`)) return;

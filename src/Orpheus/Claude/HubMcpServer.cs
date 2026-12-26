@@ -23,7 +23,7 @@ public static class HubMcpServer
     static readonly string UserTag = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
 #if DEBUG
     // A test copy (with its own data folder) mustn't answer for the Orpheus you're using, or the other way round.
-    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } ? ".Test" + (uint)StringHash(Environment.GetEnvironmentVariable("ORPHEUS_DATA")!) : "");
+    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Services.ConfigService.IsScratch ? ".Test" + (uint)StringHash(Services.ConfigService.DataDir) : "");
     static int StringHash(string s) => s.Aggregate(17, (h, c) => unchecked(h * 31 + char.ToLowerInvariant(c)));
 #else
     public static string PipeName => $"Orpheus.Mcp.{UserTag}";
@@ -302,9 +302,11 @@ public static class HubMcpServer
             case "notes_list":
             {
                 var folder = Arg(a, "folder").Trim().Trim('/');
-                var tag = Services.Notes.NoteFile.CleanTag(Arg(a, "tag"));
+                var tag = Arg(a, "tag").Trim().TrimStart('#');
+                var home = Services.Notes.NotesStore.Subfolder;
+                bool InFolder(string f, string wanted) => f.Equals(wanted, StringComparison.OrdinalIgnoreCase) || f.StartsWith(wanted + "/", StringComparison.OrdinalIgnoreCase);
                 var notes = Services.Notes.NotesStore.List()
-                    .Where(n => folder.Length == 0 || n.Folder.Equals(folder, StringComparison.OrdinalIgnoreCase) || n.Folder.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase))
+                    .Where(n => folder.Length == 0 || InFolder(n.Folder, folder) || (home.Length > 0 && InFolder(n.Folder, home + "/" + folder)))
                     .Where(n => tag.Length == 0 || n.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
                     .Take(300)
                     .Select(n => (JsonNode)new JsonObject

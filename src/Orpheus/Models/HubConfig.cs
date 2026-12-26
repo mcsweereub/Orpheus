@@ -268,10 +268,12 @@ public class NotesSettings
 {
     /// <summary>Where notes are kept (one Markdown file each); empty = Notes in your user folder.</summary>
     public string Folder { get; set; } = "";
-    /// <summary>Also copy notes into this Obsidian vault (empty = off).</summary>
+    /// <summary>The notes folder is shared with Obsidian ("Open in Obsidian" is shown).</summary>
+    public bool Obsidian { get; set; }
+    /// <summary>In an existing vault, the folder that module and Claude notes go into (empty = the top).</summary>
+    public string Subfolder { get; set; } = "";
+    /// <summary>From the old one-way copy: a vault still to be moved to. Empty once that's done.</summary>
     public string ObsidianVault { get; set; } = "";
-    /// <summary>The folder inside the vault that Orpheus's notes go into.</summary>
+    /// <summary>The folder name last chosen for inside a vault.</summary>
     public string ObsidianSubfolder { get; set; } = "Orpheus";
-    public DateTime? LastMirror { get; set; }
-    public string? MirrorError { get; set; }
 }

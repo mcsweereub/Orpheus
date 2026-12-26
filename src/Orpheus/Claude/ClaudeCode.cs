@@ -76,6 +76,15 @@ public static class ClaudeCode
 
     static string Dir => Path.Combine(ConfigService.LocalDataDir, "claude");
 
+    /// <summary>A test copy's bridge must find that copy, never your real Orpheus.</summary>
+    static string[] ScratchArgs()
+    {
+#if DEBUG
+        if (ConfigService.IsScratch) return ["--data", ConfigService.DataDir];
+#endif
+        return [];
+    }
+
     /// <summary>MCP config that starts "Orpheus.exe --mcp-bridge", which relays to this running Orpheus, for one conversation.</summary>
     internal static string WriteMcpConfig(string sessionId, bool quick = false)
     {
@@ -85,7 +94,7 @@ public static class ClaudeCode
         {
             mcpServers = new Dictionary<string, object>
             {
-                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge", "--session", Sessions.SessionIndex.ClaudeKey(sessionId) }.Concat(quick ? ["--quick"] : Array.Empty<string>()) },
+                ["orpheus"] = new { command = Environment.ProcessPath ?? "Orpheus.exe", args = new[] { "--mcp-bridge", "--session", Sessions.SessionIndex.ClaudeKey(sessionId) }.Concat(quick ? ["--quick"] : Array.Empty<string>()).Concat(ScratchArgs()) },
             },
         }, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(path, json);

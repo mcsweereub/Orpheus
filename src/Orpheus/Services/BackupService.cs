@@ -120,13 +120,21 @@ public static partial class BackupService
             AddFolder(zip, ConfigService.DataDir, "orpheus", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase));
             foreach (var (name, dir) in moduleFolders) AddFolder(zip, dir, "modules/" + name, skipped);
             var notes = Notes.NotesStore.Folder;
+            // In a vault you already had, its pictures and other attachments are yours to back up and can be very big:
+            // take every note in it, and everything in Orpheus's own folder.
+            var cfg = ConfigService.Current.Notes;
+            bool partOfVault = cfg.Obsidian && Notes.NotesStore.Subfolder.Length > 0;
             if (Directory.Exists(notes))
-                AddFolder(zip, notes, "notes", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase));
+                AddFolder(zip, notes, "notes", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase),
+                    include: rel => !rel.StartsWith(".trash/", StringComparison.OrdinalIgnoreCase)
+                        && (!partOfVault || rel.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".canvas", StringComparison.OrdinalIgnoreCase)
+                            || rel.StartsWith(Notes.NotesStore.Subfolder + "/", StringComparison.OrdinalIgnoreCase)));
             var readme = zip.CreateEntry("README.txt");
             using var w = new StreamWriter(readme.Open());
             w.WriteLine($"Orpheus backup made {DateTime.Now:yyyy-MM-dd HH:mm}.");
             w.WriteLine("orpheus/config.json: Orpheus's settings. Restore it from Settings → Data and backups → Restore from backup (choose this zip).");
             w.WriteLine("notes/: your notes folder (Markdown files). Copy them back into the notes folder to restore.");
+            if (partOfVault) w.WriteLine("Attachments elsewhere in your Obsidian vault (pictures, PDFs and so on) aren't in this backup.");
             w.WriteLine("modules/<module>/<folder>: each module's data folder. To restore one, stop the module and copy the folder back into its project.");
             if (skipped.Count > 0) w.WriteLine("Left out (too large or in use): " + string.Join(", ", skipped.Take(50)));
         }
@@ -140,13 +148,15 @@ public static partial class BackupService
         return path;
     }
 
-    static void AddFolder(ZipArchive zip, string dir, string prefix, List<string> skipped, Func<string, bool>? skip = null)
+    static void AddFolder(ZipArchive zip, string dir, string prefix, List<string> skipped, Func<string, bool>? skip = null,
+        Func<string, bool>? include = null)
     {
         if (!Directory.Exists(dir)) return;
         foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
         {
             if (skip?.Invoke(Path.GetDirectoryName(file)!) == true || file.EndsWith(".partial") || file.EndsWith(".tmp")) continue;
             var rel = Path.GetRelativePath(dir, file).Replace('\\', '/');
+            if (include?.Invoke(rel) == false) continue;
             try
             {
                 var info = new FileInfo(file);

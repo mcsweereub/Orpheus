@@ -36,7 +36,7 @@ src/Orpheus/
   Themes/Styles.xaml           all control styles (colours come from ThemeService at runtime)
   Models/                      config, app entries, widget configs, themes, first-run defaults
   Services/                    config storage, theming, icons, launching, shortcuts, Start Menu scan, path safety
-  Services/Notes/              notes: Markdown files, module inbox, Obsidian copy
+  Services/Notes/              notes: Markdown files, module inbox, sharing with Obsidian
   Modules/                     hub modules: manifest validation, backend process host, manager
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge, QuickAsk (questions from the dashboard)
   Agent/                       what Claude can change (dashboard, to-dos, lights, notes), the undo journal and module snapshots
@@ -216,7 +216,8 @@ into a module that already has all of it.
 
 **Automatic backups** (Settings → Data and backups): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
 Each is a zip of Orpheus's settings folder and your notes folder, plus, optionally, each module's `.<name>_data` folder (files over 100 MB are
-left out). **Restore from backup** accepts these zips.
+left out). **Restore from backup** accepts these zips. If your notes folder is an Obsidian vault you already had, a backup
+takes every note in it and everything in Orpheus's own folder, but not the vault's other pictures and attachments.
 
 **Notes** (sidebar → Notes, Ctrl+5): a notes app for what your modules and Claude produce. Notes are plain Markdown files
 with a small YAML header (title, tags, sources, created, updated) in `%USERPROFILE%\Notes` (change it in Settings → Notes),
@@ -225,11 +226,27 @@ code, links), saves by itself, and filters by folder, tag and last-updated date.
 new section headed with its title, then a line with its date, where it came from and its `#tags`. Edits made in another
 program show up straight away; if both sides changed, Orpheus asks which to keep. Deleted notes go to the Recycle Bin.
 
-**Copy to Obsidian** (Settings → Notes): pick a vault and every note is copied into a subfolder of it (`Orpheus` by default).
-The copy goes one way. A vault file you changed in Obsidian is never overwritten; Settings names those instead.
+A note's title is its file name (the header's `title` is used when it only adds characters a file name can't have, such
+as `:` or `?`), and "updated" is the later of the header's date and the file's own. Orpheus changes as little of a file as
+it can: header lines it doesn't manage, comments, tag capitals and line endings stay as they were, and an edit on the
+Notes page writes only the lines you changed. Notes containing `[[links]]`, `![[embeds]]` or `> [!callouts]` are
+read-only on the Notes page (title, tags and folder can still be changed), because its editor would damage them.
+
+**Obsidian** (Settings → Notes): Orpheus and [Obsidian](https://obsidian.md) can edit the same files. Two choices:
+
+- **Use an existing vault.** The vault becomes the notes folder. Your notes are copied into a folder in it (`Orpheus` by
+  default), where new notes from modules and Claude also go; the old notes folder is left as it was. If a file is already
+  there and differs, the vault's is kept and yours is put beside it as `Name (from Orpheus).md`. Modules can only add to
+  notes in that folder; Claude and you can reach the whole vault.
+- **Use my notes folder as a vault.** Nothing moves. In Obsidian, choose **Open folder as vault** and pick the folder.
+
+Then **Open in Obsidian** (Settings, or on a note) opens that file. Orpheus never edits Obsidian's own settings. Renaming
+a note in Orpheus doesn't update `[[links]]` to it, so rename linked notes in Obsidian. Restart running modules after
+changing the folder. Anyone who used the earlier one-way "Copy to Obsidian" is moved to the shared vault at the next
+start, keeping files edited on either side.
 
 **Notes from modules**: Orpheus gives every module two environment variables. `HUB_NOTES_INBOX` is a folder for that module
-alone; `HUB_NOTES_DIR` is the notes folder, for reading notes. To add to a note, write a JSON file into the inbox under a
+alone; `HUB_NOTES_DIR` is the notes folder (in an existing vault, Orpheus's folder in it), for reading notes. To add to a note, write a JSON file into the inbox under a
 temporary name, then rename it to end in `.json`. Orpheus picks it up within a second, even after the module has stopped:
 
 ```json
@@ -389,7 +406,7 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   every module that syncs and the titles of Night Shift's jobs, so only pair your own PCs. It can't write here: each PC only ever fetches.
 - **Secrets don't sync.** Files whose name looks like a key, password or token (`.env`, `*.pem`, `*.key`, `*token*.json`…) are left out when sending and refused
   when receiving, and each PC keeps its own. This goes by file name: something secret stored *inside* a module's database goes with the database.
-- **Developer switches** (`--selftest`, `--linktest`, `--capture`, `--hubkit`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
+- **Developer switches** (`--notestest`, `--selftest`, `--linktest`, `--capture`, `--hubkit`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.
 - Settings (including notes and to-dos) are stored as plain JSON in your profile, protected by normal
   Windows account permissions. Don't keep passwords in the Notes widget.
 
@@ -418,6 +435,7 @@ $env:ORPHEUS_DATA = "$env:TEMP\orpheus-test"   # or add: --data <folder>
 dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app scan -> selftest.txt
 dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG (Local AI with sample data, normal and
                                                       # short window, plus its forms; never contacts Ollama or runs Night Shift)
+dotnet run -- --notestest $env:TEMP\orpheus-test\notes # notes shared with Obsidian, on temporary folders -> notestest.txt
 dotnet run -- --linktest $env:TEMP\orpheus-test\link  # two link ends on loopback with made-up data -> linktest.txt
 dotnet run -- --moduletest <module folder> <out dir> # end-to-end hub module check
 dotnet run -- --hubkit ../../hub-kit <out dir>       # hub-kit: values match the hub's, contrast in every scheme, pictures

@@ -103,6 +103,8 @@ static class AgentTest
 
     public static async Task Tools(MainWindow w, string dir)
     {
+        // Without a scratch folder its tool calls could reach the Orpheus you have open.
+        if (!ConfigService.IsScratch) { File.WriteAllText(Path.Combine(dir, "tools.txt"), "FAIL  run with --data <scratch folder>"); return; }
         var log = new List<string>();
         void Check(bool ok, string what) { log.Add((ok ? "pass  " : "FAIL  ") + what); File.WriteAllLines(Path.Combine(dir, "tools.txt"), log); }
         using var stop = new CancellationTokenSource();
@@ -264,6 +266,8 @@ static class AgentTest
     /// <summary>The real Claude, asked from the dashboard.</summary>
     public static async Task Agent(MainWindow w, string dir)
     {
+        // Without a scratch folder its tool calls could reach the Orpheus you have open.
+        if (!ConfigService.IsScratch) { File.WriteAllText(Path.Combine(dir, "agent.txt"), "FAIL  run with --data <scratch folder>"); return; }
         var log = new List<string>();
         void Check(bool ok, string what) { log.Add((ok ? "pass  " : "FAIL  ") + what); File.WriteAllLines(Path.Combine(dir, "agent.txt"), log); }
         try

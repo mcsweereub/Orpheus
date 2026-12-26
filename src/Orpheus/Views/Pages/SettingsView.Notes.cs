@@ -15,7 +15,7 @@ using Orpheus.Widgets;
 
 namespace Orpheus.Views.Pages;
 
-// Settings → Notes: the notes folder and the Obsidian copy.
+// Settings → Notes: the notes folder, and sharing it with Obsidian.
 public partial class SettingsView
 {
     // ---------------- Notes ----------------
@@ -26,30 +26,25 @@ public partial class SettingsView
         NotesFolderText.Text = Services.Notes.NotesStore.Folder;
         NotesFolderText.ToolTip = Services.Notes.NotesStore.Folder;
         NotesFolderReset.Visibility = string.IsNullOrWhiteSpace(s.Folder) ? Visibility.Collapsed : Visibility.Visible;
-        bool on = !string.IsNullOrWhiteSpace(s.ObsidianVault);
-        ObsidianVaultText.Text = on ? s.ObsidianVault : "Off";
-        ObsidianVaultText.ToolTip = on ? s.ObsidianVault : null;
-        ObsidianOff.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        ObsidianCopyAll.IsEnabled = Services.Notes.ObsidianMirror.Enabled;
-        ObsidianSubfolderBox.Text = s.ObsidianSubfolder;
+        ObsidianUseFolder.Visibility = s.Obsidian ? Visibility.Collapsed : Visibility.Visible;
+        ObsidianOpen.Visibility = s.Obsidian ? Visibility.Visible : Visibility.Collapsed;
+        var sub = Services.Notes.NotesStore.Subfolder;
+        ObsidianSubfolderBox.Text = sub.Length > 0 ? sub : s.ObsidianSubfolder;
         string status;
-        if (!on) status = "Pick a vault to keep a copy of every note there. The copy goes one way: edits made in Obsidian aren't brought back, and a file you changed in Obsidian is never overwritten.";
-        else if (!Directory.Exists(s.ObsidianVault)) status = "The vault folder can't be found, so nothing is being copied.";
+        if (!string.IsNullOrWhiteSpace(s.ObsidianVault))
+            status = $"Your notes will move into {s.ObsidianVault} the next time Orpheus starts and can reach it.";
+        else if (!s.Obsidian)
+            status = "Orpheus and Obsidian can share the same files. With an existing vault, your notes are copied into it (the old folder is left as it is) and new notes from modules and Claude go in the folder named above.";
         else
         {
-            var where = Services.Notes.ObsidianMirror.VaultFolder();
-            status = $"Notes are copied to {where}.";
-            if (s.LastMirror is { } last) status += $" Last copy: {last:ddd d MMM, HH:mm}.";
-            if (s.MirrorError is { } err) status += " " + err;
+            status = sub.Length > 0
+                ? $"Your vault is the notes folder. New notes from modules and Claude go in \"{sub}\"."
+                : "Your notes folder is shared with Obsidian.";
+            if (!Services.Notes.NotesVault.LooksLikeVault(Services.Notes.NotesStore.Folder))
+                status += " In Obsidian, choose \"Open folder as vault\" and pick the notes folder.";
+            status += " Backups hold your notes" + (sub.Length > 0 ? $" and everything in \"{sub}\", not the vault's other attachments." : ".");
         }
         ObsidianStatus.Text = status;
-    }
-
-    static bool SameOrInside(string a, string b)
-    {
-        var x = Path.GetFullPath(a).TrimEnd('\\') + "\\";
-        var y = Path.GetFullPath(b).TrimEnd('\\') + "\\";
-        return x.StartsWith(y, StringComparison.OrdinalIgnoreCase) || y.StartsWith(x, StringComparison.OrdinalIgnoreCase);
     }
 
     void NotesFolder_Click(object sender, RoutedEventArgs e)
@@ -57,11 +52,6 @@ public partial class SettingsView
         var dlg = new OpenFolderDialog { Title = "Where to keep your notes" };
         if (Directory.Exists(Services.Notes.NotesStore.Folder)) dlg.InitialDirectory = Services.Notes.NotesStore.Folder;
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-        if (Services.Notes.ObsidianMirror.VaultFolder() is { } mirror && SameOrInside(dlg.FolderName, mirror))
-        {
-            HubDialog.Alert(Window.GetWindow(this), "Choose another folder", "That folder overlaps the Obsidian copy. Pick a folder outside it, or turn the Obsidian copy off first.");
-            return;
-        }
         SetNotesFolder(dlg.FolderName);
     }
 
@@ -69,7 +59,12 @@ public partial class SettingsView
 
     void SetNotesFolder(string folder)
     {
-        ConfigService.Current.Notes.Folder = folder;
+        var s = ConfigService.Current.Notes;
+        s.Folder = folder;
+        // A different folder is a fresh choice: share it with Obsidian again if wanted.
+        s.Obsidian = false;
+        s.Subfolder = "";
+        s.ObsidianVault = "";
         ConfigService.Save();
         try { Services.Notes.NotesStore.Restart(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -89,69 +84,40 @@ public partial class SettingsView
     {
         var owner = Window.GetWindow(this);
         var dlg = new OpenFolderDialog { Title = "Your Obsidian vault" };
-        var s = ConfigService.Current.Notes;
-        if (Directory.Exists(s.ObsidianVault)) dlg.InitialDirectory = s.ObsidianVault;
         if (dlg.ShowDialog(owner) != true) return;
         var vault = dlg.FolderName;
-        if (!Services.Notes.ObsidianMirror.LooksLikeVault(vault)
+        if (!Services.Notes.NotesVault.LooksLikeVault(vault)
             && !HubDialog.Confirm(owner, "This doesn't look like a vault",
                 "There's no .obsidian folder here. Open the folder in Obsidian once to make it a vault, or use it anyway.", "Use it"))
             return;
-        var sub = Services.Notes.NotesStore.CleanFolder(s.ObsidianSubfolder);
-        var target = sub.Length == 0 ? vault : Path.Combine(vault, sub);
-        if (SameOrInside(target, Services.Notes.NotesStore.Folder))
+        try
         {
-            HubDialog.Alert(owner, "Choose another vault", "The notes folder is inside that vault folder, so Orpheus would copy notes onto themselves. Pick another vault or subfolder.");
-            return;
+            var said = Services.Notes.NotesVault.UseVault(vault, ObsidianSubfolderBox.Text);
+            Services.Notes.NotesStore.Restart();
+            HubDialog.Alert(owner, "Sharing with Obsidian", said + " Restart any running module so it sees the new folder.");
         }
-        s.ObsidianVault = vault;
-        s.MirrorError = null;
-        ConfigService.Save();
-        Services.Notes.ObsidianMirror.Reset();
-        CopyAllNotes();
-    }
-
-    void ObsidianOff_Click(object sender, RoutedEventArgs e)
-    {
-        var s = ConfigService.Current.Notes;
-        s.ObsidianVault = "";
-        s.MirrorError = null;
-        s.LastMirror = null;
-        ConfigService.Save();
-        Services.Notes.ObsidianMirror.Reset();
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            HubDialog.Alert(owner, "Couldn't use that vault", ex.Message);
+        }
         RefreshNotes();
     }
 
-    void ObsidianSubfolder_Click(object sender, RoutedEventArgs e)
+    void ObsidianUseFolder_Click(object sender, RoutedEventArgs e)
     {
-        var s = ConfigService.Current.Notes;
-        var sub = Services.Notes.NotesStore.CleanFolder(ObsidianSubfolderBox.Text);
-        if (sub == Services.Notes.NotesStore.CleanFolder(s.ObsidianSubfolder)) { RefreshNotes(); return; }
-        if (Directory.Exists(s.ObsidianVault))
-        {
-            var target = sub.Length == 0 ? s.ObsidianVault : Path.Combine(s.ObsidianVault, sub);
-            if (SameOrInside(target, Services.Notes.NotesStore.Folder))
-            {
-                HubDialog.Alert(Window.GetWindow(this), "Choose another subfolder", "That subfolder overlaps the notes folder.");
-                return;
-            }
-        }
-        s.ObsidianSubfolder = sub;
-        s.MirrorError = null;
-        ConfigService.Save();
-        Services.Notes.ObsidianMirror.Reset();
-        if (Services.Notes.ObsidianMirror.Enabled) CopyAllNotes(); else RefreshNotes();
+        Services.Notes.NotesVault.UseNotesFolder();
+        RefreshNotes();
     }
 
-    void ObsidianCopyAll_Click(object sender, RoutedEventArgs e) => CopyAllNotes();
-
-    async void CopyAllNotes()
+    void ObsidianOpen_Click(object sender, RoutedEventArgs e)
     {
-        ObsidianCopyAll.IsEnabled = false;
-        ObsidianCopyAll.Content = "Copying…";
-        var (copied, skipped) = await Task.Run(Services.Notes.ObsidianMirror.CopyAll);
-        ObsidianCopyAll.Content = "Copy all now";
-        RefreshNotes();
-        ObsidianStatus.Text = $"Copied {copied} note(s){(skipped > 0 ? $", skipped {skipped}" : "")}. " + ObsidianStatus.Text;
+        string? problem;
+        try
+        {
+            Services.Notes.NotesStore.Start();
+            problem = Services.Notes.NotesVault.Open(Services.Notes.NotesStore.Resolve(Services.Notes.NotesStore.InboxPath));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problem = ex.Message; }
+        if (problem != null) HubDialog.Alert(Window.GetWindow(this), "Open in Obsidian", problem);
     }
 }
