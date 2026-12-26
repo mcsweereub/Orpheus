@@ -249,6 +249,30 @@ public sealed partial class LinkNode : IDisposable
 
     Task<T> WithGate<T>(string id, Func<T> work) => WithGate(id, () => Task.FromResult(work()));
 
+    /// <summary>Modules whose folder is held by someone who is talking to another PC.</summary>
+    readonly ConcurrentDictionary<string, bool> _asking = new();
+
+    /// <summary><see cref="WithGate{T}(string, Func{Task{T}})"/> for work that asks another PC while it holds the folder.</summary>
+    Task<T> WithGateAsking<T>(string id, Func<Task<T>> work) => WithGate(id, async () =>
+    {
+        _asking[id] = true;
+        try { return await work().ConfigureAwait(false); }
+        finally { _asking.TryRemove(id, out _); }
+    });
+
+    /// <summary>
+    /// <see cref="Local"/> for answering another PC. While this PC is itself asking about the module, what's recorded
+    /// instead: otherwise two PCs fetching from each other at once would each wait for the other to answer.
+    /// </summary>
+    async Task<CopyInfo> LocalOrStored(LinkModule m)
+    {
+        var gate = _gates.GetOrAdd(m.Id, _ => new SemaphoreSlim(1));
+        while (!await gate.WaitAsync(100).ConfigureAwait(false))
+            if (_asking.ContainsKey(m.Id)) return Stored(m);
+        try { return await Task.Run(() => Local(m)).ConfigureAwait(false); }
+        finally { gate.Release(); }
+    }
+
     static string? FolderOf(LinkModule m) => LinkData.FindFolder(m.Project, m.Id);
     public string BackupDir(string moduleId) => Path.Combine(BackupRoot, moduleId);
 

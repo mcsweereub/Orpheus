@@ -37,6 +37,29 @@ public static class LinkDialogs
         c.Running && c.Files == 0 ? "open now" :
         $"{LinkData.Size(c.Bytes)}, {When(c.Modified)}";
 
+    /// <summary>Says why Orpheus is still open while it closes. Not modal: the caller closes it.</summary>
+    public static Window Sending(Window owner, Action closeNow)
+    {
+        var names = string.Join(" and ", LinkService.Node.Peers.Select(p => p.Name));
+        var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
+        panel.Children.Add(Ui.Text("Closing Orpheus", 18, weight: FontWeights.SemiBold));
+        panel.Children.Add(Wrapped($"Sending your latest changes to {names}, so it has them with this PC off. A few seconds at most.", 13.5, top: 8));
+        var now = new Button { Content = "Close now", MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
+        now.Click += (_, _) => closeNow();
+        panel.Children.Add(now);
+        var w = new Window
+        {
+            Title = "Closing Orpheus", Width = 440, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, Content = panel,
+            WindowStartupLocation = owner.WindowState == WindowState.Minimized ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+        };
+        if (owner.WindowState != WindowState.Minimized) w.Owner = owner;
+        w.SetResourceReference(FrameworkElement.StyleProperty, "HubWindow");
+        Services.ThemeService.Attach(w);
+        w.Closed += (_, _) => closeNow();
+        w.Show();
+        return w;
+    }
+
     /// <summary>Shows a one-time code and waits for the other PC to use it. Returns the PC that did, or null.</summary>
     public static LinkPeer? ShowCode(Window? owner)
     {

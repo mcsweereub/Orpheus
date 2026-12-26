@@ -48,12 +48,13 @@ public static class LinkService
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _timer.Tick += (_, _) => RefreshListener();
         _timer.Start();
+        Node.Prefetched += (m, o) => Ui?.BeginInvoke(() => OnPrefetched(m.Id, o));
         Node.OwnJobs = NightShiftJobs;
         Node.HoldJob = HoldNightShiftJob;
         Node.JobClashed += (job, peer, clash, held) => Ui?.BeginInvoke(() => PostClash(job, peer, clash, held));
         Node.JobsChanged += () => Ui?.BeginInvoke(() => JobsChanged?.Invoke());
         _jobsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-        _jobsTimer.Tick += (_, _) => _ = SyncJobs();
+        _jobsTimer.Tick += (_, _) => { _ = SyncJobs(); TellAgain(); };
         _jobsTimer.Start();
         NetworkChange.NetworkAddressChanged += (_, _) => Ui?.BeginInvoke(RefreshListener);
         RefreshListener();
@@ -195,14 +196,49 @@ public static class LinkService
             NotificationCenter.Post($"{e.Name} wasn't synced", outcome.Detail + $"\nIt's using this PC's copy, which wasn't changed.", moduleId: e.Id);
     }
 
+    /// <summary>Gives the module's data its new version, and has the other PC fetch it while this one is still on.</summary>
     public static void ModuleStopped(string id)
     {
         if (!Active || Node.Peers.Count == 0) return;
-        _ = Task.Run(async () =>
+        var work = Task.Run(async () =>
         {
-            try { await Node.NoteStopped(id); }
+            try { await Node.StoppedAndTell(id); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TaskCanceledException) { } // looked at again when it's next needed
         });
+        lock (Sending)
+        {
+            Sending.RemoveAll(t => t.IsCompleted);
+            Sending.Add(work);
+        }
+    }
+
+    static readonly List<Task> Sending = new();
+
+    /// <summary>Finishes when the changes from stopped modules have been fetched by the other PC, or can't be.</summary>
+    public static Task Sent()
+    {
+        lock (Sending) return Task.WhenAll(Sending.ToList());
+    }
+
+    static bool _telling;
+
+    /// <summary>The other PC was asleep or had the module open: say it again. Call on the UI thread.</summary>
+    static async void TellAgain()
+    {
+        if (_telling || Offline || !Active) return;
+        _telling = true;
+        try { await Task.Run(() => Node.TellAgain()); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or TaskCanceledException) { }
+        finally { _telling = false; }
+    }
+
+    /// <summary>The other PC's change was looked at in the background: show it in the module's title bar.</summary>
+    static void OnPrefetched(string id, LinkOutcome o)
+    {
+        // "Up to date" only replaces a choice that no longer needs making.
+        if (o.Kind is LinkOutcomeKind.Received or LinkOutcomeKind.NeedsChoice or LinkOutcomeKind.Failed
+            || (o.Kind == LinkOutcomeKind.UpToDate && Status(id)?.Kind == LinkOutcomeKind.NeedsChoice))
+            SetStatus(id, o);
     }
 
     static void SetStatus(string id, LinkOutcome o)
@@ -219,7 +255,7 @@ public static class LinkService
         var pc = o.Peer?.Name ?? "the other PC";
         return o.Kind switch
         {
-            LinkOutcomeKind.Received => ($"latest from {pc}", $"{pc} had newer data, so it was fetched when this module started.", true),
+            LinkOutcomeKind.Received => ($"latest from {pc}", $"{pc} had newer data, so it was fetched.", true),
             LinkOutcomeKind.Offline => ("not synced: other PC offline", $"{pc} couldn't be reached, so this is the data already on this PC. It may be older.", true),
             LinkOutcomeKind.OpenThere => ($"not synced: open on {pc}", $"Stop it on {pc}, then restart it here to get its latest data. Changing it on both PCs means choosing one copy later.", true),
             LinkOutcomeKind.NeedsChoice => (o.Compare == LinkCompare.FirstSync ? "not synced yet: choose a copy" : "changed on both PCs: choose a copy", "Using this PC's data. Nothing was overwritten. Click to choose.", true),

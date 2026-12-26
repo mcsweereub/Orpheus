@@ -279,7 +279,7 @@ def add_note(topic, markdown, title=None, tags=()):
 `open_in_hub` with `notes:<path>` opens a note.
 
 **Orpheus Link** (Settings → Devices, off by default): pairs two of your own PCs over [Tailscale](https://tailscale.com), so
-each module opens with the latest copy of its data, whichever PC last used it.
+each module opens with the latest copy of its data, whichever PC last used it, even if that one has since been shut.
 
 *Pairing.* Both PCs need Tailscale (signed in to the same account), this version of Orpheus, and Orpheus open.
 1. On both PCs: Settings → Devices → switch it on. It should say "On, at 100.…". If Windows Firewall asks about Orpheus, allow private networks.
@@ -290,7 +290,8 @@ each module opens with the latest copy of its data, whichever PC last used it.
 
 *How it works.* A module's data stays in its own `.<name>_data` folder in its project, as before. A small
 `.orpheus-link.json` in it holds a version number, a hash, and which PC made it. When a module stops with changed data,
-the version goes up. When you open a module, Orpheus asks the other PC what it has:
+the version goes up, and the other PC is told so it can fetch the copy straight away (see below). When you open a module,
+Orpheus also asks the other PC what it has:
 
 | The other PC | What happens here |
 |---|---|
@@ -303,7 +304,20 @@ A fetched copy must pass a SHA-256 check for every file and SQLite's `integrity_
 the swap is a folder rename, so it happens completely or not at all. The last 5 replaced copies per module are in
 `%LOCALAPPDATA%\Orpheus\link-backups`; **Backups** next to a module puts one back. **Transfers** lists every copy sent and received.
 
-*Things to know.* The other PC must be on, with Orpheus open and the module stopped there, for its latest data to be fetched. The two
+*Sending changes when a module stops.* The PC that used it sends a short message ("this module changed", no data). If the
+module is stopped on the other PC and only the first one changed it, the other fetches it in the background, with the same
+checks and backup as above. A conflict or a first sync is left for you to choose. It's still only ever fetching: nothing is
+written to a PC by the other one.
+
+- If the other PC is asleep, off, or has the module open, the message is sent again every minute while Orpheus stays open, and
+  once more the next time it starts.
+- Closing Orpheus stops the modules and waits up to 5 seconds for the other PC to fetch what changed, with a window saying so
+  (**Close now** skips it). Nothing waits when Windows is shutting down or signing out, and a laptop that sleeps when you shut
+  the lid can't send: close the module or Orpheus first and give it a moment. A copy cut off part-way changes nothing.
+- Both PCs need this version. An older one ignores the message and still fetches on opening.
+
+*Things to know.* A PC gets the other's latest data only if both were on, with Orpheus open and the module stopped, at some
+point after the change: when it stopped, or else when you open it. The two
 copies are never merged: it's one whole copy or the other. Every module syncs by default except Guardian and Privacy, whose data
 describes the PC they're on (you can switch them on), and Night Shift, whose folder is never copied: it shares its jobs instead. The Informant and Quizzler keep no `.<name>_data` folder in their module's project, so there's nothing to sync.
 
@@ -403,7 +417,8 @@ a single running instance, and **Ctrl+Alt+H** to summon or hide Orpheus from any
   Tailscale's network adapter), never `0.0.0.0` or your Wi-Fi, and contacts only Tailscale addresses. It uses plain HTTP because Tailscale (WireGuard)
   already encrypts everything between the two PCs. Every request needs the paired PC's 256-bit key, one for each direction; incoming keys are
   stored as hashes and compared in constant time, outgoing ones are encrypted for your Windows account. A paired PC can read the data of
-  every module that syncs and the titles of Night Shift's jobs, so only pair your own PCs. It can't write here: each PC only ever fetches.
+  every module that syncs and the titles of Night Shift's jobs, so only pair your own PCs. It can't write here: each PC only ever fetches (it can say a module
+  changed, which only makes this PC look and fetch).
 - **Secrets don't sync.** Files whose name looks like a key, password or token (`.env`, `*.pem`, `*.key`, `*token*.json`…) are left out when sending and refused
   when receiving, and each PC keeps its own. This goes by file name: something secret stored *inside* a module's database goes with the database.
 - **Developer switches** (`--notestest`, `--selftest`, `--linktest`, `--capture`, `--hubkit`, `--data`, `ORPHEUS_DATA`) exist only in Debug builds, not in the installed exe.

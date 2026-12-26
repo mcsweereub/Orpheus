@@ -44,6 +44,8 @@ public sealed partial class LinkNode
         if (r.Method == "GET" && r.Path == "/link/hello") return LinkResponse.Json(await Hello().ConfigureAwait(false));
         if (r.Method == "GET" && r.Path.StartsWith("/link/data/", StringComparison.Ordinal)) return await SendData(r.Path["/link/data/".Length..], peer).ConfigureAwait(false);
         if (r.Method == "GET" && r.Path == "/link/nightshift/jobs") return await SendJobs().ConfigureAwait(false);
+        // Only ever makes this PC fetch: nothing in the message is written here.
+        if (r.Method == "POST" && r.Path.StartsWith(ChangedPath, StringComparison.Ordinal)) return await HeardChanged(r.Path[ChangedPath.Length..], peer, ct).ConfigureAwait(false);
         if (models) return await ForwardOllama(r, ct).ConfigureAwait(false);
         throw new LinkHttpException(404, "There's nothing at that address.");
     }
@@ -211,7 +213,7 @@ public sealed partial class LinkNode
         foreach (var m in (await _modules().ConfigureAwait(false)).Where(m => Syncs(m.Id)))
         {
             CopyInfo info;
-            try { info = m.Running ? Stored(m) : await WithGate(m.Id, () => Local(m)).ConfigureAwait(false); }
+            try { info = m.Running ? Stored(m) : await LocalOrStored(m).ConfigureAwait(false); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; } // e.g. a link inside the folder: not offered
             info.Running = m.Running;
             hello.Modules.Add(info);

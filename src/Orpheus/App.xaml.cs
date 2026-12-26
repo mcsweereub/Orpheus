@@ -94,7 +94,11 @@ public partial class App : Application
         ThemeService.Apply(ConfigService.Current.Theme);
         // Signing out or shutting down can end the process without a normal close: save first,
         // including any edit still waiting in the save-soon timer (notes, converter amount).
-        SessionEnding += (_, _) => { if (ConfigService.IsLoaded) ConfigService.Save(); };
+        SessionEnding += (_, _) =>
+        {
+            if (MainWindow is MainWindow main) main.SessionIsEnding = true;
+            if (ConfigService.IsLoaded) ConfigService.Save();
+        };
         if (captureDir == null) Claude.HubMcpServer.Start();
         if (captureDir != null) LocalAi.Ollama.Offline = Link.LinkService.Offline = true; // captures use sample data, never the real models or the network
         else if (ConfigService.Current.LocalAi.StartOllama) _ = Task.Run(LocalAi.Ollama.EnsureRunning);
