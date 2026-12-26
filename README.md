@@ -30,6 +30,7 @@ scripts/                 install.ps1, update-all.ps1 (Orpheus and every module),
 hub-kit/                 the shared look for module pages: hub-kit.css, a small React file, a demo page and the module shell rules
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
+src/Orpheus.Tests/       unit tests: dotnet test
 src/Orpheus/
   App.xaml, MainWindow.xaml    startup, single instance, sidebar shell, top bar (MainWindow.TopBar.cs), global hotkey
   Assets/                      app icon; claude/ (chat page, xterm.js), dash/ (Dashboard and Today), notes/ (built editor) and fonts/, embedded in the exe
@@ -448,6 +449,7 @@ Orpheus used to be called MyHub. The first time Orpheus starts it renames the ol
 Open `Orpheus.sln` in Visual Studio or Rider, or from a terminal:
 
 ```powershell
+dotnet test                 # unit tests (src/Orpheus.Tests)
 cd src/Orpheus
 dotnet run
 # Checks that don't touch your real settings:
