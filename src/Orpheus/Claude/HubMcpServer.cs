@@ -23,7 +23,7 @@ public static class HubMcpServer
     static readonly string UserTag = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
 #if DEBUG
     // A test copy (with its own data folder) mustn't answer for the Orpheus you're using, or the other way round.
-    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Environment.GetEnvironmentVariable("ORPHEUS_DATA") is { Length: > 0 } ? ".Test" + (uint)StringHash(Environment.GetEnvironmentVariable("ORPHEUS_DATA")!) : "");
+    public static string PipeName => $"Orpheus.Mcp.{UserTag}" + (Services.ConfigService.IsScratch ? ".Test" + (uint)StringHash(Services.ConfigService.DataDir) : "");
     static int StringHash(string s) => s.Aggregate(17, (h, c) => unchecked(h * 31 + char.ToLowerInvariant(c)));
 #else
     public static string PipeName => $"Orpheus.Mcp.{UserTag}";

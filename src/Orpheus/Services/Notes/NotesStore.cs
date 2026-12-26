@@ -28,6 +28,7 @@ public static class NotesStore
     static FileSystemWatcher? _watcher;
     static Timer? _debounce;
     static string _watching = "";
+    static string? _said;
 
     /// <summary>Something in the notes folder changed (a save here, a module's note, an edit in another program).</summary>
     public static event Action? Changed;
@@ -37,6 +38,10 @@ public static class NotesStore
         get
         {
             var f = ConfigService.Current.Notes.Folder;
+#if DEBUG
+            // A test copy with no folder set never falls back to your real notes.
+            if (string.IsNullOrWhiteSpace(f) && ConfigService.IsScratch) return Path.Combine(ConfigService.DataDir, "notes");
+#endif
             return string.IsNullOrWhiteSpace(f)
                 ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Notes")
                 : f;
@@ -58,7 +63,8 @@ public static class NotesStore
     /// <summary>Creates the folder (with Topics, Trips, Ideas and an Inbox note) if needed and watches it for changes.</summary>
     public static void Start()
     {
-        if (NotesVault.MigrateMirror() is { } moved && System.Windows.Application.Current is { } app)
+        // Start runs again each time the Notes page opens: say the same thing about the move only once.
+        if (NotesVault.MigrateMirror() is { } moved && moved != _said && System.Windows.Application.Current is { } app && (_said = moved) != null)
             app.Dispatcher.BeginInvoke(() => NotificationCenter.Post("Notes and Obsidian", moved, popup: false, source: "Notes"));
         var root = Folder;
         Directory.CreateDirectory(root);

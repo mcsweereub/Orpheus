@@ -30,12 +30,18 @@ public static partial class NotesMerge
             if (untouched) result.AddRange(file[f..fTo]);
             else
             {
+                // The editor squeezes runs of blank lines: keep the extra ones at either end of what changed.
+                int Blanks(IEnumerable<string> lines) => lines.TakeWhile(l => l.Trim().Length == 0).Count();
+                int above = Math.Max(0, Blanks(file[f..fTo]) - Blanks(was[w..i]));
+                int below = Math.Max(0, Blanks(file[f..fTo].Reverse()) - Blanks(was[w..i].Reverse()));
+                result.AddRange(Enumerable.Repeat("", above));
                 // If the editor's version accounts for every line it loaded here, any other line in the file is one it
                 // doesn't show: keep those.
                 var shown = inFile[w..i];
                 if (shown.All(x => x >= 0))
                     result.AddRange(Enumerable.Range(f, fTo - f).Where(x => !shown.Contains(x) && file[x].Trim().Length > 0).Select(x => file[x]));
                 result.AddRange(now[n..nTo].Select(Unescape));
+                if (i > w || nTo > n) result.AddRange(Enumerable.Repeat("", below));
             }
             if (end) break;
             result.Add(was[i] == now[nTo] ? file[fTo] : Unescape(now[nTo]));

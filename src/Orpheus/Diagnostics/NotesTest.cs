@@ -86,6 +86,7 @@ public static class NotesTest
             var merged = NotesMerge.Apply(original, loaded, loaded.Replace("* two", "* two and a half"));
             Check(merged == original.Replace("- two", "* two and a half"), "one edited line, the rest as written: " + merged.Replace("\n", "|"));
             Check(NotesMerge.Apply(original, loaded, loaded) == original, "no edit, no change");
+            Check(NotesMerge.Apply("- one\n- two\n\n\nPara.", "* one\n* two\n\nPara.", "* one\n* two\n\nPara. Added.") == "- one\n- two\n\n\nPara. Added.", "double blank lines beside an edit stay");
             Check(NotesMerge.Apply("a\n\nb", "a\n\nb", "a\n\nb\n\nSee \\[\\[Nara]]") == "a\n\nb\n\nSee [[Nara]]", "a link you type isn't escaped");
             Check(NotesMerge.Apply("a\n%%hidden%%\nb", "a\nb", "a\nb!") is var kept && kept.Contains("%%hidden%%"), "a line the editor doesn't show survives an edit beside it: " + kept.Replace("\n", "|"));
             Check(new[] { "x [[a]]", "![[p.png]]", "> [!note] T", "> > [!warning]" }.All(NoteFile.HasObsidianSyntax) && !NoteFile.HasObsidianSyntax("[a](b) > [x]"),
