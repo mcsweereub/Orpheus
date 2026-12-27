@@ -202,7 +202,7 @@ async function show(note: Note) {
   $("empty").hidden = true;
   $("note").hidden = false;
   $("conflict").hidden = true;
-  ($("title") as HTMLInputElement).value = note.title;
+  ($("title") as HTMLTextAreaElement).value = note.title;
   renderFolderSelect();
   renderTags();
   renderMeta();
@@ -253,7 +253,7 @@ async function save(force = false): Promise<void> {
   const typed = editor && !note.readOnly ? editor.getMarkdown() : null;
   const loaded = baseline;
   const body = typed !== null && typed !== loaded ? typed : null;
-  const title = ($("title") as HTMLInputElement).value.trim() || "Untitled";
+  const title = ($("title") as HTMLTextAreaElement).value.replace(/[\r\n]+/g, " ").trim() || "Untitled";
   dirty = false;
   status("Saving…");
   saving = (async () => {
@@ -396,7 +396,7 @@ async function newNote() {
   await refresh();
   await show(note);
   renderList();
-  const t = $("title") as HTMLInputElement;
+  const t = $("title") as HTMLTextAreaElement;
   t.focus();
   t.select();
 }
