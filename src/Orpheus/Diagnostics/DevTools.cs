@@ -224,6 +224,7 @@ public static partial class DevTools
             TuyaTest.Run(Log);
             var sealedKey = Widgets.LightsWidget.Protect("0123456789abcdef");
             Log($"Lights key storage: {(Widgets.LightsWidget.Unprotect(sealedKey) == "0123456789abcdef" && !sealedKey.Contains("0123") ? "pass" : "FAIL")}");
+            LightsUnreadableKeyTest(Check);
             SettingsChecks(Path.Combine(dir, "settings"), Check, Log);
             var linkDir = Path.Combine(dir, "link");
             Task.Run(() => LinkTest.RunAsync(linkDir)).GetAwaiter().GetResult();
@@ -233,6 +234,33 @@ public static partial class DevTools
         catch (Exception ex) { Log("FAILED: " + ex); }
 
         File.WriteAllText(Path.Combine(dir, "selftest.txt"), sb.ToString());
+    }
+
+    /// <summary>A light key that can't be decrypted stays stored exactly as it was, until a new key is entered.</summary>
+    static void LightsUnreadableKeyTest(Action<bool, string> check)
+    {
+        var bytes = Convert.FromBase64String(Widgets.LightsWidget.Protect("0123456789abcdef"));
+        bytes[^1] ^= 0xFF;
+        var damaged = Convert.ToBase64String(bytes);
+        var store = new WidgetConfig { Type = "lights" };
+        store.Settings["lights"] = System.Text.Json.JsonSerializer.Serialize(new[]
+        {
+            new { Id = "damaged", Name = "Damaged", Key = damaged, Ip = "", Ver = 3.3 },
+            new { Id = "good", Name = "Good", Key = Widgets.LightsWidget.Protect("fedcba9876543210"), Ip = "", Ver = 3.3 },
+        });
+        string Stored(int i)
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(store.Settings["lights"]);
+            return doc.RootElement[i].GetProperty("Key").GetString()!;
+        }
+        var lights = new Widgets.LightsWidget { Config = store };
+        check(Widgets.LightsWidget.Unprotect(damaged) == null, "a damaged light key can't be read");
+        lights.TestResave("good", "192.0.2.1");
+        lights.TestResave("damaged", "192.0.2.2");
+        check(Stored(0) == damaged && store.Settings["lights"].Contains("192.0.2.2"), "an unreadable light key is saved back unchanged");
+        check(Widgets.LightsWidget.Unprotect(Stored(1)) == "fedcba9876543210", "a readable light key beside it is kept");
+        lights.TestResave("damaged", "192.0.2.3", "damaged", "abcdefghij012345");
+        check(Widgets.LightsWidget.Unprotect(Stored(0)) == "abcdefghij012345", "a new light key replaces the unreadable one");
     }
 
     internal static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject
