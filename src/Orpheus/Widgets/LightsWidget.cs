@@ -28,6 +28,8 @@ public partial class LightsWidget : WidgetBase
     {
         public string Id = "", Name = "", Key = "", Ip = "";
         public double Ver;
+        /// <summary>The stored key exactly as found, when it couldn't be decrypted: saved back until there's a new key.</summary>
+        public string? Unreadable;
         public Dictionary<string, JsonElement> Dps = new();
         public bool Offline, Known;
         public DateTime TouchedAt;
@@ -246,13 +248,29 @@ public partial class LightsWidget : WidgetBase
         {
             var saved = JsonSerializer.Deserialize<List<Saved>>(Get("lights", "[]")) ?? new();
             foreach (var s in saved)
-                _lights.Add(new Light { Id = s.Id, Name = s.Name, Key = Unprotect(s.Key) ?? "", Ip = s.Ip, Ver = s.Ver });
+            {
+                var key = Unprotect(s.Key);
+                _lights.Add(new Light { Id = s.Id, Name = s.Name, Key = key ?? "", Unreadable = key == null ? s.Key : null, Ip = s.Ip, Ver = s.Ver });
+            }
         }
         catch (JsonException) { }
     }
 
+    // Failing to decrypt can be temporary (Windows after a PIN or web sign-in), so never save an empty key over what's there.
     void Save() =>
-        Set("lights", JsonSerializer.Serialize(_lights.Select(l => new Saved(l.Id, l.Name, Protect(l.Key), l.Ip, l.Ver))));
+        Set("lights", JsonSerializer.Serialize(_lights.Select(l =>
+            new Saved(l.Id, l.Name, l.Key.Length == 0 && l.Unreadable is { } kept ? kept : Protect(l.Key), l.Ip, l.Ver))));
+
+#if DEBUG
+    /// <summary>Self-test: loads the saved lights, changes one's address and optionally its key, and saves.</summary>
+    internal void TestResave(string addressedId, string ip, string? keyedId = null, string key = "")
+    {
+        Load();
+        _lights.First(l => l.Id == addressedId).Ip = ip;
+        if (keyedId != null) _lights.First(l => l.Id == keyedId).Key = key;
+        Save();
+    }
+#endif
 
     // ---------- UI ----------
 
