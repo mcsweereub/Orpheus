@@ -80,7 +80,7 @@
   --hub-type-title: 600 24px/32px var(--hub-font-heading);
   --hub-type-headline: 600 32px/40px var(--hub-font-heading);
   --hub-type-display: 600 40px/48px var(--hub-font-heading);
-  --hub-measure: 70ch;
+  --hub-measure: 49ch;
   --hub-label-tracking: 0.08em;
 
   /* Motion */

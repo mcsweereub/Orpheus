@@ -37,7 +37,8 @@ public static class DesignTokens
         ["--hub-type-title"] = "600 24px/32px var(--hub-font-heading)",
         ["--hub-type-headline"] = "600 32px/40px var(--hub-font-heading)",
         ["--hub-type-display"] = "600 40px/48px var(--hub-font-heading)",
-        ["--hub-measure"] = "70ch",
+        // ch is the width of the digit 0, wider than a letter: 49ch holds about 57-69 characters (docs/design-language.md).
+        ["--hub-measure"] = "49ch",
         // Uppercase section labels (12px) are tracked out by this much.
         ["--hub-label-tracking"] = "0.08em",
 
