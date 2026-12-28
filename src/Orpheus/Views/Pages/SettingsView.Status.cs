@@ -282,6 +282,7 @@ public partial class SettingsView
         BackupFolderText.Text = BackupService.Folder;
         BackupFolderText.ToolTip = BackupService.Folder;
         BackupFolderReset.Visibility = string.IsNullOrWhiteSpace(b.Folder) ? Visibility.Collapsed : Visibility.Visible;
+        BackupSyncWarning.Visibility = BackupService.IsCloudSynced(BackupService.Folder) ? Visibility.Visible : Visibility.Collapsed;
         BackupNowButton.IsEnabled = !BackupService.Running;
         BackupNowButton.Content = BackupService.Running ? "Backing up…" : "Back up now";
         var parts = new List<string>();

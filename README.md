@@ -217,7 +217,8 @@ into a module that already has all of it.
 
 **Automatic backups** (Settings → Data and backups): off, every 6 hours, daily, every 3 days or weekly; keeps the newest 3–30.
 Each is a zip of Orpheus's settings folder and your notes folder, plus, optionally, each module's `.<name>_data` folder (files over 100 MB are
-left out). **Restore from backup** accepts these zips. If your notes folder is an Obsidian vault you already had, a backup
+left out). The zips are **not encrypted**: if the folder you save to looks cloud-synced (OneDrive, Dropbox, Google Drive or
+iCloud, judged from its path), Settings says so under it, and you can still use it. **Restore from backup** accepts these zips. If your notes folder is an Obsidian vault you already had, a backup
 takes every note in it and everything in Orpheus's own folder, but not the vault's other pictures and attachments.
 
 **Notes** (sidebar → Notes, Ctrl+5): a notes app for what your modules and Claude produce. Notes are plain Markdown files
