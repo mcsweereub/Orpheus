@@ -71,9 +71,9 @@ button.primary:hover { filter: brightness(1.08); }
 
 /* ---------- note ---------- */
 #pane { overflow-y: auto; min-width: 0; }
-/* The text column is centred and holds no more than about 75 characters a line. ch is the width of "0", wider than the average
-   letter (much wider in Geist: 70ch ran to 95 characters), so 52ch is what gives that. */
-#note { font-size: 1rem; max-width: calc(52ch + 2 * 40px); margin: 0 auto; padding: 26px 40px 80px; }
+/* The text column is centred and --hub-measure wide, which holds 45-75 characters a line (ch is the width of "0", wider than the
+   average letter, so the number of ch is well under the number of characters). The side padding is added on top of it. */
+#note { --note-pad: 40px; font-size: 1rem; max-width: calc(var(--hub-measure, 49ch) + 2 * var(--note-pad)); margin: 0 auto; padding: 26px var(--note-pad) 80px; }
 #note > .meta-row, #note > .banner { font-size: 0.875rem; }
 .title { display: block; width: 100%; background: none; border: 0; outline: none; resize: none; overflow: hidden; field-sizing: content; color: inherit; font-family: inherit; font-size: 2rem; line-height: 1.25; font-weight: 600; padding: 0; margin-bottom: 10px; }
 .title::placeholder { color: var(--muted); }
@@ -140,7 +140,7 @@ button.link:hover { background: var(--hover); color: var(--text); }
 /* Narrow or zoomed-in windows: slimmer side columns, then the note goes under the folders and list. */
 @media (max-width: 68rem) {
   #app { grid-template-columns: 11rem 14rem minmax(0, 1fr); }
-  #note { padding-left: 24px; padding-right: 24px; }
+  #note { --note-pad: 24px; }
 }
 @media (max-width: 48rem) {
   #app { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); }
