@@ -211,6 +211,16 @@ async function show(note: Note) {
   await mountEditor(note.body, note.readOnly);
 }
 
+// The + and drag buttons hang left of the text: 66px of them plus a 16px gap. A narrow note pane hasn't the room and
+// would cut them off, so there only the drag button shows, slim enough for the padding ("/" still adds blocks).
+// Called each time the handle is about to be placed; returns the gap.
+function fitBlockHandle({ editorDom, blockDom }: { editorDom: HTMLElement; blockDom: HTMLElement }): number {
+  const room = editorDom.getBoundingClientRect().left - $("pane").getBoundingClientRect().left;
+  const compact = room < 82;
+  blockDom.classList.toggle("compact", compact);
+  return compact ? 0 : 16;
+}
+
 async function mountEditor(markdown: string, readOnly: boolean) {
   const gen = ++editorGen;
   if (editor) { const old = editor; editor = null; await old.destroy(); }
@@ -224,7 +234,7 @@ async function mountEditor(markdown: string, readOnly: boolean) {
     .addFeature(placeholder, { text: "Type here. Press / for headings, lists, checklists and tables.", mode: "doc" })
     .addFeature(toolbar)
     .addFeature(table)
-    .addFeature(blockEdit, { advancedGroup: { image: null, math: null } });
+    .addFeature(blockEdit, { advancedGroup: { image: null, math: null }, blockHandle: { getOffset: fitBlockHandle } });
   ed.on(api => api.markdownUpdated((_ctx, md) => {
     if (ed !== editor || current?.readOnly) return;
     if (md !== baseline) markDirty();
