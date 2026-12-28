@@ -9,7 +9,7 @@ namespace Orpheus.Services;
 /// <summary>
 /// Automatic backups as zip files: Orpheus's settings folder, your notes and, if chosen, each module's data folder
 /// (the ".&lt;name&gt;_data" folder in its project). Runs on the schedule you pick and keeps the newest few.
-/// Everything stays on this PC unless you choose a synced folder as the destination.
+/// The zips aren't encrypted. Everything stays on this PC unless you choose a synced folder as the destination.
 /// </summary>
 public static partial class BackupService
 {
@@ -34,6 +34,27 @@ public static partial class BackupService
     public static string DefaultFolder => Path.Combine(ConfigService.DataDir, "backups");
     public static string Folder => string.IsNullOrWhiteSpace(ConfigService.Current.Backup.Folder) ? DefaultFolder : ConfigService.Current.Backup.Folder;
     public static bool Running => _running;
+
+    /// <summary>
+    /// Whether a folder looks like one a cloud service uploads: inside one of OneDrive's folders (Windows names them in
+    /// environment variables), or under a folder with a name OneDrive, Dropbox, Google Drive or iCloud gives its own.
+    /// It only reads the path, so a synced folder that has been renamed isn't noticed.
+    /// </summary>
+    public static bool IsCloudSynced(string folder) =>
+        IsCloudSynced(folder, new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" }.Select(Environment.GetEnvironmentVariable));
+
+    internal static bool IsCloudSynced(string folder, IEnumerable<string?> oneDriveRoots)
+    {
+        static string Normal(string p) => p.Replace('/', '\\').TrimEnd('\\') + "\\";
+        var path = Normal(folder);
+        return oneDriveRoots.Any(r => !string.IsNullOrWhiteSpace(r) && path.StartsWith(Normal(r), StringComparison.OrdinalIgnoreCase))
+            || path.Split('\\').Any(name => SyncedName().IsMatch(name));
+    }
+
+    // "OneDrive - Company", "Dropbox (Company)" and "Company Dropbox" are what work accounts are given.
+    // "My Drive" and "Shared drives" are the folders inside Google Drive's own drive letter.
+    [GeneratedRegex(@"^(OneDrive( - .+)?|(.+ )?Dropbox|Dropbox \(.+\)|Google ?Drive|My Drive|Shared drives|iCloudDrive)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SyncedName();
 
     static TimeSpan? Interval => Frequencies.FirstOrDefault(f => f.Key == ConfigService.Current.Backup.Frequency).Every;
 
