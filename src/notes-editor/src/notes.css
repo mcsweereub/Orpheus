@@ -128,6 +128,9 @@ button.icon.danger:hover { color: var(--danger); }
 #editor .milkdown .ProseMirror h2 { font-size: 1.25rem; line-height: 1.75rem; margin: 1.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 #editor .milkdown .ProseMirror h2:first-of-type { border-top: 0; padding-top: 0; }
 #editor .milkdown .ProseMirror > :first-child { margin-top: .5rem; }
+/* Narrow pane (see fitBlockHandle in main.ts): the drag button only, no wider than the note's 24px padding. */
+#editor .milkdown .milkdown-block-handle.compact .operation-item:first-child { display: none; }
+#editor .milkdown .milkdown-block-handle.compact .operation-item { width: 24px; padding: 4px 0; }
 
 button.link { background: none; border: 1px solid var(--line); border-radius: var(--radius-small); padding: 4px 10px; color: var(--muted); }
 button.link:hover { background: var(--hover); color: var(--text); }
