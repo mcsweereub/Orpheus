@@ -189,7 +189,12 @@ Each type role is a CSS `font` shorthand (weight, size / line-height, family), s
 | `--hub-type-title` | 600 24px/32px | Page title |
 | `--hub-type-headline` | 600 32px/40px | Rare: big page headers |
 | `--hub-type-display` | 600 40px/48px | Hero number on a dashboard only |
-| `--hub-measure` | 70ch | `max-width` for blocks of reading text (45–75 characters per line, F-MEASURE) |
+| `--hub-measure` | 49ch | `max-width` for blocks of reading text (45–75 characters per line, F-MEASURE) |
+
+`ch` is the width of the digit 0, which is wider than an average letter, so 49ch holds far more than 49 characters.
+Measured at 16px in every font a pairing uses for text (spaces included, full lines only), average characters a line
+are 57–69 in the proportional fonts (longest line 75) and 46 in Geist Mono (shortest 41). At the old 70ch they were
+83–100. Re-measure after changing the value or the fonts: `uv run --no-project python scripts/measure-line-length.py`.
 
 Rules: never use weights below 400 for UI text (F-WEIGHT); use `600` for emphasis, not colour; layouts must
 not break with line-height 1.5 and extra letter spacing (WCAG 1.4.12). The `font` shorthand resets
@@ -300,7 +305,7 @@ body {
   font: var(--hub-type-ui, 400 14px/23px "Segoe UI", system-ui, sans-serif);
 }
 .hint { color: var(--hub-subtext, #8A91A5); font: var(--hub-type-caption, 400 12px/18px "Segoe UI", sans-serif); }
-.article { font: var(--hub-type-reading, 400 16px/26px "Segoe UI", sans-serif); max-width: var(--hub-measure, 70ch); }
+.article { font: var(--hub-type-reading, 400 16px/26px "Segoe UI", sans-serif); max-width: var(--hub-measure, 49ch); }
 ```
 
 ### Card
