@@ -1,4 +1,4 @@
-/* hub-kit 3 (design version 3): the shared look for Orpheus module pages.
+/* hub-kit 4 (design version 3): the shared look for Orpheus module pages.
  *
  * Copy this file into a module and load it BEFORE the module's own CSS. Don't edit the copy: change it in the
  * Orpheus repo (hub-kit/) and copy it again. How to use it, and the module shell rules: hub-kit/README.md.
@@ -246,8 +246,12 @@ a { color: var(--hub-accent); text-underline-offset: 2px; }
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color var(--hub-duration-instant) var(--hub-ease-standard);
+  /* The second time is for transform: the button springs back a little slower than it goes down. */
+  transition: background-color var(--hub-duration-instant) var(--hub-ease-standard),
+              transform var(--hub-duration-fast) var(--hub-ease-standard);
 }
+/* Pressed: the same slight shrink as Orpheus's own buttons. */
+.hk-btn:active:not(:disabled, [aria-disabled="true"]) { transform: scale(.97); transition-duration: var(--hub-duration-instant); }
 .hk-btn:hover { background: var(--hub-hover); }
 .hk-btn:active { background: var(--hub-pressed); }
 
@@ -276,6 +280,34 @@ a { color: var(--hub-accent); text-underline-offset: 2px; }
 .hk-btn:disabled:not(.hk-primary) { background: transparent; }
 .hk-btn.hk-primary:disabled { background: var(--hub-accent); }
 
+/* Working: aria-busy="true" and aria-disabled="true" (not `disabled`, which would drop keyboard focus). The ring sits
+   at the left; padding moves from the right to the left, so the width stays the same. CSS can't swallow the second
+   click: <Button> in HubKit.tsx does, and a page without React checks aria-busy in its click handler. */
+:where(.hk-btn[aria-busy="true"]) { position: relative; }
+.hk-btn[aria-busy="true"] {
+  padding-left: var(--hub-space-lg);
+  padding-right: var(--hub-space-xs);
+  opacity: 1;
+  cursor: progress;
+}
+.hk-btn[aria-busy="true"]:not(.hk-primary) { background: transparent; }
+.hk-btn.hk-primary[aria-busy="true"] { background: var(--hub-accent); }
+.hk-btn[aria-busy="true"]::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  left: 5px;
+  width: 12px;
+  height: 12px;
+}
+.hk-btn.hk-small[aria-busy="true"] { padding-left: 14px; padding-right: var(--hub-space-3xs); }
+.hk-btn.hk-small[aria-busy="true"]::before { top: calc(50% - 4px); left: 3px; width: 8px; height: 8px; }
+/* An icon button has no room beside its icon, so the ring takes its place. */
+.hk-btn.hk-icon[aria-busy="true"] { padding: 0; color: transparent; }
+.hk-btn.hk-icon[aria-busy="true"]::before { left: calc(50% - 6px); color: var(--hub-text); }
+.hk-btn.hk-icon.hk-small[aria-busy="true"]::before { left: calc(50% - 4px); }
+.hk-btn.hk-icon.hk-primary[aria-busy="true"]::before { color: var(--hub-on-accent); }
+
 /* ---- Inputs -------------------------------------------------------------------------------------------------- */
 
 /* Label, control, then a hint or an error. */
@@ -292,6 +324,7 @@ a { color: var(--hub-accent); text-underline-offset: 2px; }
   background: var(--hub-bg);
   color: var(--hub-text);
   font: var(--hub-type-ui);
+  transition: border-color var(--hub-duration-instant) var(--hub-ease-standard);
 }
 .hk-input::placeholder { color: var(--hub-faint); opacity: 1; }
 .hk-input:hover:not(:disabled) { border-color: var(--hub-subtext); }
@@ -334,6 +367,8 @@ select.hk-input option { background: var(--hub-surface-alt); color: var(--hub-te
   border-radius: 4px;
   background: var(--hub-bg);
   cursor: inherit;
+  transition: border-color var(--hub-duration-instant) var(--hub-ease-standard),
+              background-color var(--hub-duration-instant) var(--hub-ease-standard);
 }
 .hk-check input[type="radio"] { border-radius: 50%; }
 .hk-check:hover input:not(:disabled) { border-color: var(--hub-subtext); }
@@ -394,6 +429,7 @@ select.hk-input option { background: var(--hub-surface-alt); color: var(--hub-te
 }
 .hk-table tbody th { font-weight: 400; }
 .hk-table tbody tr + tr > * { border-top: 1px solid var(--hub-track); }
+.hk-table tbody tr { transition: background-color var(--hub-duration-instant) var(--hub-ease-standard); }
 .hk-table tbody tr:hover { background: var(--hub-hover); }
 .hk-table tbody tr[aria-selected="true"] { background: var(--hub-accent-soft); box-shadow: inset 2px 0 0 var(--hub-accent); }
 
@@ -538,6 +574,65 @@ select.hk-input option { background: var(--hub-surface-alt); color: var(--hub-te
 .hk-empty > p { margin: 0; max-width: 45ch; color: var(--hub-subtext); }
 .hk-empty > .hk-btn { margin-top: var(--hub-space-xs); }
 
+/* ---- Loading ------------------------------------------------------------------------------------------------- */
+
+/* Under 1s show nothing. 1 to 10s: hk-spinner for one part, hk-skeleton for a whole page. Over 10s: hk-progress or
+   named steps, with Cancel where possible. */
+
+/* Read out by screen readers, not seen. */
+.hk-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* <span class="hk-spinner" role="status"><span class="hk-sr">Loading balance</span></span> */
+.hk-spinner { position: relative; display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: middle; }
+.hk-spinner::before { content: ""; position: absolute; inset: 0; }
+/* The ring, shared with the busy button. It takes the text colour. */
+.hk-spinner::before, .hk-btn[aria-busy="true"]::before {
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: hk-spin calc(var(--hub-duration-slow) * 3) linear infinite;
+}
+@keyframes hk-spin { to { transform: rotate(1turn); } }
+
+/* Add to a spinner, skeleton or anything round them: nothing shows for the first 300ms, so quick loads don't flash. */
+.hk-delay { animation: hk-appear var(--hub-duration-instant) var(--hub-duration-slow) backwards; }
+@keyframes hk-appear { from { opacity: 0; visibility: hidden; } }
+
+/* A grey shape where content will be: a line (the plain class), a block or a table row. Give each aria-hidden="true"
+   and say "Loading" once beside them. It is still; hk-fade makes it breathe slowly. The shape is drawn by ::before,
+   so hk-delay can go on the same element. */
+.hk-skeleton { display: block; width: 100%; height: 12px; }
+.hk-skeleton::before { content: ""; display: block; height: 100%; border-radius: var(--hub-radius-small); background: var(--hub-track); }
+.hk-skeleton.hk-skeleton-block { height: 96px; }
+.hk-skeleton.hk-skeleton-block::before { border-radius: var(--hub-radius); }
+/* A name on the left and a value on the right, as tall as a control. */
+.hk-skeleton.hk-skeleton-row { height: var(--hub-control-height); padding: 10px 0; }
+.hk-skeleton.hk-skeleton-row::before {
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--hub-track) 55%, transparent 55% 80%, var(--hub-track) 80%);
+}
+.hk-skeleton.hk-fade::before { animation: hk-fade calc(var(--hub-duration-slow) * 4) var(--hub-ease-standard) infinite alternate; }
+@keyframes hk-fade { to { opacity: .4; } }
+
+/* <div class="hk-progress" role="progressbar" aria-label="Importing" aria-valuemin="0" aria-valuemax="100"
+        aria-valuenow="40" style="--hk-value: .4"><i></i></div>
+   Unknown amount: leave out aria-valuenow and --hk-value, and a short piece travels along the track. */
+.hk-progress { display: block; height: 6px; border-radius: 6px; background: var(--hub-track); overflow: hidden; }
+.hk-progress > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--hub-accent), var(--hub-accent-2));
+  transform: scaleX(var(--hk-value, 0));
+  transform-origin: left;
+  transition: transform var(--hub-duration-normal) var(--hub-ease-standard);
+}
+.hk-progress:not([aria-valuenow]) > i {
+  width: 40%;
+  transform: none;
+  animation: hk-travel calc(var(--hub-duration-slow) * 5) linear infinite;
+}
+@keyframes hk-travel { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
 /* ---- Front page: what needs you, in the dashboard's look ------------------------------------------------------- */
 
 /* On <body>: a faint glow of the two accents in opposite corners, as on the dashboard. */
@@ -601,6 +696,12 @@ select.hk-input option { background: var(--hub-surface-alt); color: var(--hub-te
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+  /* A 1ms transition still moves, and a 1ms loop can stop anywhere: switch the movement off. hk-delay is only a
+     wait, so it stays. */
+  .hk-btn:active { transform: none !important; }
+  .hk-spinner::before, .hk-btn[aria-busy="true"]::before, .hk-skeleton::before, .hk-progress > i { animation: none !important; }
+  /* A still short piece would read as "40% done", so an unknown amount fills the track, faintly. */
+  .hk-progress:not([aria-valuenow]) > i { width: 100%; opacity: .5; }
 }
 
 @media (forced-colors: active) {
@@ -608,4 +709,9 @@ select.hk-input option { background: var(--hub-surface-alt); color: var(--hub-te
   .hk-check input::before { display: none; }
   .hk-tab[aria-selected="true"], .hk-tab[aria-current="page"] { text-decoration: underline; }
   .hk-btn.hk-primary, .hk-btn.hk-quiet { border-color: ButtonBorder; }
+  /* Backgrounds are dropped here, so draw these with system colours. */
+  .hk-skeleton::before { border: 1px solid GrayText; }
+  .hk-progress { border: 1px solid CanvasText; }
+  .hk-progress > i { forced-color-adjust: none; background: CanvasText; }
+  .hk-spinner::before, .hk-btn[aria-busy="true"]::before { forced-color-adjust: none; border-color: GrayText; border-top-color: CanvasText; }
 }

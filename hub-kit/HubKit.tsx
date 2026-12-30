@@ -1,8 +1,11 @@
-// hub-kit 3: the few parts of the kit that need behaviour, for React modules. Copy it next to hub-kit.css.
+// hub-kit 4: the few parts of the kit that need behaviour or ARIA, for React modules. Copy it next to hub-kit.css.
 // Everything else is just a class name: <button className="hk-btn hk-primary">, <div className="hk-card">.
 // No dependencies besides React 18 or 19.
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect, useId, useRef, useState,
+  type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode,
+} from "react";
 
 /**
  * Re-renders when the user changes Orpheus's theme. Only needed by code that draws with theme colours itself
@@ -147,6 +150,87 @@ export function Menu({ label, items, right }: { label: string; items: readonly M
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * A button that can be busy. It keeps its width and label, shows the ring and ignores more clicks. If onClick returns
+ * a promise it is busy until that settles; or set `busy` yourself. Pass hk-primary and friends in className.
+ *   <Button className="hk-primary" onClick={() => save()}>Save</Button>
+ * A failed promise is not caught here: catch it in onClick and show the error.
+ */
+export function Button({ busy, onClick, className, type = "button", ...rest }:
+  Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
+    busy?: boolean;
+    onClick?: (e: MouseEvent<HTMLButtonElement>) => unknown;
+  }) {
+  const [waiting, setWaiting] = useState(false);
+  const running = useRef(false); // set at once, so a double click can't slip in before the next render
+  const working = busy || waiting;
+
+  function click(e: MouseEvent<HTMLButtonElement>) {
+    if (working || running.current) {
+      e.preventDefault(); // so a submit button doesn't send the form again
+      return;
+    }
+    const result = onClick?.(e);
+    if (result instanceof Promise) {
+      running.current = true;
+      setWaiting(true);
+      void result.finally(() => {
+        running.current = false;
+        setWaiting(false);
+      });
+    }
+  }
+
+  return (
+    <button {...rest} type={type} className={className ? `hk-btn ${className}` : "hk-btn"} onClick={click}
+            aria-busy={working || undefined} aria-disabled={working || rest["aria-disabled"]} />
+  );
+}
+
+/** A small ring for one part of a page that takes 1 to 10s. `label` is read out, not shown. */
+export function Spinner({ label = "Loading", delay }: { label?: string; delay?: boolean }) {
+  return (
+    <span className={delay ? "hk-spinner hk-delay" : "hk-spinner"} role="status">
+      <span className="hk-sr">{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Grey shapes for a page that takes 1 to 10s to load. Make them roughly the shape of what is coming.
+ *   <Skeleton label="Loading accounts" shape="row" count={5} delay />
+ */
+export function Skeleton({ label = "Loading", shape = "line", count = 1, fade, delay }: {
+  label?: string;
+  shape?: "line" | "block" | "row";
+  count?: number;
+  fade?: boolean;
+  delay?: boolean;
+}) {
+  const one = ["hk-skeleton", shape !== "line" && `hk-skeleton-${shape}`, fade && "hk-fade"].filter(Boolean).join(" ");
+  return (
+    <div className={delay ? "hk-stack hk-delay" : "hk-stack"} role="status">
+      <span className="hk-sr">{label}</span>
+      {Array.from({ length: count }, (_, i) => <span key={i} className={one} aria-hidden="true" />)}
+    </div>
+  );
+}
+
+/**
+ * For work over 10s. Give `value` (0 to `max`) when the amount is known, and leave it out when it isn't.
+ * Put words beside it saying what's happening, and a Cancel button where the work can be stopped.
+ *   <Progress label="Importing statement" value={done} max={total} />
+ */
+export function Progress({ label, value, max = 100 }: { label: string; value?: number; max?: number }) {
+  const now = value === undefined || !(max > 0) ? undefined : Math.min(max, Math.max(0, value || 0));
+  return (
+    <div className="hk-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max > 0 ? max : 100}
+         aria-valuenow={now} style={now === undefined ? undefined : ({ "--hk-value": now / max } as CSSProperties)}>
+      <i />
     </div>
   );
 }

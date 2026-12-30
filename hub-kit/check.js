@@ -6,6 +6,9 @@
 // - Text colours on hovered rows and menu items, which can't be seen without a mouse.
 // - Everything focusable shows a focus ring; everything clickable is at least 24px; nothing is below 12px.
 // - The page doesn't scroll sideways.
+// - Loading parts say what they are: progress bars have a name and sensible values, spinners have words, skeletons are
+//   hidden from screen readers, busy buttons are also aria-disabled and are as wide as when idle. The progress fill
+//   shows up against its track.
 (() => {
   "use strict";
   const problems = [];
@@ -52,15 +55,17 @@
   }
 
   const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-  // Disabled controls are faded on purpose, and WCAG doesn't ask them to meet a ratio.
-  const disabled = (el) => el.closest(":disabled, [aria-disabled=true]") || el.closest("label")?.querySelector(":disabled");
+  // Disabled controls are faded on purpose, and WCAG doesn't ask them to meet a ratio. A busy button isn't faded and
+  // keeps the focus, so it is checked like any other.
+  const disabled = (el) => el.closest(":disabled, [aria-disabled=true]:not([aria-busy=true])") || el.closest("label")?.querySelector(":disabled");
 
   for (const el of document.body.querySelectorAll("*")) {
-    if (!visible(el) || disabled(el) || el.closest("svg, script, style")) continue;
+    if (!visible(el) || disabled(el) || el.closest("svg, script, style, .hk-sr")) continue;
     const style = getComputedStyle(el);
     const isField = el.matches("input:not([type=checkbox], [type=radio]), textarea, select");
     const hasText = isField || [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
-    if (hasText) {
+    // A busy icon button's glyph is see-through on purpose: the ring stands in for it.
+    if (hasText && !el.matches(".hk-icon[aria-busy=true]")) {
       const size = parseFloat(style.fontSize);
       if (size < 12) problems.push(`${size}px text, the smallest allowed is 12px: ${name(el)}`);
       const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
@@ -76,6 +81,36 @@
       const fill = contrast(ground(el), back);
       need(Math.max(edge, fill), 3, "outline of " + name(el));
     }
+  }
+
+  // Loading parts.
+  for (const el of document.querySelectorAll("[role=progressbar]")) {
+    const attr = (a) => el.getAttribute(a);
+    if (!attr("aria-label") && !attr("aria-labelledby")) problems.push("progress bar without a name: " + name(el));
+    const min = Number(attr("aria-valuemin") ?? 0), max = Number(attr("aria-valuemax") ?? 100);
+    const now = attr("aria-valuenow");
+    if (!(max > min)) problems.push(`progress bar with aria-valuemax ${max} not above aria-valuemin ${min}: ${name(el)}`);
+    if (now !== null) {
+      if (now === "" || !(Number(now) >= min && Number(now) <= max)) problems.push(`progress bar with aria-valuenow "${now}" outside ${min} to ${max}: ${name(el)}`);
+      else if (el.matches(".hk-progress")) {
+        const shown = Number(getComputedStyle(el).getPropertyValue("--hk-value") || 0);
+        if (Math.abs(shown - (now - min) / (max - min)) > 0.01) problems.push(`progress bar draws ${shown} but says ${now} of ${max}: ${name(el)}`);
+      }
+    }
+  }
+  for (const el of document.querySelectorAll(".hk-spinner")) {
+    if (!el.textContent.trim() && !el.getAttribute("aria-label") && !el.closest("[aria-hidden=true]")) problems.push("spinner without words: " + name(el));
+  }
+  for (const el of document.querySelectorAll(".hk-skeleton")) {
+    if (!el.closest("[aria-hidden=true]")) problems.push("skeleton not aria-hidden: " + name(el));
+  }
+  for (const el of document.querySelectorAll(".hk-btn[aria-busy=true]")) {
+    if (el.getAttribute("aria-disabled") !== "true") problems.push("busy button without aria-disabled: " + name(el));
+    const busy = el.getBoundingClientRect().width;
+    el.removeAttribute("aria-busy");
+    const idle = el.getBoundingClientRect().width;
+    el.setAttribute("aria-busy", "true");
+    if (Math.abs(busy - idle) > 0.5) problems.push(`busy button changes width, ${idle}px to ${busy}px: ${name(el)}`);
   }
 
   // Hover and selection, worked out from the variables.
@@ -96,6 +131,8 @@
     for (const [where, [back, texts]] of Object.entries(grounds)) {
       for (const t of texts) need(contrast(over(token(t), back), back), 4.5, `${t} on ${where}`);
     }
+    const track = over(token("--hub-track"), panel);
+    for (const t of ["--hub-accent", "--hub-accent-2"]) need(contrast(over(token(t), track), track), 3, `progress fill ${t} on its track`);
   }
   probe.remove();
 
