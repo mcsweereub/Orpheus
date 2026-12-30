@@ -1,6 +1,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:h="clr-namespace:Orpheus.Helpers"
+                    xmlns:c="clr-namespace:Orpheus.Controls">
 
     <!-- Theme colours/brushes (BgBrush, SurfaceBrush, AccentBrush, LineStrongBrush, TrackBrush, FaintBrush, ...)
          are injected at runtime by ThemeService and always referenced with DynamicResource so themes switch live.
@@ -44,6 +46,13 @@
     <Duration x:Key="DurationFast">0:0:0.15</Duration>
     <Duration x:Key="DurationNormal">0:0:0.2</Duration>
     <Duration x:Key="DurationSlow">0:0:0.3</Duration>
+    <!-- One turn of a busy indicator (not a transition, so the 500ms limit doesn't apply). -->
+    <Duration x:Key="DurationLoop">0:0:1.2</Duration>
+    <!-- Control styles move through h:Motion (Helpers/Motion.cs), which does nothing but jump to the end state when
+         Windows animation effects are off. Don't add Storyboards here: they wouldn't stop. -->
+    <!-- Windows would add its own popup animation on top of ours. -->
+    <PopupAnimation x:Key="{x:Static SystemParameters.MenuPopupAnimationKey}">None</PopupAnimation>
+    <PopupAnimation x:Key="{x:Static SystemParameters.ToolTipPopupAnimationKey}">None</PopupAnimation>
     <!-- Same curves as the CSS cubic-beziers (KeySpline is control point 1, control point 2). -->
     <KeySpline x:Key="EaseOut">0.05,0.7 0.1,1</KeySpline>
     <KeySpline x:Key="EaseIn">0.3,0 1,1</KeySpline>
@@ -137,9 +146,8 @@
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource RadiusSmall}"
                             SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
-                        <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
                         <Grid>
-                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="{DynamicResource RadiusSmall}" Opacity="0"/>
+                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="{DynamicResource RadiusSmall}" h:Motion.FadeTo="0"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -147,12 +155,10 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource DurationFast}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.97" Duration="{StaticResource DurationInstant}"/><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.97" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="{StaticResource DurationFast}"/><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="{StaticResource DurationFast}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            <Setter TargetName="Bd" Property="h:Motion.ScaleTo" Value="0.97"/>
                             <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -201,19 +207,24 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Radius}"
-                            BorderThickness="1" BorderBrush="Transparent" RenderTransformOrigin="0.5,0.5">
-                        <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8"/>
+                            RenderTransformOrigin="0.5,0.5">
+                        <Grid>
+                            <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" BorderBrush="{DynamicResource LineBrush}"
+                                    BorderThickness="1" CornerRadius="{DynamicResource Radius}" h:Motion.FadeTo="0"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="9"/>
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.03" Duration="{StaticResource DurationInstant}"/><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.03" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="{StaticResource DurationFast}"/><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="{StaticResource DurationFast}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
+                            <Setter TargetName="Bd" Property="h:Motion.ScaleTo" Value="1.03"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                            <Setter TargetName="Bd" Property="h:Motion.ScaleTo" Value="0.97"/>
+                            <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -237,16 +248,25 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Radius}" RenderTransformOrigin="0.5,0.5">
-                        <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
-                        <ContentPresenter Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        <Grid>
+                            <Border x:Name="Pressed" Background="{DynamicResource PressedBrush}" CornerRadius="{DynamicResource Radius}" h:Motion.FadeTo="0"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.015" Duration="{StaticResource DurationInstant}"/><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.015" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="{StaticResource DurationFast}"/><DoubleAnimation Storyboard.TargetName="Bd" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="{StaticResource DurationFast}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            <Setter TargetName="Bd" Property="h:Motion.ScaleTo" Value="1.015"/>
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource LineStrongBrush}"/>
+                        </Trigger>
+                        <!-- A card is big, so it gives a little less than a button. -->
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="h:Motion.ScaleTo" Value="0.98"/>
+                            <Setter TargetName="Pressed" Property="h:Motion.FadeTo" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -265,17 +285,23 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="16" Padding="12,6" MinHeight="32">
-                        <ContentPresenter VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid x:Name="Root" MinHeight="32" RenderTransformOrigin="0.5,0.5">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="16"/>
+                        <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" BorderBrush="{DynamicResource LineStrongBrush}"
+                                BorderThickness="1" CornerRadius="16" h:Motion.FadeTo="0"/>
+                        <ContentPresenter Margin="13,7" VerticalAlignment="Center"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource LineStrongBrush}"/>
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                            <Setter TargetName="Root" Property="h:Motion.ScaleTo" Value="0.97"/>
+                            <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressedBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -293,14 +319,13 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid Margin="0,0,0,4" MinHeight="36">
-                        <Border x:Name="Over" Background="{DynamicResource HoverSolidBrush}" CornerRadius="8" Opacity="0"/>
+                        <Border x:Name="Over" Background="{DynamicResource HoverSolidBrush}" CornerRadius="8" h:Motion.FadeTo="0"/>
                         <Border x:Name="Glass" Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed"/>
                         <Border Background="Transparent" CornerRadius="8" Padding="12,8">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <Border x:Name="Bar" CornerRadius="8" BorderThickness="3,1.5,0,1.5" BorderBrush="{DynamicResource AccentBrush}"
-                                HorizontalAlignment="Left" Width="30" IsHitTestVisible="False" Opacity="0" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+                                HorizontalAlignment="Left" Width="30" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5" h:Motion.FadeTo="0" h:Motion.ScaleYTo="0.3">
                             <Border.OpacityMask>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                     <GradientStop Color="#FF000000" Offset="0"/>
@@ -312,16 +337,12 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Over" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Over" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource DurationFast}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            <Setter TargetName="Over" Property="h:Motion.FadeTo" Value="1"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource DurationInstant}"/>
-                                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="Bar" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"><DiscreteDoubleKeyFrame KeyTime="0" Value="0.3"/><SplineDoubleKeyFrame KeyTime="0:0:0.2" Value="1" KeySpline="{StaticResource EaseOut}"/></DoubleAnimationUsingKeyFrames>
-                            </Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource DurationInstant}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                            <Setter TargetName="Bar" Property="h:Motion.FadeTo" Value="1"/>
+                            <Setter TargetName="Bar" Property="h:Motion.ScaleYTo" Value="1"/>
                             <Setter TargetName="Glass" Property="Visibility" Value="Visible"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
@@ -342,19 +363,25 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="16" Padding="12,6" MinHeight="30"
-                            BorderThickness="1" BorderBrush="{DynamicResource LineStrongBrush}">
-                        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
+                    <Grid x:Name="Root" MinHeight="30" RenderTransformOrigin="0.5,0.5">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="16"
+                                BorderThickness="1" BorderBrush="{DynamicResource LineStrongBrush}"/>
+                        <Border x:Name="Hover" Background="{DynamicResource HoverBrush}" CornerRadius="16" h:Motion.FadeTo="0"/>
+                        <Border x:Name="Selected" Background="{DynamicResource AccentBrush}" CornerRadius="16" h:Motion.FadeTo="0"/>
+                        <ContentPresenter Margin="13,7" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            <Setter TargetName="Selected" Property="h:Motion.FadeTo" Value="1"/>
                             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Root" Property="h:Motion.ScaleTo" Value="0.97"/>
+                            <Setter TargetName="Hover" Property="Background" Value="{DynamicResource PressedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
@@ -381,23 +408,31 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource RadiusSmall}">
-                        <Grid>
-                            <TextBlock x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                       Foreground="{DynamicResource FaintBrush}" Margin="{TemplateBinding Padding}" Padding="2,0"
-                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                       IsHitTestVisible="False" Visibility="Collapsed"/>
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
-                        </Grid>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource RadiusSmall}">
+                            <Grid>
+                                <TextBlock x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                           Foreground="{DynamicResource FaintBrush}" Margin="{TemplateBinding Padding}" Padding="2,0"
+                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                           IsHitTestVisible="False" Visibility="Collapsed"/>
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Grid>
+                        </Border>
+                    <Border x:Name="Hover" BorderBrush="{DynamicResource FaintBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False" h:Motion.FadeTo="0"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Text" Value="">
                             <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
                         </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
+                        </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            <Setter TargetName="Hover" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
@@ -422,13 +457,24 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource RadiusSmall}">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource RadiusSmall}">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" Focusable="False" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border x:Name="Hover" BorderBrush="{DynamicResource FaintBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{DynamicResource RadiusSmall}" IsHitTestVisible="False" h:Motion.FadeTo="0"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
+                        </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            <Setter TargetName="Hover" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -454,23 +500,27 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent" MinHeight="24">
-                        <Border x:Name="Track" Width="38" Height="20" CornerRadius="10" BorderThickness="1"
-                                Background="Transparent" BorderBrush="{DynamicResource LineStrongBrush}" VerticalAlignment="Center">
-                            <Ellipse x:Name="Knob" Width="12" Height="12" Fill="{DynamicResource SubTextBrush}"
-                                     HorizontalAlignment="Left" Margin="4,0,0,0"/>
-                        </Border>
+                        <Grid Width="38" Height="20" VerticalAlignment="Center">
+                            <Border x:Name="Track" CornerRadius="10" BorderThickness="1" Background="Transparent"
+                                    BorderBrush="{DynamicResource LineStrongBrush}"/>
+                            <Border x:Name="Hover" CornerRadius="10" Background="{DynamicResource HoverBrush}" h:Motion.FadeTo="0"/>
+                            <Border x:Name="On" CornerRadius="10" Background="{DynamicResource AccentBrush}" h:Motion.FadeTo="0"/>
+                            <!-- Slides 16px: from 4px in on the left to 4px in on the right. -->
+                            <Grid x:Name="Knob" Width="12" Height="12" HorizontalAlignment="Left" Margin="4,0,0,0">
+                                <Ellipse Fill="{DynamicResource SubTextBrush}"/>
+                                <Ellipse x:Name="KnobOn" Fill="{DynamicResource OnAccentBrush}" h:Motion.FadeTo="0"/>
+                            </Grid>
+                        </Grid>
                         <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            <Setter TargetName="Hover" Property="h:Motion.FadeTo" Value="1"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccentBrush}"/>
-                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                            <Setter TargetName="Knob" Property="Margin" Value="0,0,4,0"/>
+                            <Setter TargetName="On" Property="h:Motion.FadeTo" Value="1"/>
+                            <Setter TargetName="KnobOn" Property="h:Motion.FadeTo" Value="1"/>
+                            <Setter TargetName="Knob" Property="h:Motion.SlideTo" Value="16"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.5"/>
@@ -494,22 +544,28 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="Box" Width="18" Height="18" CornerRadius="5" BorderThickness="1.5"
-                                BorderBrush="{DynamicResource LineStrongBrush}" Background="Transparent" VerticalAlignment="Center">
+                        <Grid Width="18" Height="18" VerticalAlignment="Center">
+                            <Border x:Name="Box" CornerRadius="5" BorderThickness="1.5"
+                                    BorderBrush="{DynamicResource LineStrongBrush}" Background="Transparent"/>
+                            <Border x:Name="On" CornerRadius="5" Background="{DynamicResource AccentBrush}" h:Motion.FadeTo="0"/>
                             <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12"
                                        Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" Visibility="Collapsed"/>
-                        </Border>
+                                       VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" h:Motion.FadeTo="0" h:Motion.ScaleTo="0.7"/>
+                        </Grid>
                         <ContentPresenter Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
-                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="On" Property="h:Motion.FadeTo" Value="1"/>
+                            <Setter TargetName="Tick" Property="h:Motion.FadeTo" Value="1"/>
+                            <Setter TargetName="Tick" Property="h:Motion.ScaleTo" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                            <Setter Property="Cursor" Value="No"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -597,7 +653,15 @@
                     <Grid>
                         <Border x:Name="PART_Track" CornerRadius="3" Background="{DynamicResource TrackBrush}"/>
                         <Border x:Name="PART_Indicator" CornerRadius="3" Background="{TemplateBinding Foreground}" HorizontalAlignment="Left"/>
+                        <c:BusyBar x:Name="Busy" Fill="{TemplateBinding Foreground}" Visibility="Collapsed"/>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- WPF stretches the indicator to the full width here, which looks finished: hide it. -->
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="Visibility" Value="Hidden"/>
+                            <Setter TargetName="Busy" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -663,7 +727,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
                     <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource LineBrush}"
-                            BorderThickness="1" CornerRadius="12" Padding="4" MinWidth="190">
+                            BorderThickness="1" CornerRadius="12" Padding="4" MinWidth="190" h:Motion.AppearFrom="-4">
                         <!-- Scrolls, so a long drop-down list isn't cut off at its MaxHeight. -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
@@ -731,6 +795,16 @@
         <Setter Property="FontFamily" Value="{DynamicResource HubFont}"/>
         <Setter Property="FontSize" Value="{StaticResource TypeUiDense}"/>
         <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="{DynamicResource RadiusSmall}" Padding="{TemplateBinding Padding}" h:Motion.AppearFrom="0">
+                        <ContentPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>
