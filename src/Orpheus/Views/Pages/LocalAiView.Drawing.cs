@@ -168,7 +168,7 @@ public sealed partial class LocalAiView
                 },
             },
         };
-        HideOverlay();
+        _cover.Lift();
         BuildActions();
         UpdateModelUi();
         _status.Text = "Ollama 0.13.4 · in memory: " + _model + " · 9.1 GB free";

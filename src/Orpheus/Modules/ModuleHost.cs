@@ -384,6 +384,15 @@ public sealed partial class ModuleHost
         try { return p.ExitCode; } catch { return -1; }
     }
 
+#if DEBUG
+    /// <summary>Page checks: as if a backend were in this state on this port, without starting one.</summary>
+    internal void PretendForTest(ModuleManifest m, ModuleState s, int port, string message = "")
+    {
+        (Manifest, Port, Token) = (m, port, s == ModuleState.Running ? NewToken() : "");
+        SetState(s, message);
+    }
+#endif
+
     void SetState(ModuleState s, string message)
     {
         State = s;

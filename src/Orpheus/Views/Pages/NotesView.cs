@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using Orpheus.Controls;
 using Orpheus.Helpers;
 using Orpheus.Services;
 using Orpheus.Services.Notes;
@@ -25,7 +26,7 @@ public sealed class NotesView : UserControl
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     readonly Grid _body = new();
-    readonly TextBlock _message;
+    readonly LoadingCover _cover = new();
     WebView2? _web;
     bool _initialising, _pageReady;
     string? _openWhenReady;
@@ -33,12 +34,7 @@ public sealed class NotesView : UserControl
 
     public NotesView()
     {
-        _message = Ui.Text("Loading notes…", 14, "SubTextBrush");
-        _message.HorizontalAlignment = HorizontalAlignment.Center;
-        _message.VerticalAlignment = VerticalAlignment.Center;
-        _message.TextWrapping = TextWrapping.Wrap;
-        _message.MaxWidth = 520;
-        _body.Children.Add(_message);
+        _body.Children.Add(_cover);
         Content = _body;
 
         NotesStore.Changed += OnStoreChanged;
@@ -61,11 +57,11 @@ public sealed class NotesView : UserControl
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
         {
-            _message.Text = "Notes need the Microsoft Edge WebView2 Runtime. " + ex.Message;
+            _cover.Say("Can't show Notes", "Notes need the Microsoft Edge WebView2 Runtime. " + ex.Message);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _message.Text = $"Couldn't open the notes folder ({NotesStore.Folder}): {ex.Message}\nChoose another folder in Settings → Notes.";
+            _cover.Say("Couldn't open the notes folder", $"{NotesStore.Folder}: {ex.Message}\nChoose another folder in Settings → Notes.", ("Try again", Activate));
         }
     }
 
@@ -99,6 +95,7 @@ public sealed class NotesView : UserControl
     {
         if (_web != null || _initialising) return;
         _initialising = true;
+        _cover.Busy("Opening Notes…");
         try
         {
             var web = new WebView2 { Visibility = Visibility.Hidden };
@@ -112,9 +109,8 @@ public sealed class NotesView : UserControl
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (_, e) => e.Response = EmbeddedWeb.Serve(core.Environment, e.Request.Uri, Origin, "notes");
             core.WebMessageReceived += OnMessage;
-            core.NavigationCompleted += (_, _) => { web.Visibility = Visibility.Visible; _message.Visibility = Visibility.Collapsed; };
             _web = web;
-            core.Navigate(Origin + "notes.html");
+            _cover.Load(web, "Notes", () => Origin + "notes.html");
         }
         finally { _initialising = false; }
     }
@@ -145,7 +141,7 @@ public sealed class NotesView : UserControl
         core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             _pageReady = false;
-            core.Reload();
+            if (_web != null) _cover.Load(_web, "Notes", () => Origin + "notes.html");
         });
     }
 

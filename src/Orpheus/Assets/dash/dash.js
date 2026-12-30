@@ -51,7 +51,17 @@ const PERIODS = ['1D', '1W', '1M', '3M', '1Y', '5Y'];
 const chips = (q, field) => q.s.size === 's' ? `<span>${SPAN[q.s[field]]}</span>` : `<div class="chips" role="group" aria-label="Period">${PERIODS.map((p) => `<button class="${p === q.s[field] ? 'on' : ''}" aria-pressed="${p === q.s[field]}" data-do="${esc(JSON.stringify({ t: 'opt', id: q.id, key: field, value: p }))}">${p}</button>`).join('')}</div>`;
 const tone = (x) => x >= 0 ? 'up' : 'down', pct = (x, d = 2) => (x >= 0 ? '▲ ' : '▼ ') + Math.abs(x).toFixed(d) + '%';
 const SPAN = { '1D': 'today', '1W': 'this week', '1M': 'this month', '3M': 'in 3 months', '1Y': 'this year', '5Y': 'in 5 years' };
-const wait = (k, text) => src[k]?.error ? none(src[k].error, act({ t: 'refresh' }, 'Try again')) : none(text || 'Loading…');
+/** Grey shapes where a panel's content will be: 'chart' (a figure over a graph), 'bars', 'rows' or 'tiles'. dash.css shows them after a moment. */
+const SHAPES = { chart: ['fig', 'area'], bars: ['fig', 'cols'], rows: Array(5).fill('ln'), tiles: Array(8).fill('tile') };
+const since = {};
+const ghost = (k, shape, from) => `<div class="ghost g-${shape}"><span class="sr">Loading</span>${SHAPES[shape].map((c) => `<i class="${c}"></i>`).join('')}<p data-since="${since[k] ||= Date.now()}" data-from="${esc(from)}"></p></div>`;
+/** Whose answer a source is waiting for, for when it takes long enough to wonder. */
+const FROM = { jobs: 'Night Shift', prs: 'GitHub', ports: 'Docker and Windows', pc: 'the first reading', apps: 'your apps', lights: 'your lights', weather: 'the forecast', w: 'the forecast', air: 'the air quality', sun: 'the sun’s times', m: 'Yahoo Finance', money: 'Finigan', deals: 'Dealer', habits: 'Momentum', security: 'Guardian' };
+const wait = (k, shape = 'chart') => src[k]?.error ? none(src[k].error, act({ t: 'refresh' }, 'Try again')) : ghost(k, shape, FROM[k.split(':')[0]] || 'an answer');
+/** Every second: a panel still waiting after ten says what for, and how long it has been. */
+function waits() {
+  for (const p of document.querySelectorAll('[data-since]')) { const s = Math.round((Date.now() - p.dataset.since) / 1000); if (s >= 10) p.textContent = `Waiting for ${p.dataset.from}, ${s} seconds so far`; }
+}
 
 /** Where a fare goes, by name; the airport's code only if Dealer has no name for it. */
 const dest = (d) => String(d.destination_name || d.destination || '?'), short = (s, n = 17) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
@@ -61,10 +71,10 @@ function kept(q) {
   return k ? `<span class="kept" title="${esc(src[k].error)} These are the last figures.">${age(src[k].at)}</span>` : '';
 }
 /** A panel fed by a module: says so when it's stopped, and marks old figures with their age. */
-function fromModule(id, key, build) {
+function fromModule(id, key, build, shape) {
   const m = mod(id); if (!m) return { b: none('This needs a module that isn’t in Orpheus yet.') };
   const d = get(key), on = m.state === 'running', go = on ? '' : m.state === 'starting' ? '<span>Starting</span>' : act({ t: 'start', id }, 'Start');
-  if (!d) return { b: on ? wait(key) : none(`${m.name} is ${m.state}. Start it to see this.`, m.state === 'starting' ? '' : act({ t: 'start', id }, 'Start ' + m.name)) };
+  if (!d) return { b: on ? wait(key, shape) : none(`${m.name} is ${m.state}. Start it to see this.`, m.state === 'starting' ? '' : act({ t: 'start', id }, 'Start ' + m.name)) };
   const p = build(d);
   if (!on) p.r = `<span>${age(src[key].at)}</span>${go}`;
   return p;
@@ -84,7 +94,7 @@ const P = {
   weather: { n: 'Weather', tall: 1, draw(q) {
     const k = q.src[0] || 'weather', w = get(k), place = q.place;
     if (!place) return { b: none('Set your town to see the weather here and on Today.', act({ t: 'location', id: q.id }, 'Set location', 'go')) };
-    if (!w) return { b: wait(k) };
+    if (!w) return { b: wait(k, 'rows') };
     const rain = nextRain(w), d = w.daily;
     return { r: `<button class="plain" data-do="${esc(JSON.stringify({ t: 'location', id: q.id }))}" title="Change location">${esc(place)}</button>`,
       b: `<div class="line1"><span class="big v">${Math.round(w.current.temperature_2m)}°</span><span class="sub clip">${sky(w.current.weather_code)}${rain !== null ? `. Rain likely ${rain === new Date().getHours() ? 'now' : at24(rain)}` : ', no rain likely today'}</span></div>` + ch('week', 'Seven day forecast: low and high temperature, and chance of rain') + '<div class="faint">right: chance of rain</div>',
@@ -108,7 +118,7 @@ const P = {
       c: { x: { k: 'line', s: ps.map((x, i) => ({ n: nm(x), v: rel(ms[i]), c: `var(--c${i + 1})` })), f: (v) => (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) < 10 ? 1 : 0) + '%', ref: { v: 0, n: '' }, x: ticks(t, p), xt: stamp(t, p) } } };
   } },
   night: { n: 'Night Shift', open: 'module:nightshift', has: () => get('jobs') || mod('nightshift'), draw() {
-    if (!get('jobs')) return { b: wait('jobs') };
+    if (!get('jobs')) return { b: wait('jobs', 'bars') };
     const j = running(), q = jobs().filter((x) => x.status === 'queued').length, m = toMerge().length, bt = j?.budget?.turns;
     const top = j ? `<div class="line1"><b class="clip">#${esc(j.id)} ${esc(jobTitle(j))}</b><span class="faint" style="margin-left:auto">${j.turns ? `step ${j.turns}${bt ? ' of ' + bt : ''}` : 'just started'}</span></div>${bt ? `<div class="prog"><i style="width:${Math.min(100, 100 * j.turns / bt)}%"></i></div>` : ''}`
       : `<div class="line1"><span>Nothing running</span><span class="faint clip">${q ? q + ' queued' : 'queue empty'}${m ? `, ${m} to merge` : ''}</span></div>`;
@@ -124,7 +134,7 @@ const P = {
   pc: { n: 'This PC', draw(q) {
     let v = (get('pc') || []).filter((p) => p[0] > Date.now() / 1000 - 3600);
     for (let i = v.length - 1; i > 0; i--) if (v[i][0] - v[i - 1][0] > 200) { v = v.slice(i); break; } // asleep, or Orpheus was closed: only since then
-    if (!v.length) return { b: none('Taking the first readings…') };
+    if (!v.length) return { b: wait('pc') };
     const last = v[v.length - 1], ago = Math.round((last[0] - v[0][0]) / 60), of = (i) => v.map((p) => p[i]);
     const one = (n, i, x) => `<div><span class="key"><i style="background:${i < 3 ? `var(--c${i})` : 'var(--faint)'}"></i>${n}</span><b class="v" data-pc="${i}">${last[i]}%</b>${x || ''}</div>`;
     return { r: `<span>${v.length > 1 ? `last ${ago > 55 ? 'hour' : plural(Math.max(1, ago), 'minute')}` : ''}</span>`,
@@ -140,14 +150,14 @@ const P = {
     const v = d.filter((x) => x.price > 0 && x.baseline > 0).slice(0, 5);
     if (!v.length) return { b: none('No deals below the usual price right now.') };
     return { r: '<span>line: the usual price</span>', b: ch('f', 'Today’s fares against the usual price'), c: { f: { k: 'hbar', max: 108, r: v.map((x) => ({ n: short(dest(x)), v: 100 * x.price / x.baseline, goal: 100, t: cash(x.price, x.currency || 'GBP'), c: x.price / x.baseline < .6 ? 'var(--c1)' : 'var(--c3)' })) } } };
-  }) },
+  }, 'rows') },
   habits: { n: 'Habits', open: 'module:momentum', mod: 'momentum', draw: () => fromModule('momentum', 'habits', (d) => {
     const S = { met: 1, partial: .5 }, v = (d.habits || []).filter((h) => (h.recent || []).length > 1).slice(0, 6);
     if (!v.length) return { b: none('No habits yet.', act({ t: 'open', page: 'module:momentum' }, 'Open Momentum')) };
     const n = Math.max(...v.map((h) => h.recent.length)), left = habitsLeft();
     return { r: `<span>${left ? left + ' left today' : 'current streak'}</span>`, b: ch('h', 'Habits over the last two weeks'), c: { h: { k: 'heat', x: [dm(midnight(1 - n)), 'today'], xt: (i) => dm(midnight(i - n + 1)), vf: (x) => x === 1 ? 'done' : x ? 'partly' : 'not done',
       r: v.map((h) => ({ n: String(h.habit?.name || h.name || '').slice(0, 14), t: h.streak ? `${h.streak} ${h.streak_unit || 'days'}` : '', v: h.recent.map((r) => S[typeof r === 'string' ? r : r.state || r.status] || 0) })) } } };
-  }) },
+  }, 'rows') },
   claude: { n: 'Claude spend', has: () => get('jobs'), draw() {
     const v = byDay(14, (j) => localJob(j) ? 0 : j.cost_usd || 0), all = jobs().reduce((a, j) => a + (localJob(j) ? 0 : j.cost_usd || 0), 0), u = get('nightstate')?.usage, own = accountsUsed().find((a) => a.main)?.name, sum = v.slice(-7).reduce((a, b) => a + b, 0);
     return { r: `<span>${u?.seven_day !== undefined && u.seven_day !== null ? (own ? esc(own) + ' ' : '') + Math.round(u.seven_day * 100) + '% of this week’s limit' : '14 days'}</span>`, b: `<div class="line1"><span class="mid v">$${sum.toFixed(2)}</span><span class="faint clip">Night Shift, last 7 days. $${all.toFixed(0)} all time</span></div>` + ch('s', 'Night Shift’s Claude spend by day, at API prices'),
@@ -161,9 +171,9 @@ const P = {
     return { r: '<span>shaded: both up</span>', b: `<div class="line1">${places.map((p) => `<span class="mid v">${t(p)}</span>`).join('<span style="width:.6em"></span>')}</div>` + ch('a', 'When each place is awake, on your clock'), c: { a: { k: 'awake', r: [a, b], both, now: now.getHours() + now.getMinutes() / 60 } } };
   } },
   net: { n: 'Internet', draw() {
-    const { rows = [], running: on, error } = loc.speed, b = `<button data-do='{"t":"speed"}' ${on ? 'disabled' : ''}>${on ? 'Testing…' : 'Test'}</button>`, l = rows[rows.length - 1];
-    if (!l) return { r: rows.length ? b : '', b: none(error || (on ? 'Measuring. This takes about 20 seconds.' : 'Test your connection to start a history. Each test uses up to about 300 MB.'), on ? '' : act({ t: 'speed' }, 'Run a speed test')) };
-    return { r: `<span class="clip">${error ? 'test failed' : age(l[0] * 1000)}</span>${b}`, b: `<div class="line1"><span class="mid v">${int(l[1])}</span><span class="sub">down</span><span class="mid v">${int(l[2])}</span><span class="sub">up, Mbps</span></div>` + (rows.length > 1 ? ch('n', 'Speed test history') : `<div class="none">${int(l[3])} ms ping. More tests build a graph.</div>`),
+    const { rows = [], running: on, error, step, done } = loc.speed, b = `<button data-do='{"t":"speed"}' ${on ? 'disabled' : ''}>${on ? 'Testing…' : 'Test'}</button>`, l = rows[rows.length - 1];
+    if (!l) return { r: rows.length ? b : '', b: none(on ? 'Measuring ' + (step || 'your connection') + '. The whole test takes about 20 seconds.' : error || 'Test your connection to start a history. Each test uses up to about 300 MB.', on ? `<div class="prog" role="progressbar" aria-label="Speed test" aria-valuenow="${done || 0}"><i style="width:${done || 0}%"></i></div>` : act({ t: 'speed' }, 'Run a speed test')) };
+    return { r: `<span class="clip">${on ? `${step || 'starting'}, ${done || 0}%` : error ? 'test failed' : age(l[0] * 1000)}</span>${b}`, b: `<div class="line1"><span class="mid v">${int(l[1])}</span><span class="sub">down</span><span class="mid v">${int(l[2])}</span><span class="sub">up, Mbps</span></div>` + (rows.length > 1 ? ch('n', 'Speed test history') : `<div class="none">${int(l[3])} ms ping. More tests build a graph.</div>`),
       c: rows.length > 1 ? { n: { k: 'line', s: [{ n: 'Down', v: rows.map((r) => r[1]), c: 'var(--c1)' }, { n: 'Up', v: rows.map((r) => r[2]), c: 'var(--c2)' }], min: 0, f: int, x: [dm(rows[0][0] * 1000), dm(l[0] * 1000)], xt: (i) => dm(rows[i][0] * 1000) + ', ' + hm(rows[i][0] * 1000) } } : {} };
   } },
   local: { n: 'Local model tokens', open: 'LocalAI', has: () => get('jobs') || get('localuse'), draw() {
@@ -176,7 +186,7 @@ const P = {
     const v = (d.budgets || []).filter((b) => b.budget_p > 0).sort((a, b) => (b.pct || 0) - (a.pct || 0)).slice(0, 6);
     if (!v.length) return { b: none('No budgets set in Finigan yet.') };
     return { r: '<span>line: the limit</span>', b: ch('b', 'Spending against each budget'), c: { b: { k: 'hbar', max: Math.max(120, ...v.map((b) => 100 * b.spent_p / b.budget_p)), r: v.map((b) => ({ n: String(b.category).slice(0, 14), v: 100 * b.spent_p / b.budget_p, goal: 100, c: b.spent_p > b.budget_p ? 'var(--c2)' : 'var(--c1)', t: `${gbp(b.spent_p / 100)} of ${int(b.budget_p / 100)}` })) } } };
-  }) },
+  }, 'rows') },
 };
 P.ahead = { n: 'Coming up', draw() {
   const v = ahead(), wide = (cards.ahead?.clientWidth || 0) > 44 * parseFloat(getComputedStyle(document.body).fontSize);
@@ -323,6 +333,7 @@ function render(id) {
     if (id2 && $(id2)) { $(id2).value = keep; $(id2).focus(); } // don't take away what you're typing
     const l = el.querySelector('.list'); if (l && top) l.scrollTop = top;
   }
+  el.setAttribute('aria-busy', !!el.querySelector('.ghost'));
   v.after?.(el);
   charts(el, true);
 }
@@ -390,7 +401,11 @@ document.addEventListener('click', (e) => {
   if (b.dataset.menu !== undefined) { const r = b.getBoundingClientRect(); return openMenu(r.left, r.bottom + 4, menuFor(b.closest('.card').dataset.id), b); }
   const d = b.dataset;
   if (d.undo) return send({ t: 'undo', id: d.undo });
-  if (d.do) return send(JSON.parse(d.do));
+  if (d.do) {
+    const m = JSON.parse(d.do); send(m);
+    if (m.t === 'refresh') { for (const [k, v] of Object.entries(src)) if (v.error && !v.data) { delete v.error; delete since[k]; } soon(); } // trying again looks like loading, not like nothing happened
+    return;
+  }
   if (d.todo !== undefined) return send({ t: 'todo', op: 'tick', i: +d.todo, text: loc.todo[+d.todo]?.text });
   if (d.drop !== undefined) return send({ t: 'todo', op: 'remove', i: +d.drop, text: loc.todo[+d.drop]?.text });
   if (d.hide) return removePanel(d.hide);
@@ -412,7 +427,7 @@ document.addEventListener('keydown', (e) => {
 });
 // ------------------------------------------------------------ messages from Orpheus, theme, start
 function onMessage(m) {
-  if (m.t === 'data') { const had = usableKey(); src[m.key] = m.value; if (had !== usableKey()) place(); soon(); }
+  if (m.t === 'data') { const had = usableKey(); src[m.key] = m.value; if (m.value?.data || m.value?.error) delete since[m.key]; if (had !== usableKey()) place(); soon(); }
   else if (m.t === 'local') {
     if (m.key === 'setup' && Array.isArray(m.data?.panels)) m.data.panels = Object.fromEntries(m.data.panels.map((q) => [q.id, q]));
     if (m.key === 'setup' && m.data?.orders) bySide(m.data);

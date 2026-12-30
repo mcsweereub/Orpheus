@@ -12,6 +12,7 @@ const symbolName = (s) => (loc.setup.markets || []).find((m) => m.symbol === s)?
 
 /** Every second: clocks tick without redrawing anything else. */
 function clocks() {
+  waits();
   for (const e of document.querySelectorAll('[data-clock]')) { const s = pan(e.dataset.clock).s, t = hms(s.secs === '1', s.h12 === '1'); if (e.textContent !== t) e.textContent = t; }
 }
 
@@ -19,7 +20,7 @@ Object.assign(P, {
   clock: { n: 'Clock', off: 1, draw: (q) => ({ r: `<span>${greeting()}</span>`, b: `<div class="fit"><div class="clk"><span class="v" data-clock="${q.id}">${hms(q.s.secs === '1', q.s.h12 === '1')}</span><small>${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></div>` }) },
   apps: { n: 'Quick launch', off: 1, open: 'Apps', draw(q) {
     const src = q.s.source || 'favourites', v = loc.apps?.[src];
-    if (!v) return { b: none('Loading…') };
+    if (!v) return { b: wait('apps', 'tiles') };
     if (!v.length) return { b: none(src === 'favourites' ? 'Pin apps on the Apps page (right-click one there) and they show here. Settings, under General, has the switch for that page.' : 'Launch some apps and they’ll show here.', act({ t: 'open', page: 'Apps' }, 'Open Apps')) };
     return { r: `<span>${{ favourites: 'pinned', recent: 'recent', most: 'most used' }[src]}</span>`, b: `<div class="apps">${v.map((a) => `<button data-do="${esc(JSON.stringify({ t: 'launch', id: a.id }))}" title="${esc(a.name)}">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<i>${esc((a.name || '?')[0].toUpperCase())}</i>`}<span>${esc(a.name)}</span></button>`).join('')}</div>` };
   } },
@@ -56,14 +57,14 @@ Object.assign(P, {
   security: { n: 'Security', off: 1, open: 'module:guardian', mod: 'guardian', draw: () => fromModule('guardian', 'security', (d) => {
     const bad = d.lines.some((l) => l.level === 'bad');
     return { b: `<div class="line1"><span class="mid ${bad ? 'down' : d.lines.length ? 'warn' : 'up'}">${bad ? 'Needs attention' : d.lines.length ? 'Worth a look' : d.level === 'unknown' ? 'Not checked yet' : 'All clear'}</span></div><div class="list">${d.lines.map((l) => `<div class="row"><i class="dot ${l.level === 'bad' ? 'down' : 'warn'}"></i><span class="clip" title="${esc(l.text)}">${esc(l.text)}</span></div>`).join('') || '<span class="sub">Guardian has nothing to report.</span>'}</div>` };
-  }) },
+  }, 'rows') },
   modules: { n: 'Modules', off: 1, draw: () => ({ r: `<span>${loc.modules.filter((m) => m.state === 'running').length} running</span>`, b: loc.modules.length ? `<div class="list">${loc.modules.map((m) => `<div class="row"><i class="dot ${m.state === 'running' ? 'up' : m.state === 'starting' ? 'warn' : ''}"></i><button class="plain clip" data-do="${esc(JSON.stringify({ t: 'open', page: 'module:' + m.id }))}">${esc(m.name)}</button><span class="faint">${esc(m.word)}</span>${m.state === 'running' ? act({ t: 'stop', id: m.id }, 'Stop') : m.state === 'starting' ? '' : act({ t: 'start', id: m.id }, 'Start')}</div>`).join('')}</div>` : none('No modules yet.', act({ t: 'addmodule' }, 'Add a module')) }) },
   ports: { n: 'Docker and ports', off: 1, tall: 1, draw(q) {
-    const d = get('ports'); if (!d) return { b: wait('ports', 'Looking…') };
+    const d = get('ports'); if (!d) return { b: wait('ports', 'rows') };
     return { r: `<span>${plural(d.ports.length, 'port')}</span>`, b: `<div class="list"><div class="faint">Docker: ${d.docker ? d.docker.length + ' running' : esc(d.note)}</div>${(d.docker || []).map((c) => `<div class="row" title="${esc(c.status)}"><i class="dot up"></i><span class="clip">${esc(c.name)}</span><span class="faint">${esc(c.ports)}</span></div>`).join('')}${d.ports.map((p) => `<div class="row">${p.where === 'network only' ? `<span class="v pt">${p.port}</span>` : `<button class="plain v pt" data-do='{"t":"port","port":${+p.port}}' title="Open localhost:${+p.port} in your browser">${p.port}</button>`}<span class="clip">${esc(p.who)}</span><span class="faint">${p.where === 'local only' ? 'this PC only' : 'open to the network'}</span></div>`).join('')}</div>` };
   } },
   lights: { n: 'Smart lights', off: 1, tall: 1, draw() {
-    const d = loc.lights; if (!d) return { b: none('Looking for your lights…') };
+    const d = loc.lights; if (!d) return { b: wait('lights', 'rows') };
     if (!d.lights.length) return { b: none('Control Calex and Smart Life bulbs over your own Wi-Fi.', act({ t: 'light', op: 'setup' }, 'Set up', 'go')) };
     const on = d.lights.filter((l) => l.on).length, L = (l, op, value) => esc(JSON.stringify({ t: 'light', light: l.id, op, value }));
     return { r: `<span>${on ? on + ' on' : 'all off'}</span><button data-do='${JSON.stringify({ t: 'light', light: '', op: 'power', value: on ? 0 : 1 })}'>${on ? 'All off' : 'All on'}</button>`,
@@ -87,7 +88,7 @@ Object.assign(P, {
 /** Pull requests: one word for where each stands, worst news first. Titles are other people's words. */
 const prState = (p) => p.checks === 'fail' ? ['Checks failed', 'down'] : p.checks === 'wait' ? ['Checks running', 'warn'] : p.conflict ? ['Conflicts', 'warn'] : p.draft ? ['Draft', ''] : p.approved ? ['Approved', 'up'] : ['Ready', 'up'];
 P.prs = { n: 'Pull requests', has() { const d = get('prs'); return d?.state === 'ok' || pan('prs').s.show === '1'; }, draw() {
-  const d = get('prs'); if (!d) return { b: wait('prs') };
+  const d = get('prs'); if (!d) return { b: wait('prs', 'rows') };
   if (d.state === 'nogh') return { b: none('The GitHub command line (gh) isn’t installed. It’s what finds your pull requests.', act({ t: 'open', page: 'Settings:Setup' }, 'Set up')) };
   if (d.state === 'signin') return { b: none('You’re not signed in to GitHub.', act({ t: 'open', page: 'Settings:Keys' }, 'Sign in')) };
   return { r: `<span>${d.list.length} open</span>`, b: d.list.length ? `<div class="list">${d.list.map((p) => { const [word, c] = prState(p); return `<div class="row pull"><i class="dot ${c}"></i><div><button class="plain clip" data-do="${esc(JSON.stringify({ t: 'pr', url: p.url }))}" title="${esc(p.title)}">${esc(p.title)}</button><span class="faint clip">${esc(word)}, ${esc(p.repo)} #${esc(p.n)}${p.by ? ', from ' + esc(prBy(p)) : ''}</span></div></div>`; }).join('')}</div>` : none('No open pull requests.') };

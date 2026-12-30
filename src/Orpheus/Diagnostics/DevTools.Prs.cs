@@ -108,11 +108,12 @@ public static partial class DevTools
             Check(await v.TestScript("(()=>{const n=needs().filter(x=>x.pr),f=focusList().filter(x=>x.a==='5 pull requests to review');return n.length===4&&n[3].a==='2 more pull requests'&&f.length===1&&f[0].b==='Orpheus, TheInformant'})()") == "true", "Needs you has three and the rest counted, and the headline counts them once");
             var said = await v.TestScript("JSON.stringify(brief(true))");
             Check(said.Contains("Five pull requests are waiting.") && !said.Contains("sidebar"), "Claude is told only how many: " + said);
-            // One on its own in the headline: whose update to what, then the whole title and the checks under it.
-            await v.TestScript("window.__prs=src.prs;src.prs={data:{state:'ok',repos:1,list:[{repo:'TheInformant',n:7,title:'Bump the python-dependencies group across one directory with 14 updates, and read accounts older than ten years',by:'dependabot[bot]',checks:'pass',url:'https://github.com/someone/TheInformant/pull/7'}]}};__mods=loc.modules;loc.modules=[{id:'theinformant',name:'The Informant',state:'stopped',word:'Stopped'}];draw()");
+            // One on its own in the headline (this PC's own Night Shift jobs would come first, so they're set aside): whose update to what, then the whole title and the checks under it.
+            await v.TestScript("window.__jobs=src.jobs;src.jobs={data:[]};window.__prs=src.prs;src.prs={data:{state:'ok',repos:1,list:[{repo:'TheInformant',n:7,title:'Bump the python-dependencies group across one directory with 14 updates, and read accounts older than ten years',by:'dependabot[bot]',checks:'pass',url:'https://github.com/someone/TheInformant/pull/7'}]}};__mods=loc.modules;loc.modules=[{id:'theinformant',name:'The Informant',state:'stopped',word:'Stopped'}];draw()");
             await Task.Delay(500);
             var one = await v.TestScript("(()=>{const c=cards.focus,t=c.querySelector('.prt');return [c.querySelector('.fh').textContent,c.querySelector('.prc').textContent,t.scrollHeight<=t.clientHeight+1,c.querySelector('.body').scrollHeight<=c.clientHeight].join('|')})()");
             Check(one == "\"Update The Informant from Dependabot|Checks passed|true|true\"", "one pull request in the headline: " + one);
+            await v.TestScript("src.jobs=window.__jobs");
             // Nothing in the card is cut off: the widest heading font, at the sizes the card comes in, with one or several Claude accounts.
             await v.TestScript("""
                 (()=>{const n=Date.now()/1000,u=(w,f)=>({at:n,five_hour:f,five_hour_resets_at:n+9000,seven_day:w,seven_day_resets_at:n+260000});window.__ns=src.nightstate;

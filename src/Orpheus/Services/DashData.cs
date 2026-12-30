@@ -199,8 +199,9 @@ public static class DashData
         Tried[key] = DateTime.Now;
         try
         {
-            if (await get() is { } data) _cache[key] = new Entry { At = DateTime.Now, Data = data };
-            Errors.Remove(key);
+            if (await get() is { } data) { _cache[key] = new Entry { At = DateTime.Now, Data = data }; Errors.Remove(key); }
+            else if (_cache.ContainsKey(key)) Errors.Remove(key);
+            else throw new KeyNotFoundException(); // an answer with nothing in it: say so, or the panel would look like it's loading for ever
             SaveSoon();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException
@@ -325,6 +326,9 @@ public static class DashData
         var e = _cache.GetValueOrDefault(key);
         return new { data = e?.Data, at = e == null ? 0 : new DateTimeOffset(e.At).ToUnixTimeMilliseconds(), error = Errors.GetValueOrDefault(key) };
     }
+
+    /// <summary>Sources whose last try failed and that aren't being tried now.</summary>
+    public static List<string> FailedAndIdle() => Errors.Keys.Where(k => !Busy.Contains(k)).ToList();
 
     /// <summary>The last answer from a source, for checking what the page asks to open.</summary>
     public static JsonNode? Cached(string key)

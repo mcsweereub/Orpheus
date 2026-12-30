@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using Orpheus.Controls;
 using Orpheus.Helpers;
 using Orpheus.Models;
 using Orpheus.Modules;
@@ -24,7 +25,7 @@ public sealed partial class DashView : UserControl
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     readonly Grid _body = new();
-    readonly TextBlock _message;
+    readonly LoadingCover _cover = new();
     readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(10) };
     readonly DispatcherTimer _programs = new();
     WebView2? _web;
@@ -38,12 +39,7 @@ public sealed partial class DashView : UserControl
 
     public DashView()
     {
-        _message = Ui.Text("Loading…", 14, "SubTextBrush");
-        _message.HorizontalAlignment = HorizontalAlignment.Center;
-        _message.VerticalAlignment = VerticalAlignment.Center;
-        _message.TextWrapping = TextWrapping.Wrap;
-        _message.MaxWidth = 520;
-        _body.Children.Add(_message);
+        _body.Children.Add(_cover);
         Content = _body;
 
         // Lives as long as the window, so these are never taken off.
@@ -115,7 +111,7 @@ public sealed partial class DashView : UserControl
         try { await EnsureWebView(); }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
         {
-            _message.Text = "The dashboard needs the Microsoft Edge WebView2 Runtime. Everything else in Orpheus works without it. " + ex.Message;
+            _cover.Say("Can't show the dashboard", "It needs the Microsoft Edge WebView2 Runtime. Everything else in Orpheus works without it. " + ex.Message);
             return;
         }
         Post(new { t = "page", page = today ? "today" : "dashboard" });
@@ -143,6 +139,7 @@ public sealed partial class DashView : UserControl
     {
         if (_web != null || _initialising) return;
         _initialising = true;
+        _cover.Busy("Opening the dashboard…");
         try
         {
             var web = new WebView2 { Visibility = Visibility.Hidden };
@@ -159,9 +156,8 @@ public sealed partial class DashView : UserControl
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (_, e) => e.Response = EmbeddedWeb.Serve(core.Environment, e.Request.Uri, Origin, "dash");
             core.WebMessageReceived += OnMessage;
-            core.NavigationCompleted += (_, _) => { web.Visibility = Visibility.Visible; _message.Visibility = Visibility.Collapsed; };
             _web = web;
-            core.Navigate(Origin + "dash.html");
+            _cover.Load(web, "the dashboard", () => Origin + "dash.html");
         }
         finally { _initialising = false; }
     }
@@ -189,7 +185,7 @@ public sealed partial class DashView : UserControl
                 ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
             e.SavesInProfile = false;
         };
-        core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() => { _ready = false; Quieten(); core.Reload(); });
+        core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() => { _ready = false; Quieten(); if (_web != null) _cover.Load(_web, "the dashboard", () => Origin + "dash.html"); });
     }
 
     // ------------------------------------------------------------ to the page
@@ -243,7 +239,7 @@ public sealed partial class DashView : UserControl
             "notes" => NotificationCenter.Items.Take(60)
                 .Select(n => new { n.Title, n.Body, n.Source, module = n.ModuleId, n.Read, at = new DateTimeOffset(n.At).ToUnixTimeMilliseconds() }),
             "places" => DashPanels.Places("time"),
-            "speed" => new { rows = SpeedTestWidget.ReadHistory(DashPanels.Store("speedtest")).TakeLast(30), running = _testing, error = _speedError },
+            "speed" => new { rows = SpeedTestWidget.ReadHistory(DashPanels.Store("speedtest")).TakeLast(30), running = _testing, error = _speedError, step = _speedStep.What, done = _speedStep.Percent },
             _ => null,
         };
         Post(new { t = "local", key, data });
@@ -290,7 +286,11 @@ public sealed partial class DashView : UserControl
             case "start":
                 if (ModuleManager.Find(S(m, "id")) is { } host) await ModuleManager.StartAsync(host, Main);
                 break;
-            case "refresh": DashData.Refresh(now: true); break;
+            case "refresh":
+                DashData.Refresh(now: true);
+                // The page shows a panel you try again as loading. One that isn't being fetched (asked for a moment ago) keeps its error.
+                foreach (var k in DashData.FailedAndIdle()) PostSource(k);
+                break;
             case "layout":
                 DashPanels.SaveLayout(S(m, "side"), Ids(m, "order"), Ids(m, "hidden"), m.TryGetProperty("spots", out var sp) ? sp : default, m.TryGetProperty("auto", out var au) && au.ValueKind == JsonValueKind.True,
                     m.TryGetProperty("hero", out var he) ? he : default, m.TryGetProperty("placed", out var pl) ? pl : default);
@@ -331,13 +331,24 @@ public sealed partial class DashView : UserControl
     }
 
     string? _speedError;
+    (string What, int Percent) _speedStep;
 
     async Task SpeedTest()
     {
         if (_testing) return;
         _testing = true;
+        _speedStep = ("", 0);
         PostLocal("speed");
-        try { _speedError = await SpeedTestWidget.RunOnce(DashPanels.Store("speedtest")); }
+        try
+        {
+            _speedError = await SpeedTestWidget.RunOnce(DashPanels.Store("speedtest"), (what, done) =>
+            {
+                var now = (what, (int)(done * 20) * 5); // twenty steps are enough to see it move
+                if (now == _speedStep) return;
+                _speedStep = now;
+                PostLocal("speed");
+            });
+        }
         finally { _testing = false; }
         PostLocal("speed");
     }

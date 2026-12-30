@@ -44,6 +44,8 @@
     <Duration x:Key="DurationFast">0:0:0.15</Duration>
     <Duration x:Key="DurationNormal">0:0:0.2</Duration>
     <Duration x:Key="DurationSlow">0:0:0.3</Duration>
+    <!-- One turn of a busy indicator (not a transition, so the 500ms limit doesn't apply). -->
+    <Duration x:Key="DurationLoop">0:0:1.2</Duration>
     <!-- Same curves as the CSS cubic-beziers (KeySpline is control point 1, control point 2). -->
     <KeySpline x:Key="EaseOut">0.05,0.7 0.1,1</KeySpline>
     <KeySpline x:Key="EaseIn">0.3,0 1,1</KeySpline>

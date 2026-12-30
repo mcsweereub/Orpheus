@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
+using Orpheus.Controls;
 using Orpheus.Helpers;
 using Orpheus.Modules;
 using Orpheus.Services;
@@ -21,15 +22,12 @@ public sealed class ModuleView : UserControl
 {
     readonly ModuleHost _host;
     readonly Grid _body = new();
-    readonly StackPanel _overlay = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560 };
+    readonly LoadingCover _cover = new();
     readonly TextBlock _status;
     readonly Button _link;
     readonly System.Windows.Shapes.Ellipse _statusDot;
-    readonly TextBlock _overlayTitle, _overlayText;
-    readonly Button _primary, _logButton;
     readonly Button _reload, _restart, _stop;
     WebView2? _web;
-    Action? _primaryAction;
     string _shownToken = "";
     bool _initialising;
 
@@ -67,26 +65,7 @@ public sealed class ModuleView : UserControl
         _link.Click += (_, _) => _ = LinkClicked();
         header.Children.Add(_link);
 
-        // Overlay shown while starting / stopped / failed. (Nothing can be drawn over a WebView2, so it's hidden instead.)
-        _overlayTitle = Ui.Text("", 20, weight: FontWeights.SemiBold);
-        _overlayTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        _overlayText = Ui.Text("", 13.5, "SubTextBrush");
-        _overlayText.TextWrapping = TextWrapping.Wrap;
-        _overlayText.TextTrimming = TextTrimming.None;
-        _overlayText.TextAlignment = TextAlignment.Center;
-        _overlayText.Margin = new Thickness(0, 10, 0, 0);
-        _primary = new Button { MinWidth = 120, Margin = new Thickness(0, 0, 8, 0) };
-        _primary.Styled("AccentButton");
-        _primary.Click += (_, _) => _primaryAction?.Invoke();
-        _logButton = new Button { Content = "Open log", MinWidth = 100 };
-        _logButton.Click += (_, _) => OpenLog();
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
-        row.Children.Add(_primary);
-        row.Children.Add(_logButton);
-        _overlay.Children.Add(_overlayTitle);
-        _overlay.Children.Add(_overlayText);
-        _overlay.Children.Add(row);
-        _body.Children.Add(_overlay);
+        _body.Children.Add(_cover); // while starting, stopped, failed or opening its page
 
         var border = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = _body };
         border.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
@@ -134,18 +113,18 @@ public sealed class ModuleView : UserControl
         switch (_host.State)
         {
             case ModuleState.Starting:
-                ShowOverlay($"Starting {name}…", _host.Message.StartsWith("Waiting") || _host.Message.StartsWith("Checking")
-                    ? _host.Message
-                    : "Waiting for its backend to answer. The first start can take a little while.");
+                // The step it's on, whichever that is. Waiting for the backend counts its own seconds.
+                _cover.Busy($"Starting {name}…", _host.Message is "" or "Starting…" ? "The first start can take a little while." : _host.Message,
+                    counted: _host.Message.StartsWith("Waiting"));
                 break;
             case ModuleState.Running:
                 _ = ShowPage();
                 break;
             case ModuleState.Failed:
-                ShowOverlay($"{name} isn't running", _host.Message, "Try again", () => _ = Start());
+                _cover.Say($"{name} isn't running", _host.Message, ("Try again", () => _ = Start()), ("Open log", OpenLog));
                 break;
             default:
-                ShowOverlay($"{name} is stopped", "Its backend isn't running. Start it to use the module.", "Start", () => _ = Start());
+                _cover.Say($"{name} is stopped", "Its backend isn't running. Start it to use the module.", ("Start", () => _ = Start()));
                 break;
         }
     }
@@ -177,41 +156,33 @@ public sealed class ModuleView : UserControl
         else (owner as MainWindow)?.Navigate("Settings:Link");
     }
 
-    void ShowOverlay(string title, string text, string? action = null, Action? onAction = null)
-    {
-        if (_web != null) _web.Visibility = Visibility.Collapsed;
-        _overlay.Visibility = Visibility.Visible;
-        _overlayTitle.Text = title;
-        _overlayText.Text = text;
-        _primary.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
-        _primary.Content = action;
-        _primaryAction = onAction;
-        _logButton.Visibility = _host.State == ModuleState.Failed ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     async Task ShowPage()
     {
         try
         {
+            if (_web == null) _cover.Busy($"Opening {_host.Entry.Name}…"); // the browser itself can take a few seconds to start
             await EnsureWebView();
             if (_web?.CoreWebView2 == null || _host.State != ModuleState.Running) return;
-            if (_shownToken != _host.Token) Reload();
-            _overlay.Visibility = Visibility.Collapsed;
-            _web.Visibility = Visibility.Visible;
+            if (_shownToken != _host.Token || _cover.PageFailed) Reload();
+            else _cover.Lift();
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
         {
-            ShowOverlay("Can't show this module", "The Microsoft Edge WebView2 Runtime is needed to show modules. " + ex.Message);
+            _cover.Say("Can't show this module", "The Microsoft Edge WebView2 Runtime is needed to show modules. " + ex.Message);
         }
     }
 
     /// <summary>Loads the module page again. The token is re-sent in the fragment because the page removes it from the address.</summary>
     void Reload()
     {
-        if (_web?.CoreWebView2 == null || _host.PageUri is not { } uri) return;
+        if (_web?.CoreWebView2 == null || _host.PageUri == null) return;
         _shownToken = _host.Token;
-        _web.CoreWebView2.Navigate(uri.AbsoluteUri);
+        _cover.Load(_web, _host.Entry.Name, () => _host.PageUri?.AbsoluteUri);
     }
+
+#if DEBUG
+    internal void TestReload() => Reload();
+#endif
 
     async Task EnsureWebView()
     {
@@ -219,7 +190,7 @@ public sealed class ModuleView : UserControl
         _initialising = true;
         try
         {
-            var web = new WebView2 { Visibility = Visibility.Collapsed };
+            var web = new WebView2 { Visibility = Visibility.Hidden };
             EmbeddedWeb.SetBackground(web, "BgColor");
             _body.Children.Insert(0, web);
             await web.EnsureCoreWebView2Async(await EmbeddedWeb.Environment());
@@ -280,7 +251,7 @@ public sealed class ModuleView : UserControl
         core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             _shownToken = "";
-            ShowOverlay("The page stopped working", "The embedded browser crashed. Reload to try again.", "Reload", () => _ = ShowPage());
+            _cover.Say("The page stopped working", "The embedded browser crashed. Reload to try again.", ("Reload", () => _ = ShowPage()));
         });
     }
 

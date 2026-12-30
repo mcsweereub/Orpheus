@@ -49,7 +49,8 @@ public sealed partial class ClaudeView
         _initialising = true;
         try
         {
-            var web = new WebView2 { Visibility = Visibility.Collapsed, Margin = new Thickness(1) };
+            _cover.Busy("Opening the chat…");
+            var web = new WebView2 { Visibility = Visibility.Hidden, Margin = new Thickness(1) };
             EmbeddedWeb.SetBackground(web, "SurfaceBrush");
             _cardBody.Children.Insert(0, web);
             await web.EnsureCoreWebView2Async(await EmbeddedWeb.Environment());
@@ -59,9 +60,14 @@ public sealed partial class ClaudeView
             core.WebResourceRequested += (_, e) => e.Response = EmbeddedWeb.Serve(core.Environment, e.Request.Uri, Origin, "claude");
             core.WebMessageReceived += OnMessage;
             _web = web;
-            core.Navigate(Origin + "chat.html");
+            LoadPage();
         }
         finally { _initialising = false; }
+    }
+
+    void LoadPage()
+    {
+        if (_web?.CoreWebView2 != null) _cover.Load(_web, "the chat", () => Origin + "chat.html");
     }
 
     void Lockdown(CoreWebView2 core)
@@ -86,7 +92,7 @@ public sealed partial class ClaudeView
         core.ProcessFailed += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             _pageReady = false;
-            ShowOverlay("The chat view stopped working", "The embedded browser crashed. Claude Code is still running.", "Reload", () => { HideOverlay(); _web?.CoreWebView2?.Reload(); });
+            _cover.Say("The chat view stopped working", "The embedded browser crashed. Claude Code is still running.", ("Reload", LoadPage));
         });
     }
 
