@@ -153,6 +153,7 @@ public partial class SettingsView
         p.Children.Add(SettingRow("Pull a model", pullRow));
         _pullProgress = new ProgressBar { Height = 6, Maximum = 1, Margin = new Thickness(190, 0, 0, 6), MaxWidth = 380, HorizontalAlignment = HorizontalAlignment.Left, Width = 380, Visibility = Visibility.Collapsed };
         _pullProgress.Styled("HubProgress");
+        System.Windows.Automation.AutomationProperties.SetName(_pullProgress, "Model download");
         p.Children.Add(_pullProgress);
         _pullStatus = Ui.Text("Names are as on ollama.com/library. Only pull from sources you trust.", 12, "SubTextBrush");
         _pullStatus.TextWrapping = TextWrapping.Wrap;

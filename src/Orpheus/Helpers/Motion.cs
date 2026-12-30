@@ -72,8 +72,11 @@ public static class Motion
         typeof(double), typeof(Motion), new PropertyMetadata(double.NaN, (d, e) =>
         {
             var el = (FrameworkElement)d;
-            el.IsVisibleChanged -= Appear;
-            if (!double.IsNaN((double)e.NewValue)) el.IsVisibleChanged += Appear;
+            el.IsVisibleChanged -= Reopened;
+            el.Loaded -= Opened;
+            if (double.IsNaN((double)e.NewValue)) return;
+            el.IsVisibleChanged += Reopened; // later openings
+            el.Loaded += Opened;             // the first: it's already visible by the time the template sets this
         }));
 
     public static double GetFadeTo(DependencyObject d) => (double)d.GetValue(FadeToProperty);
@@ -123,10 +126,16 @@ public static class Motion
         animatable.BeginAnimation(what, a);
     }
 
-    static void Appear(object sender, DependencyPropertyChangedEventArgs args)
+    static void Opened(object sender, RoutedEventArgs args) => Appear((FrameworkElement)sender);
+
+    static void Reopened(object sender, DependencyPropertyChangedEventArgs args)
     {
-        var e = (FrameworkElement)sender;
-        if (args.NewValue is not true || !Enabled || e.TryFindResource("DurationFast") is not Duration time) return;
+        if (args.NewValue is true) Appear((FrameworkElement)sender);
+    }
+
+    static void Appear(FrameworkElement e)
+    {
+        if (!Enabled || e.TryFindResource("DurationFast") is not Duration time) return;
         var curve = e.TryFindResource("EaseOut") as KeySpline ?? Out;
         DoubleAnimationUsingKeyFrames From(double from, double to)
         {
@@ -135,7 +144,8 @@ public static class Motion
             a.KeyFrames.Add(new SplineDoubleKeyFrame(to, KeyTime.FromPercent(1), curve));
             return a;
         }
-        e.BeginAnimation(UIElement.OpacityProperty, From(0, e.Opacity));
+        // The base value: both events can fire for one opening, and the current opacity is then the first fade's 0.
+        e.BeginAnimation(UIElement.OpacityProperty, From(0, (double)e.GetAnimationBaseValue(UIElement.OpacityProperty)));
         double y = GetAppearFrom(e);
         if (y == 0) return;
         if (e.TemplatedParent is System.Windows.Controls.ContextMenu { Placement: PlacementMode.Top }) y = -y;
