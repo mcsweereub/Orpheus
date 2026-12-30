@@ -36,6 +36,7 @@ public static partial class DevTools
             var m = ModuleManifest.Load(folder);
             if (ModuleManager.Find(m.Id) == null)
                 ConfigService.Current.Modules.Add(new ModuleEntry { Id = m.Id, Name = m.Name, Icon = m.Icon, Folder = folder, ApprovedHash = m.Hash });
+            ModuleManager.Reload(); // so the sidebar has it, on a fresh data folder too
             var host = ModuleManager.Find(m.Id)!;
 
             foreach (var theme in new[] { "Graphite", "Paper" })

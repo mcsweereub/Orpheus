@@ -113,7 +113,6 @@ public static partial class DevTools
             await Task.Delay(500);
             var one = await v.TestScript("(()=>{const c=cards.focus,t=c.querySelector('.prt');return [c.querySelector('.fh').textContent,c.querySelector('.prc').textContent,t.scrollHeight<=t.clientHeight+1,c.querySelector('.body').scrollHeight<=c.clientHeight].join('|')})()");
             Check(one == "\"Update The Informant from Dependabot|Checks passed|true|true\"", "one pull request in the headline: " + one);
-            await v.TestScript("src.jobs=window.__jobs");
             // Nothing in the card is cut off: the widest heading font, at the sizes the card comes in, with one or several Claude accounts.
             await v.TestScript("""
                 (()=>{const n=Date.now()/1000,u=(w,f)=>({at:n,five_hour:f,five_hour_resets_at:n+9000,seven_day:w,seven_day_resets_at:n+260000});window.__ns=src.nightstate;
@@ -139,7 +138,7 @@ public static partial class DevTools
                 await Task.Delay(300);
                 await v.TestPicture(Path.Combine(dir, $"Fit-{k}-{wide}.png"));
             }
-            await v.TestScript("cards.focus.style.cssText='';src.nightstate=window.__ns;draw()");
+            await v.TestScript("cards.focus.style.cssText='';src.nightstate=window.__ns;src.jobs=window.__jobs;draw()");
             theme.HeadingFont = headingWas;
             ThemeService.Apply(theme);
             await Task.Delay(500);
