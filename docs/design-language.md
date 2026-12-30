@@ -270,6 +270,35 @@ Rules (F-DUR, F-EASE, F-PERF, F-PURPOSE, F-REDUCED):
 }
 ```
 
+### Orpheus's own windows (WPF)
+
+`Themes/Styles.xaml` has no Storyboards. A trigger sets a target on a part of the template, `h:Motion.FadeTo`, `ScaleTo`,
+`ScaleYTo` or `SlideTo`, and `Helpers/Motion.cs` eases there with the tokens. With Windows' animation effects off it
+jumps to the end state, and nothing scales. A test fails if a template gets a Storyboard.
+
+| Control | What moves |
+|---|---|
+| Buttons, pills, chips | Hover and selected fill fades in 100ms, out 150ms; press scales to 0.97 |
+| Tiles, cards | Hover grows to 1.03 / 1.015; press shrinks to 0.97 / 0.98 (a card is big, so it gives less) |
+| Switch | Knob slides 16px in 100ms; track colour fades |
+| Tick box | Tick fades and grows in from 0.7 |
+| Text and password boxes | Hover border (`Faint`) fades in; accent while focused |
+| Menus | Fade and slide 4px in 150ms (upwards if the menu opens above its button) |
+| Tooltips | Fade in 150ms; `RadiusSmall` corners |
+
+Popups leave at once (WPF closes the window before anything could fade).
+
+**Waiting.** When you can't say how long:
+
+- `HubProgress` with `IsIndeterminate="True"`: a segment travels along the track.
+- `Controls/BusyRing`: a 16px ring for beside text or inside a button (`Fill` = `OnAccentBrush` on an accent button). Set
+  `AutomationProperties.Name` to what is busy.
+
+Both loop once per `DurationLoop` (1.2s; a loop isn't a transition, so the 500ms limit doesn't apply), stop when off
+screen, and with animations off show still dashes, never a shape that could pass for finished.
+
+To see every state: a Debug build with `--data <scratch> --capture <dir> --part controls`.
+
 ---
 
 ## States and focus
