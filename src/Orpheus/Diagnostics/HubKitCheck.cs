@@ -15,7 +15,8 @@ namespace Orpheus.Diagnostics;
 /// Orpheus.exe --hubkit &lt;hub-kit folder&gt; &lt;out dir&gt;: draws hub-kit's demo page in the same embedded browser modules use
 /// and writes hubkit.txt plus a PNG of the page in Graphite and Paper. It checks that:
 ///   - the values written in hub-kit.css are exactly what Orpheus sends for Graphite and Paper;
-///   - text, outlines, focus rings and sizes pass (hub-kit/check.js) in every scheme, and at a narrow width.
+///   - text, outlines, focus rings and sizes pass (hub-kit/check.js) in every scheme, and at 390px in Graphite and Paper;
+///   - the busy button, delayed spinner, press and reduced motion behave.
 /// It never reads or writes your settings, and its browser profile lives in the out dir, so ORPHEUS_DATA isn't needed.
 /// </summary>
 public static class HubKitCheck
@@ -36,7 +37,7 @@ public static class HubKitCheck
         }
 
         var web = new WebView2();
-        var window = new Window { Content = web, Width = 1240, Height = 900, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
+        var window = new Window { Content = web, Width = 1180, Height = 900, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
         try
         {
             ThemeService.Apply(ThemePresets.Find("Graphite")!);
@@ -77,11 +78,19 @@ public static class HubKitCheck
                 await Problems(core, checkScript, name);
             }
 
-            // 3. A narrow window.
-            window.Width = 480;
-            await Task.Delay(500);
-            await Problems(core, checkScript, Schemes[^1] + ", 480px wide");
-            await Screenshot(core, Path.Combine(dir, "hub-kit-narrow.png"));
+            // 3. What a picture can't show.
+            await Behaviour(core);
+
+            // 4. A narrow window.
+            window.Width = 390;
+            foreach (var name in new[] { "Graphite", "Paper" })
+            {
+                ThemeService.Apply(ThemePresets.Find(name)!);
+                script = await EmbeddedWeb.ApplyTheme(core, script, runNow: false);
+                await Load(core);
+                await Problems(core, checkScript, name + ", 390px wide");
+                await Screenshot(core, Path.Combine(dir, $"hub-kit-{name.ToLowerInvariant()}-narrow.png"));
+            }
         }
         catch (Exception ex) { Check(false, ex.ToString()); }
         log.AppendLine(ok ? "OK" : "FAILED");
@@ -89,6 +98,53 @@ public static class HubKitCheck
         window.Close();
         web.Dispose();
         return ok;
+
+        // The demo's busy button and delayed spinner, a real mouse press, and Windows animations off.
+        async Task Behaviour(CoreWebView2 core)
+        {
+            await Load(core);
+            async Task<string> Js(string expression) => JsonSerializer.Deserialize<JsonElement>(await core.ExecuteScriptAsync(expression)).ToString();
+
+            await core.ExecuteScriptAsync("document.getElementById('work').click(); document.getElementById('work').click()");
+            Check(await Js("document.getElementById('runs').textContent") == "Run 1 time", "a busy button ignores a second click");
+
+            const string Seen = "getComputedStyle(document.querySelector('#delayed .hk-spinner')).visibility";
+            await core.ExecuteScriptAsync("document.getElementById('again').click()");
+            var early = await Js(Seen);
+            await Task.Delay(700);
+            Check(early == "hidden" && await Js(Seen) == "visible", $"hk-delay hides at first ({early}), then shows");
+
+            // Holds the mouse down on a button and reads its transform, then lets go somewhere else so nothing is clicked.
+            async Task<string> Pressed()
+            {
+                var at = JsonSerializer.Deserialize<double[]>(await core.ExecuteScriptAsync(
+                    "(()=>{const b=document.getElementById('again');b.scrollIntoView({block:'center'});const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()"))!;
+                Task Mouse(string type, double x, double y) => core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new { type, x, y, button = "left", buttons = type == "mouseReleased" ? 0 : 1, clickCount = 1 }));
+                await Mouse("mousePressed", at[0], at[1]);
+                await Task.Delay(300);
+                var transform = await Js("getComputedStyle(document.getElementById('again')).transform");
+                await Mouse("mouseReleased", 1, 1);
+                await Task.Delay(300);
+                return transform;
+            }
+
+            const string Moving = "[...document.querySelectorAll('.hk-spinner,.hk-btn[aria-busy=true],.hk-skeleton.hk-fade')].map(e=>getComputedStyle(e,'::before').animationName)" +
+                ".concat([...document.querySelectorAll('.hk-progress:not([aria-valuenow])>i')].map(e=>getComputedStyle(e).animationName)).filter(n=>n!=='none').length";
+            var press = await Pressed();
+            Check(press.StartsWith("matrix(0.97,"), $"a pressed button shrinks to 0.97 ({press})");
+            var moving = await Js(Moving);
+            Check(int.Parse(moving) >= 6, $"loading parts animate ({moving})");
+
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",
+                """{"features":[{"name":"prefers-reduced-motion","value":"reduce"}]}""");
+            press = await Pressed();
+            Check(press == "none", $"reduced motion: no press movement ({press})");
+            moving = await Js(Moving);
+            Check(moving == "0", $"reduced motion: nothing loops ({moving} still animating)");
+            await Screenshot(core, Path.Combine(dir, "hub-kit-reduced-motion.png"));
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia", """{"features":[]}""");
+        }
 
         async Task Problems(CoreWebView2 core, string checkScript, string where)
         {

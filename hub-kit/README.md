@@ -1,14 +1,14 @@
 # hub-kit
 
-The shared look for Orpheus module pages: one CSS file, plus a small React file for the two parts that need keyboard
-behaviour. The reasons behind the values are in [docs/design-language.md](../docs/design-language.md).
+The shared look for Orpheus module pages: one CSS file, plus a small React file for the parts that need behaviour or
+ARIA. The reasons behind the values are in [docs/design-language.md](../docs/design-language.md).
 
 | File | Copy into a module? | What it is |
 |---|---|---|
 | `hub-kit.css` | yes | Every `--hub-*` variable with its Graphite value (and Paper for light), and the `hk-*` classes |
-| `HubKit.tsx` | React modules only | `Tabs`, `Menu` and `useHubTheme` |
+| `HubKit.tsx` | React modules only | `Tabs`, `Menu`, `Button`, `Spinner`, `Skeleton`, `Progress` and `useHubTheme` |
 | `demo.html`, `demo.js` | no | Every component on one page. Open `demo.html` in a browser |
-| `check.js` | no | Finds contrast, focus, size and sideways-scroll problems on a page |
+| `check.js` | no | Finds contrast, focus, size, sideways-scroll and loading-ARIA problems on a page |
 
 ![The demo in Graphite](../docs/mockups/hub-kit-graphite.png)
 
@@ -20,10 +20,30 @@ Paper: [hub-kit-paper.png](../docs/mockups/hub-kit-paper.png)
    here and copy it again. The first line has the version.
 2. Lay the page out as below and use the `hk-*` classes. For anything the kit doesn't cover, write module CSS with
    `var(--hub-…)`. No fallbacks are needed, because the kit declares every variable.
-3. In React, copy `HubKit.tsx` too. Buttons, cards and so on are plain elements with a class.
+3. In React, copy `HubKit.tsx` too. Buttons, cards and so on are plain elements with a class (use `Button` for one that
+   can be busy).
 
 Inside Orpheus the hub sets the variables on `<html>`, which beats the values in the file, so the page follows the
 user's scheme with no extra work.
+
+## Copies
+
+These modules hold a copy. `scripts/sync-hubkit.py` updates them (or, with `--check`, only says which differ):
+
+| Module | Folder under `PersonalApps` |
+|---|---|
+| Quizzler | `Quizzler/src/Quizzler.Web/ui` |
+| NightOut | `NightOut/ui` |
+| NightShift | `NightShift/ui` |
+
+```powershell
+uv run --no-project python scripts/sync-hubkit.py --check
+uv run --no-project python scripts/sync-hubkit.py
+```
+
+It changes files only: check each module, run its tests and commit there. A new module goes in this table and in the
+script. In December 2026, before the loading parts, each copy differed from the master by one line: `--hub-measure`
+was still `70ch`, not `49ch`. Updating them also makes their reading text narrower.
 
 ## Module shell rules
 
@@ -84,6 +104,46 @@ With a side nav, wrap both: `<div class="hk-split"><nav class="hk-tabs hk-tabs-s
 | Badges | `hk-badge`, plus `hk-success`, `hk-warning`, `hk-danger` or `hk-live` (working now) |
 | Front page | `hk-ambient` (on `<body>`), `hk-wide` (wide card + narrow card), `hk-two`, `hk-four`, `hk-focal` + `hk-headline` + `hk-foot`, `hk-bar`, `hk-list` (with `hk-grow`, `hk-clip`), `hk-count hk-hot` |
 | Nothing to show | `hk-empty`: a title, why it's empty, and one button |
+| Loading | `hk-spinner`, `hk-skeleton` (+ `hk-skeleton-block`, `hk-skeleton-row`, `hk-fade`), `hk-progress`, `hk-delay`, `hk-sr` (read out, not seen); `aria-busy="true"` on an `hk-btn` |
+
+## Loading: which to use
+
+| How long it takes | Show | In React |
+|---|---|---|
+| Under 1s | Nothing | |
+| 1 to 10s, one part of the page | A spinner where the result will appear | `<Spinner label="Loading balance" delay />` |
+| 1 to 10s, a whole page | A skeleton, roughly the shape of the page | `<Skeleton label="Loading accounts" shape="row" count={5} delay />` |
+| Over 10s | A progress bar or named steps, with Cancel where the work can be stopped | `<Progress label="Importing" value={done} max={total} />` |
+| Something a button started | That button, busy | `<Button onClick={() => save()}>Save</Button>` |
+
+- **You often don't know how long it will take.** Add `hk-delay` (`delay`) to a spinner or skeleton: nothing shows for
+  the first 300ms, so a quick load doesn't flash.
+- **Progress:** leave `value` out when the amount isn't known. Say in words what is happening ("Reading page 3 of 12").
+  Named steps are just a list with the current one marked; the kit has no component for them.
+- **Busy button:** it keeps its width and label. `Button` is busy while the promise from `onClick` is pending, or while
+  you pass `busy`. It doesn't catch a failed promise: show the error yourself.
+- **Never** show "No data" (`hk-empty`) while still loading.
+
+Without React:
+
+```html
+<span class="hk-spinner hk-delay" role="status"><span class="hk-sr">Loading balance</span></span>
+
+<div class="hk-delay" role="status">
+  <span class="hk-sr">Loading accounts</span>
+  <span class="hk-skeleton hk-skeleton-row" aria-hidden="true"></span>
+</div>
+
+<div class="hk-progress" role="progressbar" aria-label="Importing" aria-valuemin="0" aria-valuemax="100"
+     aria-valuenow="40" style="--hk-value: .4"><i></i></div>
+```
+
+For a busy button, set both `aria-busy="true"` and `aria-disabled="true"`, and start the click handler with
+`if (button.getAttribute("aria-busy") === "true") return;` (`demo.js` shows it). CSS alone can't stop a second click.
+In a form, call `preventDefault()` there too.
+
+With Windows "Animation effects" off, rings and skeletons stand still, buttons don't shrink when pressed, and an
+unknown amount shows as a faint full bar.
 
 Good to know:
 - A menu is cut off inside anything with `overflow: hidden` or `auto`, such as `hk-flush` and `hk-table-wrap`. Put it
@@ -100,8 +160,8 @@ dotnet run -- --hubkit ../../hub-kit $env:TEMP\hub-kit   # hubkit.txt, and pictu
 ```
 
 This opens the demo in the browser modules use and checks that the values in `hub-kit.css` are exactly what Orpheus
-sends, then runs `check.js` in every scheme and in a narrow window. It exits with 1 if anything fails. It doesn't
-touch your settings. If you change a token in `DesignTokens.cs`, or the Graphite or Paper scheme, change `hub-kit.css`
+sends, then runs `check.js` in every scheme and at 390px, and tries the busy button, the 300ms delay, the press and
+reduced motion. It exits with 1 if anything fails. It doesn't touch your settings. If you change a token in `DesignTokens.cs`, or the Graphite or Paper scheme, change `hub-kit.css`
 too; this check tells you which value is wrong.
 
 For a module page, paste `check.js` into the browser console (F12).

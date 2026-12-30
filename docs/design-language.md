@@ -483,7 +483,8 @@ finds contrast, focus, size and sideways-scroll problems.
 - [ ] Esc closes overlays; Tab order makes sense; focus never hidden.
 
 **States**
-- [ ] Loading: nothing under ~300ms, skeleton for 1–10s, progress + cancel over 10s.
+- [ ] Loading: nothing under 1s; 1–10s a spinner for one part or a skeleton for a whole page; over 10s a progress bar or
+      named steps, with Cancel where possible ([hub-kit](../hub-kit/README.md#loading-which-to-use)).
 - [ ] Empty: says what goes here and offers one action; never "No data" while loading.
 - [ ] Errors: next to the cause, plain words, keep what the user typed.
 

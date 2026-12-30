@@ -136,7 +136,7 @@
       <h2 class="hk-label">Text</h2>
       <div class="hk-card">
         <h3 class="hk-subtitle">Card title</h3>
-        <div class="hk-reading">Long text is 16px and stops at about 70 characters a line, with <a href="#l-table">links</a> underlined and <span class="hk-mono">ACC-0017</span> in mono.</div>
+        <div class="hk-reading">Long text is 16px and stops at a comfortable line length, with <a href="#l-table">links</a> underlined and <span class="hk-mono">ACC-0017</span> in mono.</div>
       </div>
     </div>
 
@@ -166,6 +166,54 @@
       </div>
     </div>
   </div>
+
+  <section class="hk-stack" aria-labelledby="l-loading">
+    <h2 class="hk-label" id="l-loading">Loading</h2>
+    <p class="hk-caption">Under 1s: show nothing. 1 to 10s: a spinner for one part, a skeleton for a whole page. Over 10s: a progress bar or named steps, with Cancel.</p>
+    <div class="hk-grid">
+      <div class="hk-card">
+        <h3 class="hk-label">Spinner: one part</h3>
+        <div class="hk-row"><span class="hk-spinner" role="status"><span class="hk-sr">Loading balance</span></span> <span class="hk-text">Fetching balance</span></div>
+        <p class="hk-caption">With hk-delay, nothing shows for 300ms.</p>
+        <div class="hk-row"><button class="hk-btn" id="again">Load again</button> <span id="delayed"></span></div>
+      </div>
+
+      <div class="hk-card">
+        <h3 class="hk-label">Skeleton: a whole page</h3>
+        <div class="hk-stack" role="status">
+          <span class="hk-sr">Loading accounts</span>
+          <span class="hk-skeleton" aria-hidden="true" style="width: 40%"></span>
+          <span class="hk-skeleton hk-skeleton-block hk-fade" aria-hidden="true"></span>
+          <div>
+            <span class="hk-skeleton hk-skeleton-row" aria-hidden="true"></span>
+            <span class="hk-skeleton hk-skeleton-row" aria-hidden="true"></span>
+          </div>
+        </div>
+        <p class="hk-caption">Still, or hk-fade (the block).</p>
+      </div>
+
+      <div class="hk-card">
+        <h3 class="hk-label">Progress: over 10s</h3>
+        <p class="hk-text">Importing statement, <span class="hk-mono">40%</span></p>
+        <div class="hk-progress" role="progressbar" aria-label="Importing statement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" style="--hk-value: .4"><i></i></div>
+        <p class="hk-text">Contacting the bank (amount unknown)</p>
+        <div class="hk-progress" role="progressbar" aria-label="Contacting the bank" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="hk-row"><button class="hk-btn">Cancel</button></div>
+      </div>
+
+      <div class="hk-card">
+        <h3 class="hk-label">Busy buttons</h3>
+        <div class="hk-row">
+          <button class="hk-btn hk-primary" aria-busy="true" aria-disabled="true">Saving</button>
+          <button class="hk-btn" aria-busy="true" aria-disabled="true">Export</button>
+          <button class="hk-btn hk-small" aria-busy="true" aria-disabled="true">Sync</button>
+          <button class="hk-btn hk-icon" aria-busy="true" aria-disabled="true" aria-label="Refresh" title="Refresh">↻</button>
+        </div>
+        <p class="hk-caption">Press it twice: the second press is ignored.</p>
+        <div class="hk-row"><button class="hk-btn" id="work">Check for updates</button> <span class="hk-caption" id="runs" aria-live="polite">Run 0 times</span></div>
+      </div>
+    </div>
+  </section>
 
   <section class="hk-stack" aria-labelledby="l-front">
     <h2 class="hk-label" id="l-front">Front page</h2>
