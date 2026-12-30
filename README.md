@@ -444,6 +444,7 @@ Orpheus used to be called MyHub. The first time Orpheus starts it renames the ol
 1. Add it to `P` in `src/Orpheus/Assets/dash/dash.js` or `more.js`: a name and a `draw()` that returns HTML and its charts.
 2. Add its type to `DashPanels.Types` (and `Extras` if it starts off the dashboard), and any options to `Rules`, which refuses everything else.
 3. Give it a line in `ABOUT` (menu.js) so **Add a widget** offers it.
+4. While its data is on the way, draw `wait(key, shape)`: a still placeholder in the shape of the panel (`SHAPES` in dash.js).
 
 ## Development
 
@@ -458,6 +459,8 @@ $env:ORPHEUS_DATA = "$env:TEMP\orpheus-test"   # or add: --data <folder>
 dotnet run -- --selftest $env:TEMP\orpheus-test\out   # services, icons, app scan -> selftest.txt
 dotnet run -- --capture  $env:TEMP\orpheus-test\shots # renders each page to PNG (Local AI with sample data, normal and
                                                       # short window, plus its forms; never contacts Ollama or runs Night Shift)
+dotnet run -- --capture  $env:TEMP\orpheus-test\loading --part loading # slow, failing and stuck pages, and the dashboard's
+                                                      # placeholders, in a dark and a light theme -> loading.txt
 dotnet run -- --notestest $env:TEMP\orpheus-test\notes # notes shared with Obsidian, on temporary folders -> notestest.txt
 # the docked Obsidian: set ORPHEUS_TEST_OBSIDIAN (made-up vault) and ORPHEUS_OBSIDIAN_PROFILE (scratch profile), then --capture <folder> -> obsidian.txt
 dotnet run -- --linktest $env:TEMP\orpheus-test\link  # two link ends on loopback with made-up data -> linktest.txt

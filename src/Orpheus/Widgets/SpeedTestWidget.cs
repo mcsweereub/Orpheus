@@ -116,10 +116,14 @@ public class SpeedTestWidget : WidgetBase
     internal static List<double[]> ReadHistory(Models.WidgetConfig cfg) =>
         new SpeedTestWidget { Config = cfg }.History.Select(r => new double[] { new DateTimeOffset(r.When).ToUnixTimeSeconds(), r.Down, r.Up, r.Ping }).ToList();
 
-    /// <summary>Runs one test and saves it in <paramref name="cfg"/>. Returns what went wrong, or null.</summary>
-    internal static async Task<string?> RunOnce(Models.WidgetConfig cfg)
+    /// <summary>
+    /// Runs one test and saves it in <paramref name="cfg"/>. Returns what went wrong, or null. <paramref name="step"/> is told
+    /// what's being measured and how far the whole test has got, several times a second.
+    /// </summary>
+    internal static async Task<string?> RunOnce(Models.WidgetConfig cfg, Action<string, double> step)
     {
         var w = new SpeedTestWidget { Config = cfg };
+        w._uiTimer.Tick += (_, _) => { w.UpdateLive(); step(w._phase.ToLowerInvariant(), w.OverallProgress); };
         await w.RunAsync();
         return w._error;
     }

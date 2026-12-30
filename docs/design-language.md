@@ -313,6 +313,23 @@ Hover < pressed < selected, each a little stronger (F-STATES). Selected uses `--
 thing shows `--hub-focus-ring` on `:focus-visible`, never `outline: none` without a replacement (F-FOCUS).
 Disabled: `opacity: .5` plus `cursor: not-allowed`, and say why nearby if it isn't obvious.
 
+### Loading
+
+Nobody should see a blank panel, or a "Loading…" that looks stuck.
+
+| Wait | Show |
+|---|---|
+| Under 300ms | Nothing new, so quick work doesn't flash |
+| 300ms to 10s | A still placeholder in the shape of the content, or a busy ring and what's happening |
+| Over 10s | Also the step it's on, real progress, or how long it has been |
+| Failed or too long | What went wrong in a sentence, and **Try again** |
+
+- **Whole pages in Orpheus** use `Controls/LoadingCover.cs`. `Load(web, name, address)` keeps the cover up until the page
+  has loaded, gives up after 30 seconds, and offers "Try again". `Busy(title, step)` is for other work, `Say(title, text, buttons)`
+  for a message, and `Lift()` fades the cover out. The cover and the page take turns, because WPF can't draw over an embedded browser.
+- **Dashboard panels** use `wait(key, shape)` from `dash.js`, with a shape from `SHAPES`. The card gets `aria-busy="true"` meanwhile.
+- Placeholders don't shimmer: moving ones distract. With animations off, the ring is still and the cover goes at once.
+
 ---
 
 ## Before and after

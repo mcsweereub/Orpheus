@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Orpheus.Controls;
 using Orpheus.Helpers;
 using Orpheus.Interop;
 using Orpheus.Services.Notes;
@@ -16,8 +17,7 @@ namespace Orpheus.Views.Pages;
 public sealed class ObsidianView : UserControl
 {
     readonly Border _area = new() { Focusable = false };
-    readonly TextBlock _title, _text;
-    readonly WrapPanel _buttons = new() { Margin = new Thickness(0, 16, 0, 0) };
+    readonly LoadingCover _cover = new();
     readonly DispatcherTimer _watch;
     DockedWindow? _dockedNow;
     DockedWindow? _docked { get => _dockedNow; set { if (_dockedNow == value) return; _dockedNow = value; DockedChanged?.Invoke(); } }
@@ -35,16 +35,7 @@ public sealed class ObsidianView : UserControl
 
     public ObsidianView()
     {
-        _title = Ui.Text("", 20, weight: FontWeights.SemiBold);
-        _text = Ui.Text("", 14, "SubTextBrush");
-        _text.TextWrapping = TextWrapping.Wrap;
-        _text.TextTrimming = TextTrimming.None;
-        _text.Margin = new Thickness(0, 8, 0, 0);
-        var said = new StackPanel { MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        said.Children.Add(_title);
-        said.Children.Add(_text);
-        said.Children.Add(_buttons);
-        _area.Child = said;
+        _area.Child = _cover;
         Content = _area;
 
         _watch = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
@@ -100,13 +91,13 @@ public sealed class ObsidianView : UserControl
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { }
         }
         else if (running) { Watch(); return; }
-        if (!running) { _startedByUs = true; _started = DateTime.UtcNow; Say("Opening Obsidian…", ""); }
-        if (ObsidianApp.Run(link) is { } problem) Say("Obsidian didn't open", problem, ("Try again", Start));
+        if (!running) { _startedByUs = true; _started = DateTime.UtcNow; _cover.Busy("Opening Obsidian…"); }
+        if (ObsidianApp.Run(link) is { } problem) _cover.Say("Obsidian didn't open", problem, ("Try again", Start));
     }
 
-    void AskForVault() => Say("One step in Obsidian first",
+    void AskForVault() => _cover.Say("One step in Obsidian first",
         $"Obsidian needs to be told about your notes folder once. Press the button, then in Obsidian choose \"Open folder as vault\" and pick:\n\n{NotesStore.Folder}\n\nIt will move in here by itself.",
-        ("Open Obsidian", () => { _startedByUs = true; if (ObsidianApp.Run(ObsidianApp.ChooseVault) is { } problem) Say("Obsidian didn't open", problem); }),
+        ("Open Obsidian", () => { _startedByUs = true; if (ObsidianApp.Run(ObsidianApp.ChooseVault) is { } problem) _cover.Say("Obsidian didn't open", problem); }),
         ("Copy the folder's path", () => { try { Clipboard.SetText(NotesStore.Folder); } catch (System.Runtime.InteropServices.COMException) { } }));
 
     static IntPtr Find() => DockedWindow.Find("Obsidian", t => ObsidianApp.IsVaultWindow(t, NotesStore.Folder));
@@ -118,19 +109,19 @@ public sealed class ObsidianView : UserControl
         {
             _docked = null;
             _wasDocked = true;
-            if (IsVisible) Say("Obsidian is closed", "Your notes are saved.", ("Open it again", () => { _wasDocked = false; Start(); }));
+            if (IsVisible) _cover.Say("Obsidian is closed", "Your notes are saved.", ("Open it again", () => { _wasDocked = false; Start(); }));
         }
         if (_docked is { ShownElsewhere: true } d && !IsVisible) { d.Release(); _docked = null; return; } // opened from outside Orpheus: let it be a window
         if (_docked == null && IsVisible && !_popped && _window != null && Find() is var found && found != 0)
         {
             _docked = DockedWindow.Take(found, new WindowInteropHelper(_window).Handle);
             _wasDocked = false;
-            Say("", "");
+            _cover.Lift();
         }
         if (_docked == null && _started != default && !_wasDocked && !_popped && IsVisible && DateTime.UtcNow - _started > TimeSpan.FromSeconds(30))
         {
             _started = default;
-            Say("Obsidian is taking a while", "It may be updating, or asking something in its own window.", ("Try again", Start));
+            _cover.Say("Obsidian is taking a while", "It may be updating, or asking something in its own window.", ("Try again", Start));
         }
         Place();
     }
@@ -157,7 +148,7 @@ public sealed class ObsidianView : UserControl
         _popped = true;
         _docked = null;
         d.Release();
-        Say("Obsidian is in its own window", "", ("Bring it back here", () => { _popped = false; Start(); }));
+        _cover.Say("Obsidian is in its own window", "", ("Bring it back here", () => { _popped = false; Start(); }));
     }
 
     /// <summary>
@@ -169,18 +160,5 @@ public sealed class ObsidianView : UserControl
         _watch.Stop();
         _docked?.Release(close: closing && _startedByUs);
         _docked = null;
-    }
-
-    void Say(string title, string text, params (string Label, Action Do)[] buttons)
-    {
-        _title.Text = title;
-        _text.Text = text;
-        _buttons.Children.Clear();
-        foreach (var (label, act) in buttons)
-        {
-            var b = new Button { Content = label, Margin = new Thickness(0, 0, 8, 8) };
-            b.Click += (_, _) => act();
-            _buttons.Children.Add(b);
-        }
     }
 }

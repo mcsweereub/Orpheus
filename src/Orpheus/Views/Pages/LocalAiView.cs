@@ -32,10 +32,7 @@ public sealed partial class LocalAiView : UserControl
     readonly Grid _cardBody = new();
     readonly FlowDocumentScrollViewer _viewer;
     readonly FlowDocument _doc = new();
-    readonly StackPanel _overlay = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520 };
-    readonly TextBlock _overlayTitle, _overlayText;
-    readonly Button _overlayButton;
-    Action? _overlayAction;
+    readonly LoadingCover _cover = new();
     readonly TextBox _input;
     readonly TextBlock _placeholder;
     readonly WrapPanel _actions = new(), _refs = new() { Margin = new Thickness(4, 0, 0, 6), Visibility = Visibility.Collapsed };
@@ -140,21 +137,8 @@ public sealed partial class LocalAiView : UserControl
         _viewer.SizeChanged += (_, _) => FitPage();
         _cardBody.Children.Add(_viewer);
 
-        _overlayTitle = Ui.Text("", 20, weight: FontWeights.SemiBold);
-        _overlayTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        _overlayText = Ui.Text("", 13.5, "SubTextBrush");
-        _overlayText.TextWrapping = TextWrapping.Wrap;
-        _overlayText.TextTrimming = TextTrimming.None;
-        _overlayText.TextAlignment = TextAlignment.Center;
-        _overlayText.Margin = new Thickness(0, 10, 0, 0);
-        _overlayButton = new Button { MinWidth = 120, Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-        _overlayButton.Styled("AccentButton");
-        _overlayButton.Click += (_, _) => _overlayAction?.Invoke();
-        _overlay.Children.Add(_overlayTitle);
-        _overlay.Children.Add(_overlayText);
-        _overlay.Children.Add(_overlayButton);
-        _overlay.Visibility = Visibility.Collapsed;
-        _cardBody.Children.Add(_overlay);
+        _cover.Page = _viewer;
+        _cardBody.Children.Add(_cover);
 
         _card = new Border { Margin = new Thickness(24, 0, 24, 12), ClipToBounds = true, Child = _cardBody, BorderThickness = new Thickness(1) };
         _card.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
@@ -296,21 +280,20 @@ public sealed partial class LocalAiView : UserControl
             _loaded = ps.Result;
             _version = ver.Result;
             _ollamaError = null;
-            HideOverlay();
+            _cover.Lift();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
         {
             _models = new();
             _loaded = new();
             _ollamaError = ex is TaskCanceledException ? "Ollama didn't answer." : ex.Message;
-            ShowOverlay("Ollama isn't running", $"Nothing answered at {Ollama.BaseUrl}. Start Ollama, or check its address in Settings → Local AI.",
-                Ollama.FindExe() != null ? "Start Ollama" : "Look again", StartOllama);
+            NotRunning($"Nothing answered at {Ollama.BaseUrl}. Start Ollama, or check its address in Settings → Local AI.");
         }
         PickModel();
         UpdateModelUi();
         if (_models.Count == 0 && _ollamaError == null)
-            ShowOverlay("No models yet", "Ollama is running but has no models. Pull one in Settings → Local AI (for example qwen3.5:4b).", "Open settings",
-                () => (Window.GetWindow(this) as MainWindow)?.Navigate("Settings:LocalAi"));
+            _cover.Say("No models yet", "Ollama is running but has no models. Pull one in Settings → Local AI (for example qwen3.5:4b).",
+                ("Open settings", () => (Window.GetWindow(this) as MainWindow)?.Navigate("Settings:LocalAi")));
     }
 
     async Task RefreshLoaded()
@@ -322,13 +305,12 @@ public sealed partial class LocalAiView : UserControl
 
     async void StartOllama()
     {
-        _overlayButton.IsEnabled = false;
-        _overlayText.Text = "Starting Ollama…";
-        var problem = await Ollama.EnsureRunning();
-        _overlayButton.IsEnabled = true;
-        if (problem != null) _overlayText.Text = problem;
+        _cover.Busy("Starting Ollama…", "Waiting for it to answer.");
+        if (await Ollama.EnsureRunning() is { } problem) NotRunning(problem);
         else await RefreshModels();
     }
+
+    void NotRunning(string why) => _cover.Say("Ollama isn't running", why, (Ollama.FindExe() != null ? "Start Ollama" : "Look again", StartOllama));
 
     // ---------- chat ----------
 
@@ -530,24 +512,5 @@ public sealed partial class LocalAiView : UserControl
         _chat = c;
         Render();
         ScrollToEnd(force: true);
-    }
-
-    // ---------- overlay ----------
-
-    void ShowOverlay(string title, string text, string? action = null, Action? onAction = null)
-    {
-        _viewer.Visibility = Visibility.Collapsed;
-        _overlay.Visibility = Visibility.Visible;
-        _overlayTitle.Text = title;
-        _overlayText.Text = text;
-        _overlayButton.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
-        _overlayButton.Content = action;
-        _overlayAction = onAction;
-    }
-
-    void HideOverlay()
-    {
-        _overlay.Visibility = Visibility.Collapsed;
-        _viewer.Visibility = Visibility.Visible;
     }
 }

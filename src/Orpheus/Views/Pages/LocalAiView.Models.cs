@@ -78,6 +78,13 @@ public sealed partial class LocalAiView
         bool loaded = _loaded.Any(l => l.Name == name);
         _busyLoading = true;
         UpdateModelUi();
+        // A big model takes a while to read from disk, so the header says which one and for how long.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var doing = loaded ? $"Unloading {name}" : $"Loading {name} into memory";
+        _status.Text = doing + "…";
+        var second = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        second.Tick += (_, _) => _status.Text = $"{doing}, {clock.Elapsed.TotalSeconds:0} seconds so far";
+        second.Start();
         try
         {
             if (loaded) await Ollama.Unload(name); else await Ollama.Load(name);
@@ -87,6 +94,7 @@ public sealed partial class LocalAiView
         {
             HubDialog.Alert(Window.GetWindow(this), loaded ? "Couldn't unload it" : "Couldn't load it", ex.Message);
         }
+        second.Stop();
         _busyLoading = false;
         UpdateModelUi();
     }

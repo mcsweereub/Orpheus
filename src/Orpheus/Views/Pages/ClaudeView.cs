@@ -30,9 +30,8 @@ public sealed partial class ClaudeView : UserControl
 
     readonly Border _card;
     readonly Grid _cardBody = new();
-    readonly StackPanel _overlay = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520 };
-    readonly TextBlock _overlayTitle, _overlayText, _status;
-    readonly Button _overlayButton;
+    readonly LoadingCover _cover = new();
+    readonly TextBlock _status;
     readonly TextBox _input;
     readonly TextBlock _placeholder;
     readonly WrapPanel _attachments = new();
@@ -59,7 +58,6 @@ public sealed partial class ClaudeView : UserControl
     readonly SessionPanel _sessions;
     short _cols = 100, _rows = 30;
     DateTime _startedAt;
-    Action? _overlayAction;
 
     public ClaudeView()
     {
@@ -121,21 +119,7 @@ public sealed partial class ClaudeView : UserControl
         _status.Margin = new Thickness(14, 2, 0, 0);
         header.Children.Add(_status);
 
-        // Overlay (nothing can be drawn over a WebView2, so the browser is hidden while this shows)
-        _overlayTitle = Ui.Text("", 20, weight: FontWeights.SemiBold);
-        _overlayTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        _overlayText = Ui.Text("", 13.5, "SubTextBrush");
-        _overlayText.TextWrapping = TextWrapping.Wrap;
-        _overlayText.TextTrimming = TextTrimming.None;
-        _overlayText.TextAlignment = TextAlignment.Center;
-        _overlayText.Margin = new Thickness(0, 10, 0, 0);
-        _overlayButton = new Button { MinWidth = 120, Margin = new Thickness(0, 18, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-        _overlayButton.Styled("AccentButton");
-        _overlayButton.Click += (_, _) => _overlayAction?.Invoke();
-        _overlay.Children.Add(_overlayTitle);
-        _overlay.Children.Add(_overlayText);
-        _overlay.Children.Add(_overlayButton);
-        _cardBody.Children.Add(_overlay);
+        _cardBody.Children.Add(_cover);
 
         // The terminal card
         _card = new Border { Margin = new Thickness(24, 0, 24, 12), ClipToBounds = true, Child = _cardBody, BorderThickness = new Thickness(1) };
@@ -260,23 +244,23 @@ public sealed partial class ClaudeView : UserControl
     {
         if (ClaudeCode.FindExe() == null)
         {
-            ShowOverlay("Claude Code wasn't found",
+            _cover.Say("Claude Code wasn't found",
                 "Install Claude Code (or its VS Code extension) and sign in once, or set its location in Settings → Claude.",
-                "Look again", Activate);
+                ("Look again", Activate));
             return;
         }
         try
         {
             await EnsureWebView();
             if (_web == null) return;
-            _overlay.Visibility = Visibility.Collapsed;
-            _web.Visibility = Visibility.Visible;
+            if (_cover.PageFailed) LoadPage();
+            else _cover.Lift();
             // Start in the message box; clicking the terminal still lets you answer its prompts directly.
             _ = Dispatcher.BeginInvoke(() => _input.Focus(), DispatcherPriority.Input);
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or InvalidOperationException)
         {
-            ShowOverlay("Can't show the chat", "The Microsoft Edge WebView2 Runtime is needed. " + ex.Message);
+            _cover.Say("Can't show the chat", "The Microsoft Edge WebView2 Runtime is needed. " + ex.Message);
         }
     }
 
@@ -380,7 +364,7 @@ public sealed partial class ClaudeView : UserControl
         var model = ClaudeModels.ChatFor(_workingOn);
         if (ClaudeCode.BuildLaunch(_chatId, copyOf, model, _folder) is not { } launch)
         {
-            ShowOverlay("Claude Code wasn't found", "Set its location in Settings → Claude.", "Look again", Activate);
+            _cover.Say("Claude Code wasn't found", "Set its location in Settings → Claude.", ("Look again", Activate));
             return;
         }
         try
@@ -403,7 +387,7 @@ public sealed partial class ClaudeView : UserControl
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or InvalidOperationException)
         {
-            ShowOverlay("Claude Code didn't start", ex.Message, "Try again", () => { HideOverlay(); Launch(copyOf); });
+            _cover.Say("Claude Code didn't start", ex.Message, ("Try again", () => { _cover.Lift(); Launch(copyOf); }));
         }
     }
 
@@ -417,8 +401,8 @@ public sealed partial class ClaudeView : UserControl
         // Quitting straight after starting means something's wrong: say so instead of restarting on the next key.
         if (DateTime.UtcNow - _startedAt < TimeSpan.FromSeconds(10) && code != 0)
         {
-            ShowOverlay("Claude Code stopped straight away", $"It exited with code {code} as it started. Check that it runs in a normal terminal (try \"claude\" in Windows Terminal), then try again.",
-                "Try again", () => { HideOverlay(); Post(new { t = "clear" }); StartSession(true); });
+            _cover.Say("Claude Code stopped straight away", $"It exited with code {code} as it started. Check that it runs in a normal terminal (try \"claude\" in Windows Terminal), then try again.",
+                ("Try again", () => { _cover.Lift(); Post(new { t = "clear" }); StartSession(true); }));
             return;
         }
         WriteNote(code == 0 ? "Claude Code closed. Press Enter or use ⟳ to start it again." : $"Claude Code stopped with exit code {code} (its message is above). Press Enter or use ⟳ to start it again.");
@@ -429,7 +413,7 @@ public sealed partial class ClaudeView : UserControl
     {
         _justLeft = _chatId;
         (_chatId, _folder) = (id, folder);
-        HideOverlay();
+        _cover.Lift();
         var old = _session;
         _session = null;
         old?.Kill();
@@ -487,24 +471,5 @@ public sealed partial class ClaudeView : UserControl
         // Typed rather than pasted, so Claude Code treats it as a command. Ids are validated: no control characters.
         s.Write("/model " + (model.Length > 0 ? model : "default"));
         _ = Task.Delay(120).ContinueWith(_ => s.Write("\r"));
-    }
-
-    // ---------- overlay ----------
-
-    void ShowOverlay(string title, string text, string? action = null, Action? onAction = null)
-    {
-        if (_web != null) _web.Visibility = Visibility.Collapsed;
-        _overlay.Visibility = Visibility.Visible;
-        _overlayTitle.Text = title;
-        _overlayText.Text = text;
-        _overlayButton.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
-        _overlayButton.Content = action;
-        _overlayAction = onAction;
-    }
-
-    void HideOverlay()
-    {
-        _overlay.Visibility = Visibility.Collapsed;
-        if (_web != null) _web.Visibility = Visibility.Visible;
     }
 }
