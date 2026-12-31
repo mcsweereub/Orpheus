@@ -28,6 +28,25 @@ public static partial class DashPanels
 
     public const int MaxExtra = 40;
 
+    /// <summary>The places a Home and away panel can show.</summary>
+    internal static readonly (string Id, string City, string Tz)[] Cities =
+    {
+        ("nz", "Auckland", "New Zealand Standard Time"), ("uk", "London", "GMT Standard Time"),
+        ("syd", "Sydney", "AUS Eastern Standard Time"), ("ny", "New York", "Eastern Standard Time"),
+        ("la", "Los Angeles", "Pacific Standard Time"), ("par", "Paris", "Romance Standard Time"),
+        ("dxb", "Dubai", "Arabian Standard Time"), ("sgp", "Singapore", "Singapore Standard Time"),
+        ("tyo", "Tokyo", "Tokyo Standard Time"), ("chc", "Christchurch", "New Zealand Standard Time"),
+    };
+
+    /// <summary>The search engines a Web search panel can use.</summary>
+    internal static readonly (string Key, string Name, string Url)[] Engines =
+    {
+        ("google", "Google", "https://www.google.com/search?q="),
+        ("bing", "Bing", "https://www.bing.com/search?q="),
+        ("ddg", "DuckDuckGo", "https://duckduckgo.com/?q="),
+        ("youtube", "YouTube", "https://www.youtube.com/results?search_query="),
+    };
+
     static DashSettings Settings => ConfigService.Current.Dash;
 
     [GeneratedRegex("^[a-z]{2,10}[a-z0-9]{0,10}$")] private static partial Regex IdRx();
@@ -52,10 +71,10 @@ public static partial class DashPanels
         ["pairs"] = v => PairsRx().IsMatch(v),
         ["conv"] = v => OneOf(v, "0", "1"),
         ["amount"] = v => v.Length <= 14 && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out _),
-        ["a"] = v => WorldTimeWidget.Cities.Any(c => c.Id == v),
-        ["b"] = v => WorldTimeWidget.Cities.Any(c => c.Id == v),
+        ["a"] = v => Cities.Any(c => c.Id == v),
+        ["b"] = v => Cities.Any(c => c.Id == v),
         ["source"] = v => OneOf(v, "favourites", "recent", "most"),
-        ["engine"] = v => SearchWidget.Engines.Any(e => e.Key == v),
+        ["engine"] = v => Engines.Any(e => e.Key == v),
         ["title"] = v => Text(v, 80),
         ["date"] = v => DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
         ["items"] = v => v.Split(',') is { Length: <= 6 } a && a.All(IsSymbol),
@@ -303,13 +322,13 @@ public static partial class DashPanels
         };
     }
 
-    /// <summary>The two places in a Home and away panel (the World time widget's until changed): their offsets from UTC now.</summary>
+    /// <summary>The two places in a Home and away panel (the old World time widget's until changed): their offsets from UTC now.</summary>
     public static List<object> Places(string id)
     {
         var w = ConfigService.Current.Widgets.FirstOrDefault(x => x.Type == "worldtime")?.Settings;
         var ids = new[] { Get(id, "a", w?.GetValueOrDefault("b") ?? "uk"), Get(id, "b", w?.GetValueOrDefault("a") ?? "nz") };
         var utc = DateTime.UtcNow;
-        return ids.Select(i => WorldTimeWidget.Cities.FirstOrDefault(c => c.Id == i)).Where(c => c.Id != null).Select(c =>
+        return ids.Select(i => Cities.FirstOrDefault(c => c.Id == i)).Where(c => c.Id != null).Select(c =>
         {
             TimeZoneInfo tz;
             try { tz = TimeZoneInfo.FindSystemTimeZoneById(c.Tz); } catch (TimeZoneNotFoundException) { tz = TimeZoneInfo.Local; }
@@ -421,14 +440,14 @@ public static partial class DashPanels
 
     public static void Told() => Outside?.Invoke();
 
-    /// <summary>The to-do list the dashboard and the To-do widget share.</summary>
-    public static List<TodoWidget.TodoItem> Todos()
+    /// <summary>The to-do list the dashboard and Claude's tools share.</summary>
+    public static List<TodoItem> Todos()
     {
-        try { return JsonSerializer.Deserialize<List<TodoWidget.TodoItem>>(Store("todo").Settings.GetValueOrDefault("items", "[]")) ?? new(); }
+        try { return JsonSerializer.Deserialize<List<TodoItem>>(Store("todo").Settings.GetValueOrDefault("items", "[]")) ?? new(); }
         catch (JsonException) { return new(); }
     }
 
-    public static void SaveTodos(List<TodoWidget.TodoItem> items)
+    public static void SaveTodos(List<TodoItem> items)
     {
         Store("todo").Settings["items"] = JsonSerializer.Serialize(items);
         ConfigService.Save();

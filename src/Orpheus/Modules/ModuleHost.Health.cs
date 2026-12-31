@@ -82,7 +82,7 @@ public sealed partial class ModuleHost
     {
         try
         {
-            var pids = Widgets.TcpTable.Listeners().Where(l => l.Port == Port).Select(l => l.Pid).Distinct().ToList();
+            var pids = TcpTable.Listeners().Where(l => l.Port == Port).Select(l => l.Pid).Distinct().ToList();
             if (pids.Count == 0) return $"\nNothing is listening on port {Port}: the backend never opened it.";
             var ours = ProcessTree(proc.Id);
             if (pids.Any(ours.Contains)) return $"\nThe backend is listening on port {Port} but its health check isn't answering \"ok\".";

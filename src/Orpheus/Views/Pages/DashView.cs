@@ -222,8 +222,8 @@ public sealed partial class DashView : UserControl
             {
                 name = ConfigService.Current.DisplayName, orders = new { m = Settings.Order, x = Settings.WideOrder ?? Settings.Order }, hiddens = new { m = Settings.Hidden, x = Settings.WideHidden ?? Settings.Hidden }, wide = Settings.WideHidden != null, spots = Settings.Spots, hero = Settings.Hero, placed = Settings.Placed,
                 panels = DashPanels.Ids.Select(DashPanels.Describe),
-                cities = WorldTimeWidget.Cities.Select(c => new { id = c.Id, city = c.City }),
-                engines = SearchWidget.Engines.Select(e => new { e.Key, e.Name }),
+                cities = DashPanels.Cities.Select(c => new { id = c.Id, city = c.City }),
+                engines = DashPanels.Engines.Select(e => new { e.Key, e.Name }),
                 markets = DashData.Markets.Select(m => new { m.Symbol, m.Name }),
                 location = DashData.Location()?.Name, claude = Claude.ClaudeCode.FindExe() != null, h24 = true,
             },
@@ -239,7 +239,7 @@ public sealed partial class DashView : UserControl
             "notes" => NotificationCenter.Items.Take(60)
                 .Select(n => new { n.Title, n.Body, n.Source, module = n.ModuleId, n.Read, at = new DateTimeOffset(n.At).ToUnixTimeMilliseconds() }),
             "places" => DashPanels.Places("time"),
-            "speed" => new { rows = SpeedTestWidget.ReadHistory(DashPanels.Store("speedtest")).TakeLast(30), running = _testing, error = _speedError, step = _speedStep.What, done = _speedStep.Percent },
+            "speed" => new { rows = InternetSpeed.ReadHistory(DashPanels.Store("speedtest")).TakeLast(30), running = _testing, error = _speedError, step = _speedStep.What, done = _speedStep.Percent },
             _ => null,
         };
         Post(new { t = "local", key, data });
@@ -322,7 +322,7 @@ public sealed partial class DashView : UserControl
         bool Same() => i >= 0 && i < items.Count && items[i].Text == S(m, "text", 500);
         switch (S(m, "op"))
         {
-            case "add" when S(m, "text", 500).Trim() is { Length: > 0 } text: items.Add(new TodoWidget.TodoItem { Text = text }); break;
+            case "add" when S(m, "text", 500).Trim() is { Length: > 0 } text: items.Add(new Models.TodoItem { Text = text }); break;
             case "tick" when Same(): items[i].Done = !items[i].Done; break;
             case "remove" when Same(): items.RemoveAt(i); break;
             default: PostLocal("todo"); return;
@@ -341,7 +341,7 @@ public sealed partial class DashView : UserControl
         PostLocal("speed");
         try
         {
-            _speedError = await SpeedTestWidget.RunOnce(DashPanels.Store("speedtest"), (what, done) =>
+            _speedError = await InternetSpeed.RunOnce(DashPanels.Store("speedtest"), (what, done) =>
             {
                 var now = (what, (int)(done * 20) * 5); // twenty steps are enough to see it move
                 if (now == _speedStep) return;

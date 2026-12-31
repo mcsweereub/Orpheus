@@ -146,12 +146,12 @@ public static class DashData
             string symbol = key[2..cut], period = key[(cut + 1)..];
             return Fetch(key, TimeSpan.FromMinutes(period == "1D" ? 3 : 15), () => Yahoo(symbol, period), now);
         }
-        if (key == "ports") return Fetch(key, TimeSpan.FromSeconds(15), () => PortsWidget.Snapshot(DashPanels.Get("ports", "system") == "1"), now);
+        if (key == "ports") return Fetch(key, TimeSpan.FromSeconds(15), () => Ports.Snapshot(DashPanels.Get("ports", "system") == "1"), now);
         if (DashPanels.Location(id) is { } p)
         {
             if (key.StartsWith("w:")) return Fetch(key, TimeSpan.FromMinutes(20), () => Weather(p, main: false), now);
-            if (key.StartsWith("air:")) return Fetch(key, TimeSpan.FromMinutes(45), () => AirQualityWidget.Read(p), now);
-            if (key.StartsWith("sun:")) return Fetch(key, TimeSpan.FromMinutes(30), () => Task.FromResult<JsonNode?>(SunWidget.Read(p)), now);
+            if (key.StartsWith("air:")) return Fetch(key, TimeSpan.FromMinutes(45), () => AirQuality.Read(p), now);
+            if (key.StartsWith("sun:")) return Fetch(key, TimeSpan.FromMinutes(30), () => Task.FromResult<JsonNode?>(Sun.Read(p)), now);
         }
         return Task.CompletedTask;
     }

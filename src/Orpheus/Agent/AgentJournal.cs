@@ -216,14 +216,14 @@ public static class AgentJournal
 
     static (bool, string) FlipTodo(AgentChange c, bool back)
     {
-        List<Widgets.TodoWidget.TodoItem> Items(JsonNode? n) => n.Deserialize<List<Widgets.TodoWidget.TodoItem>>() ?? new();
+        List<Models.TodoItem> Items(JsonNode? n) => n.Deserialize<List<Models.TodoItem>>() ?? new();
         var from = Items(back ? c.Before : c.After);
         var to = Items(back ? c.After : c.Before);
         var now = DashPanels.Todos();
-        static bool Same(Widgets.TodoWidget.TodoItem a, Widgets.TodoWidget.TodoItem b) => a.Text == b.Text && a.Done == b.Done;
+        static bool Same(Models.TodoItem a, Models.TodoItem b) => a.Text == b.Text && a.Done == b.Done;
         // Only the items this change touched; anything you've added or ticked meanwhile stays.
-        var gone = new List<Widgets.TodoWidget.TodoItem>(from);
-        var wanted = new List<(Widgets.TodoWidget.TodoItem Item, int At)>();
+        var gone = new List<Models.TodoItem>(from);
+        var wanted = new List<(Models.TodoItem Item, int At)>();
         for (int i = 0; i < to.Count; i++)
             if (gone.FindIndex(x => Same(x, to[i])) is >= 0 and var j) gone.RemoveAt(j); else wanted.Add((to[i], i));
         int missed = 0;
