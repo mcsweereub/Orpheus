@@ -174,8 +174,8 @@ static class AgentTools
     // ------------------------------------------------------------ dashboard
 
     static string Options(string type) => Kinds[type].Options
-        .Replace("{cities}", string.Join(", ", WorldTimeWidget.Cities.Select(c => $"{c.Id} {c.City}")))
-        .Replace("{engines}", string.Join(", ", SearchWidget.Engines.Select(e => e.Key)));
+        .Replace("{cities}", string.Join(", ", DashPanels.Cities.Select(c => $"{c.Id} {c.City}")))
+        .Replace("{engines}", string.Join(", ", DashPanels.Engines.Select(e => e.Key)));
 
     static string Dashboard()
     {
@@ -215,7 +215,7 @@ static class AgentTools
             case "todo": o["items"] = JsonSerializer.SerializeToNode(DashPanels.Todos()); break;
             case "notes": o["text"] = DashPanels.Text(id); break;
             case "modules": o["modules"] = new JsonArray(ModuleManager.All.Select(h => (JsonNode)new JsonObject { ["name"] = h.Entry.Name, ["state"] = h.State.ToString() }).ToArray()); break;
-            case "net": o["tests"] = JsonSerializer.SerializeToNode(SpeedTestWidget.ReadHistory(DashPanels.Store("speedtest")).TakeLast(10)); break;
+            case "net": o["tests"] = JsonSerializer.SerializeToNode(InternetSpeed.ReadHistory(DashPanels.Store("speedtest")).TakeLast(10)); break;
             case "lights": return await LightTools.Call("list", "", "", "");
             case "clock" or "time" or "calendar": o["now"] = DateTime.Now.ToString("dddd d MMMM yyyy HH:mm"); if (type == "time") o["places"] = JsonSerializer.SerializeToNode(DashPanels.Places(id)); break;
             case "countdown": o["title"] = DashPanels.Get(id, "title"); o["date"] = DashPanels.Get(id, "date"); break;
@@ -289,7 +289,7 @@ static class AgentTools
         if (item.Length is 0 or > 500) return ("Give the item's text.", true);
         var before = JsonSerializer.SerializeToNode(items);
         string what;
-        if (action == "add") { items.Add(new TodoWidget.TodoItem { Text = item }); what = $"Added “{item}” to your to-dos"; }
+        if (action == "add") { items.Add(new Models.TodoItem { Text = item }); what = $"Added “{item}” to your to-dos"; }
         else
         {
             var hits = items.Where(t => t.Text.Equals(item, StringComparison.OrdinalIgnoreCase)).ToList();

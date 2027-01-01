@@ -1,8 +1,5 @@
-using System.IO;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using Orpheus.Models;
 using Orpheus.Services;
 
@@ -19,30 +16,15 @@ public record WidgetSize(string Key, string Label, int Cols, int Rows)
         new WidgetSize("XWide", "Extra wide (3×1)", 3, 1),
     };
 
-    /// <summary>The dashboard's bands (header, hero, number strip, module chips): the whole width, their own height.</summary>
-    public static readonly WidgetSize Full = new("Full", "Full width", 0, 0);
-
-    public static WidgetSize Of(string key) => key == Full.Key ? Full : All.FirstOrDefault(s => s.Key == key) ?? All[0];
+    public static WidgetSize Of(string key) => All.FirstOrDefault(s => s.Key == key) ?? All[0];
 }
 
-/// <summary>Base class for dashboard mini-apps. Widgets store their state in Config.Settings.</summary>
+/// <summary>Base class of the lights widget, the one piece of the old WPF dashboard still in use. It stores its state in Config.Settings.</summary>
 public abstract class WidgetBase : UserControl
 {
     public WidgetConfig Config { get; set; } = null!;
 
-    /// <summary>Whether the frame shows the widget's icon and title in its header.</summary>
-    public virtual bool ShowTitle => true;
-
-    /// <summary>
-    /// A full-width band (header, hero, number strip): spans the dashboard at its own height, always "Full" size.
-    /// Ordinary widgets live on the grid of square cells and can't be made full width.
-    /// </summary>
-    public virtual bool FullWidth => false;
-
-    /// <summary>Draws its own surface (or none): the frame adds no panel, line or padding, only the drag strip and ⋯ menu.</summary>
-    public virtual bool Frameless => false;
-
-    public WidgetSize Size => FullWidth ? WidgetSize.Full : WidgetSize.Of(Config.Size);
+    public WidgetSize Size => WidgetSize.Of(Config.Size);
     public bool IsCompact => Size.Cols == 1 && Size.Rows == 1;
 
     /// <summary>Build the UI. Called once after Config is assigned.</summary>
@@ -60,70 +42,11 @@ public abstract class WidgetBase : UserControl
     protected string Get(string key, string fallback = "") =>
         Config.Settings.TryGetValue(key, out var v) ? v : fallback;
 
-    protected bool GetBool(string key, bool fallback = false) =>
-        Config.Settings.TryGetValue(key, out var v) ? v == "true" : fallback;
-
-    protected void Set(string key, string value, bool soon = false)
+    protected void Set(string key, string value)
     {
         Config.Settings[key] = value;
-        if (soon) ConfigService.SaveSoon(); else ConfigService.Save();
+        ConfigService.Save();
     }
-
-    protected void SetBool(string key, bool value) => Set(key, value ? "true" : "false");
 
     protected Window? Owner => Helpers.Ui.OwnerOf(this);
-
-    // ------------------------------------------------------------ cache
-    // Downloaded data (forecasts, rates, photos) is cached per widget so it shows immediately on the
-    // next start, and while offline. It lives in %LOCALAPPDATA% (not the roaming config, not backups).
-
-    static string CacheDir => Path.Combine(ConfigService.LocalDataDir, "widget-cache");
-
-    /// <summary>Path of a cache file for this widget, or null if the id is unusable as a file name.</summary>
-    protected string? CachePath(string name)
-    {
-        if (!Regex.IsMatch(Config.Id, "^[A-Za-z0-9-]{1,64}$") || !Regex.IsMatch(name, @"^[a-z0-9-]{1,32}\.[a-z]{2,4}$")) return null;
-        return Path.Combine(CacheDir, $"{Config.Id}.{name}");
-    }
-
-    protected string? ReadCache(string name = "data.json")
-    {
-        try { return CachePath(name) is { } p && File.Exists(p) && new FileInfo(p).Length < 4_000_000 ? File.ReadAllText(p) : null; }
-        catch { return null; }
-    }
-
-    protected void WriteCache(string text, string name = "data.json")
-    {
-        try
-        {
-            if (CachePath(name) is not { } p) return;
-            Directory.CreateDirectory(CacheDir);
-            File.WriteAllText(p + ".tmp", text);
-            File.Move(p + ".tmp", p, true);
-        }
-        catch { }
-    }
-
-    /// <summary>Deletes this widget's cached files (when the widget is removed).</summary>
-    public void DeleteCache()
-    {
-        try
-        {
-            if (CachePath("x.json") == null || !Directory.Exists(CacheDir)) return;
-            foreach (var f in Directory.GetFiles(CacheDir, Config.Id + ".*")) File.Delete(f);
-        }
-        catch { }
-    }
-
-    // ------------------------------------------------------------ card background
-
-    /// <summary>A picture the frame shows behind the whole card (with a scrim so text stays readable).</summary>
-    public ImageSource? CardImage { get; private set; }
-    public event Action? CardImageChanged;
-
-    protected void SetCardImage(ImageSource? image)
-    {
-        CardImage = image;
-        CardImageChanged?.Invoke();
-    }
 }

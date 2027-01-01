@@ -79,7 +79,7 @@ public sealed partial class DashView
                 if (ConfigService.Current.Apps.FirstOrDefault(a => a.Id == id) is { } app) Launcher.Launch(app);
                 return true;
             case "web":
-                var engine = SearchWidget.Engines.FirstOrDefault(e => e.Key == DashPanels.Get(id, "engine", "google"));
+                var engine = DashPanels.Engines.FirstOrDefault(e => e.Key == DashPanels.Get(id, "engine", "google"));
                 if (engine.Url != null && S(m, "q", 500).Trim() is { Length: > 0 } text) Launcher.OpenWebPage(engine.Url + Uri.EscapeDataString(text));
                 return true;
             case "port":

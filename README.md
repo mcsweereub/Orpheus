@@ -37,7 +37,7 @@ src/Orpheus/
   Assets/                      app icon; claude/ (chat page, xterm.js), dash/ (Dashboard and Today), notes/ (built editor) and fonts/, embedded in the exe
   Themes/Styles.xaml           all control styles (colours come from ThemeService at runtime)
   Models/                      config, app entries, widget configs, themes, first-run defaults
-  Services/                    config storage, theming, icons, launching, shortcuts, Start Menu scan, path safety
+  Services/                    config storage, theming, icons, launching, shortcuts, Start Menu scan, path safety; the dashboard panels' data (speed test, ports, air, sun)
   Services/Notes/              notes: Markdown files, module inbox, sharing with Obsidian
   Modules/                     hub modules: manifest validation, backend process host, manager
   Claude/                      Claude Code integration: finding claude.exe, the orpheus MCP server and its stdio bridge, QuickAsk (questions from the dashboard)
@@ -51,7 +51,7 @@ src/Orpheus/
   Helpers/                     UI factory helpers, themed dialogs, converters, EmbeddedWeb (shared WebView2 setup and theme), HubFonts (bundled fonts and pairings), ChartColors (graph colours from the two accents, the focal colour)
   Views/Pages/                 DashView (Dashboard and Today), Apps, Settings (split by section into SettingsView.*.cs), ModuleView (embedded module UI), ClaudeView (chat), NotesView
   Views/Dialogs/               Add/edit app, Import from Start Menu
-  Widgets/                     Smart lights, speed tests, ports and other things behind the dashboard's panels
+  Widgets/                     Smart lights, and small helpers (location, status colours, module API) used beyond them
   Diagnostics/                 --selftest, --linktest, --capture and --moduletest developer checks
 ```
 
