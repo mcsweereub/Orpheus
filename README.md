@@ -27,6 +27,7 @@ first time). Without them Orpheus still builds, and falls back to the voices and
 ```
 Orpheus.sln
 scripts/                 install.ps1, update-all.ps1 (Orpheus and every module), sync-contract.ps1 (shares hubcontract.py with the modules), uninstall.ps1, make-icon.ps1 (regenerates the app icon), build-voice.ps1 (builds and packs the voice engine)
+shared/                  code the modules share: hubcontract.py (copied in by sync-contract.ps1), modulekit/ (Python package they pin: jobs, desktop window)
 hub-kit/                 the shared look for module pages: hub-kit.css, a small React file, a demo page and the module shell rules
 src/notes-editor/        Notes page source (Milkdown, TypeScript). npm install, then npm run build writes src/Orpheus/Assets/notes
 src/voice-engine/        Voice engine (Rust): Phonon speaks, Parakeet listens; JSON lines over stdin and stdout
