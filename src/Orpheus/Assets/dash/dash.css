@@ -37,7 +37,8 @@ body.x { font-size: clamp(15px, .55vw, 17px); padding: 16px 40px 32px; gap: 18px
 
 button, .act { font: inherit; color: var(--text-2); background: transparent; border: 1px solid var(--line-strong); border-radius: var(--rs); padding: .38em .85em; cursor: pointer; white-space: nowrap; min-height: 28px; transition: color var(--instant) var(--move), border-color var(--instant) var(--move), background-color var(--instant) var(--move), filter var(--instant) var(--move), scale var(--instant) var(--out); }
 button:active:not(:disabled) { scale: .97; }
-button:hover:not(:disabled) { color: var(--text); border-color: var(--a1); background-color: color-mix(in srgb, var(--a1) 12%, transparent); }
+/* Ordinary buttons hover neutral, like the rest of Orpheus; the accent is for the main button and what is chosen. */
+button:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--text) 45%, var(--line-strong)); background-color: color-mix(in srgb, var(--text) 9%, transparent); }
 button.go { font-weight: 600; } button.go, button.go:hover:not(:disabled), .sw[aria-checked=true], .sw[aria-checked=true]:hover:not(:disabled) { color: var(--on-accent); border-color: transparent; background: var(--a1); }
 button.go:hover:not(:disabled) { background: color-mix(in srgb, var(--a1) 88%, var(--text)); }
 button.go:hover:not(:disabled) { color: var(--on-accent); border-color: transparent; filter: brightness(1.08); }
@@ -122,7 +123,7 @@ select option { background: var(--panel); font-family: var(--hub-font); }
 .prc { display: flex; flex-wrap: wrap; gap: .2em 1.1em; margin: 0; color: var(--text-2); } .prc span { display: flex; align-items: center; gap: .5em; } .need .prc { font-size: .92em; margin-top: .15em; }
 .fr1 { display: flex; align-items: center; gap: 1.4em; margin-top: .95em; min-width: 0; } .focus .acts { flex-wrap: nowrap; flex: none; }
 button.go3 { color: var(--on-a3); background: var(--a3); border-color: transparent; font-weight: 600; } button.go3:hover:not(:disabled) { color: var(--on-a3); background: color-mix(in srgb, #fff 18%, var(--a3)); border-color: transparent; }
-button.soft { color: var(--text); border-color: color-mix(in srgb, var(--a3) 55%, var(--text)); } .focus button.soft:hover { border-color: var(--a3); background-color: color-mix(in srgb, var(--a3) 14%, transparent); }
+button.soft { color: var(--text); border-color: color-mix(in srgb, var(--a3) 55%, var(--text)); } .focus button.soft:hover { border-color: var(--text); background-color: color-mix(in srgb, var(--text) 9%, transparent); }
 .fr1 ul { display: none; list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; } .fr1 li { border-top: 1px solid color-mix(in srgb, var(--a3) 24%, transparent); padding: .55em .4em; } .fr1 li .plain { max-width: 100%; color: inherit; } .more { margin-left: auto !important; color: var(--sub) !important; }
 @container (height > 235px) { .fr1 { align-items: flex-end; } .fr1 ul { display: block; } .fr1:has(ul) .more { display: none; } }
 @container (width < 380px) { .fr1 ul { display: none; } }
@@ -186,7 +187,7 @@ button.soft { color: var(--text); border-color: color-mix(in srgb, var(--a3) 55%
 #menu hr { border: 0; border-top: 1px solid var(--line); margin: .35em .2em; }
 .mh { padding: .4em .8em .2em; color: var(--sub); font-size: .88em; }
 .mi { display: flex; width: 100%; align-items: center; gap: .6em; border: 0; border-radius: calc(var(--rs) - 2px); padding: .3em .8em .3em 1.9em; text-align: left; color: var(--text); position: relative; } .mi span { overflow: hidden; text-overflow: ellipsis; } .mi small { margin-left: auto; color: var(--sub); }
-.mi:hover, .mi:focus-visible { background: color-mix(in srgb, var(--a1) 16%, transparent); outline: none; } .mi:disabled { background: none; }
+.mi:hover, .mi:focus-visible { background: color-mix(in srgb, var(--text) 10%, transparent); outline: none; } .mi:disabled { background: none; }
 .mi.on::before { content: '✓'; position: absolute; left: .65em; color: var(--a1); font-weight: 700; }
 .mc { display: flex; align-items: center; gap: .15em; padding: .25em .8em; } .mc span { color: var(--sub); margin-right: auto; padding-right: 1em; } .mc button { border-color: transparent; padding: .1em .55em; min-height: 26px; }
 .mc button.on, .vs button.on { color: var(--on-accent); font-weight: 600; background: var(--a1); } .vs button.on small { color: inherit; }
@@ -200,7 +201,7 @@ input[type=date] { color-scheme: dark; } [data-hub-theme=light] input[type=date]
 dialog.gal, dialog.vox { width: min(62em, calc(100vw - 32px)); } dialog.vox { width: min(44em, calc(100vw - 32px)); }
 .gg, .vs { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr)); gap: .5em; } .vs { grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); }
 .gg button, .vs button, .fr button { display: flex; flex-direction: column; gap: .15em; text-align: left; white-space: normal; padding: .6em .8em; border-color: var(--line); color: var(--text); } .gg small, .vs small, .fr small { color: var(--sub); line-height: 1.35; } .gg em { font-style: normal; margin-top: auto; padding-top: .3em; font-size: .92em; color: var(--a1); } .gg button:disabled em { color: var(--faint); }
-.gg button:hover:not(:disabled), .vs button:hover, .fr button:hover { border-color: var(--a1); }
+.gg button:hover:not(:disabled), .vs button:hover, .fr button:hover { border-color: color-mix(in srgb, var(--text) 45%, var(--line-strong)); }
 .fr { display: flex; flex-direction: column; gap: .35em; min-height: 12em; }
 .vp { display: flex; align-items: center; gap: 1em; } .vp > div { flex: 1; } .vp small { display: block; color: var(--sub); } .vp .prog { margin-top: .5em; }
 .warn { color: var(--warn); }

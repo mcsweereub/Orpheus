@@ -33,6 +33,8 @@ public static partial class BackupService
 
     public static string DefaultFolder => Path.Combine(ConfigService.DataDir, "backups");
     public static string Folder => string.IsNullOrWhiteSpace(ConfigService.Current.Backup.Folder) ? DefaultFolder : ConfigService.Current.Backup.Folder;
+    /// <summary>Where all but the newest backup go: the same folder unless another is chosen.</summary>
+    public static string OlderFolder => string.IsNullOrWhiteSpace(ConfigService.Current.Backup.OlderFolder) ? Folder : ConfigService.Current.Backup.OlderFolder;
     public static bool Running => _running;
 
     /// <summary>
@@ -87,7 +89,7 @@ public static partial class BackupService
         Changed?.Invoke();
         var cfg = ConfigService.Current.Backup;
         ConfigService.Save();
-        var folder = Folder;
+        var (folder, older) = (Folder, OlderFolder);
         bool modules = cfg.IncludeModuleData;
         int keep = cfg.Keep;
         var moduleFolders = modules ? ModuleDataFolders() : new();
@@ -95,7 +97,7 @@ public static partial class BackupService
         string? error = null;
         try
         {
-            path = await Task.Run(() => Write(folder, moduleFolders, keep));
+            path = await Task.Run(() => Write(folder, older, moduleFolders, keep));
         }
         catch (Exception ex) { error = ex.Message; }
         finally { _running = false; }
@@ -129,7 +131,7 @@ public static partial class BackupService
 
     [GeneratedRegex(@"^\.[A-Za-z0-9-]+_data$")] private static partial Regex DataDirRegex();
 
-    static string Write(string folder, List<(string Name, string Path)> moduleFolders, int keep)
+    static string Write(string folder, string older, List<(string Name, string Path)> moduleFolders, int keep)
     {
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, $"{Prefix}{DateTime.Now:yyyy-MM-dd-HHmmss}.zip");
@@ -137,8 +139,9 @@ public static partial class BackupService
         var skipped = new List<string>();
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
         {
-            var backups = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
-            AddFolder(zip, ConfigService.DataDir, "orpheus", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase));
+            var backups = new[] { folder, older }.Select(f => Path.GetFullPath(f).TrimEnd('\\') + "\\").ToList();
+            bool IsBackups(string p) => backups.Any(b => (p.TrimEnd('\\') + "\\").StartsWith(b, StringComparison.OrdinalIgnoreCase));
+            AddFolder(zip, ConfigService.DataDir, "orpheus", skipped, skip: IsBackups);
             foreach (var (name, dir) in moduleFolders) AddFolder(zip, dir, "modules/" + name, skipped);
             var notes = Notes.NotesStore.Folder;
             // In a vault you already had, its pictures and other attachments are yours to back up and can be very big:
@@ -146,7 +149,7 @@ public static partial class BackupService
             var cfg = ConfigService.Current.Notes;
             bool partOfVault = cfg.Obsidian && Notes.NotesStore.Subfolder.Length > 0;
             if (Directory.Exists(notes))
-                AddFolder(zip, notes, "notes", skipped, skip: p => (p.TrimEnd('\\') + "\\").StartsWith(backups, StringComparison.OrdinalIgnoreCase),
+                AddFolder(zip, notes, "notes", skipped, skip: IsBackups,
                     include: rel => !rel.StartsWith(".trash/", StringComparison.OrdinalIgnoreCase)
                         && (!partOfVault || rel.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || rel.EndsWith(".canvas", StringComparison.OrdinalIgnoreCase)
                             || rel.StartsWith(Notes.NotesStore.Subfolder + "/", StringComparison.OrdinalIgnoreCase)));
@@ -161,12 +164,38 @@ public static partial class BackupService
         }
         File.Move(tmp, path, true);
 
-        foreach (var old in new DirectoryInfo(folder).GetFiles("*-auto-*.zip").Where(f => f.Name.StartsWith(Prefix) || f.Name.StartsWith(OldPrefix))
-                     .OrderByDescending(f => f.Name[(f.Name.IndexOf("-auto-", StringComparison.Ordinal) + 6)..]).Skip(keep))
-        {
-            try { old.Delete(); } catch { }
-        }
+        Tidy(folder, older, keep);
         return path;
+    }
+
+    /// <summary>
+    /// Keeps the newest <paramref name="keep"/> automatic backups across both folders, and moves all but the newest one to
+    /// <paramref name="older"/>. One that can't be moved or deleted now (open, or online-only with no internet) is left for next time.
+    /// </summary>
+    internal static void Tidy(string folder, string older, int keep)
+    {
+        static string Full(string p) => Path.GetFullPath(p).TrimEnd('\\');
+        bool apart = !string.Equals(Full(folder), Full(older), StringComparison.OrdinalIgnoreCase);
+        var all = (apart ? new[] { folder, older } : [folder]).Where(Directory.Exists)
+            .SelectMany(d => new DirectoryInfo(d).GetFiles("*-auto-*.zip"))
+            .Where(f => f.Name.StartsWith(Prefix) || f.Name.StartsWith(OldPrefix))
+            .OrderByDescending(f => f.Name[(f.Name.IndexOf("-auto-", StringComparison.Ordinal) + 6)..], StringComparer.Ordinal).ToList();
+        for (int i = 1; i < all.Count; i++) // never the newest
+        {
+            try
+            {
+                if (i >= keep) all[i].Delete();
+                else if (apart && string.Equals(Full(all[i].DirectoryName!), Full(folder), StringComparison.OrdinalIgnoreCase))
+                {
+                    Directory.CreateDirectory(older);
+                    // Moving to another drive is a copy, so do it under another name: half a zip must never look like a backup.
+                    var to = Path.Combine(older, all[i].Name);
+                    File.Move(all[i].FullName, to + ".partial", true);
+                    File.Move(to + ".partial", to, true);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     static void AddFolder(ZipArchive zip, string dir, string prefix, List<string> skipped, Func<string, bool>? skip = null,

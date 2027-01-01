@@ -145,6 +145,8 @@ public class BackupSettings
     public int Keep { get; set; } = 7;
     /// <summary>Where backups go; empty = the "backups" folder next to the settings.</summary>
     public string Folder { get; set; } = "";
+    /// <summary>Where all but the newest backup go, so a synced folder holds only one; empty = they stay in <see cref="Folder"/>.</summary>
+    public string OlderFolder { get; set; } = "";
     /// <summary>Also copy each module's data folder (.&lt;id&gt;_data in its project), skipping very large files.</summary>
     public bool IncludeModuleData { get; set; } = true;
     public DateTime? LastBackup { get; set; }

@@ -282,6 +282,10 @@ public partial class SettingsView
         BackupFolderText.Text = BackupService.Folder;
         BackupFolderText.ToolTip = BackupService.Folder;
         BackupFolderReset.Visibility = string.IsNullOrWhiteSpace(b.Folder) ? Visibility.Collapsed : Visibility.Visible;
+        bool apart = !string.IsNullOrWhiteSpace(b.OlderFolder);
+        BackupOlderText.Text = apart ? b.OlderFolder : "They stay in the same folder";
+        BackupOlderText.ToolTip = apart ? $"Only the newest backup stays in {BackupService.Folder}" : null;
+        BackupOlderReset.Visibility = apart ? Visibility.Visible : Visibility.Collapsed;
         BackupSyncWarning.Visibility = BackupService.IsCloudSynced(BackupService.Folder) ? Visibility.Visible : Visibility.Collapsed;
         BackupNowButton.IsEnabled = !BackupService.Running;
         BackupNowButton.Content = BackupService.Running ? "Backing up…" : "Back up now";
@@ -298,16 +302,29 @@ public partial class SettingsView
         ConfigService.Save();
     }
 
-    void BackupFolder_Click(object sender, RoutedEventArgs e)
+    void BackupFolder_Click(object sender, RoutedEventArgs e) =>
+        ChooseBackupFolder("Where to keep Orpheus backups", BackupService.Folder, f => ConfigService.Current.Backup.Folder = f);
+
+    void BackupOlder_Click(object sender, RoutedEventArgs e) =>
+        ChooseBackupFolder("Where to move older Orpheus backups", BackupService.OlderFolder, f => ConfigService.Current.Backup.OlderFolder = f);
+
+    void BackupOlderReset_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Where to keep Orpheus backups" };
-        if (Directory.Exists(BackupService.Folder)) dlg.InitialDirectory = BackupService.Folder;
+        ConfigService.Current.Backup.OlderFolder = "";
+        ConfigService.Save();
+        RefreshBackup();
+    }
+
+    void ChooseBackupFolder(string title, string now, Action<string> set)
+    {
+        var dlg = new OpenFolderDialog { Title = title };
+        if (Directory.Exists(now)) dlg.InitialDirectory = now;
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         if (PathSafety.IsRemote(dlg.FolderName)
             && !HubDialog.Confirm(Window.GetWindow(this), "Back up to a network folder?",
                 "Backups can include your module data (finances, habits). Only use a network folder you trust.", "Use it"))
             return;
-        ConfigService.Current.Backup.Folder = dlg.FolderName;
+        set(dlg.FolderName);
         ConfigService.Save();
         RefreshBackup();
     }
