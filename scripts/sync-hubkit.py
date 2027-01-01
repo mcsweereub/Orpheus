@@ -18,6 +18,7 @@ COPIES = [
     "Quizzler/src/Quizzler.Web/ui",
     "NightOut/ui",
     "NightShift/ui",
+    "Dealer/ui/src",
 ]
 REPO = Path(__file__).resolve().parent.parent
 

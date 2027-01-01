@@ -35,6 +35,7 @@ These modules hold a copy. `scripts/sync-hubkit.py` updates them (or, with `--ch
 | Quizzler | `Quizzler/src/Quizzler.Web/ui` |
 | NightOut | `NightOut/ui` |
 | NightShift | `NightShift/ui` |
+| Dealer | `Dealer/ui/src` |
 
 ```powershell
 uv run --no-project python scripts/sync-hubkit.py --check
