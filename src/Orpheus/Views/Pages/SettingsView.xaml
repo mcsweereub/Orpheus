@@ -352,7 +352,7 @@
                             </DockPanel>
                             <TextBlock x:Name="BackupSyncWarning" Text="This backup zip is not encrypted and will be uploaded to your cloud storage."
                                        Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="190,0,0,10" Visibility="Collapsed"/>
-                            <CheckBox x:Name="BackupModulesBox" Content="Include each module's data (files over 100 MB are left out)" Click="BackupModulesBox_Click"/>
+                            <CheckBox x:Name="BackupModulesBox" Content="Include each module's data (files over 100 MB and browser files are left out)" Click="BackupModulesBox_Click"/>
                             <TextBlock FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextWrapping="Wrap" Margin="26,0,0,10"
                                        Text="Module data can include your finances and habits. Backups stay on this PC unless you choose a synced folder (such as OneDrive)."/>
                             <WrapPanel>

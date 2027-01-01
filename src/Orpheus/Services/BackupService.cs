@@ -142,7 +142,7 @@ public static partial class BackupService
             var backups = new[] { folder, older }.Select(f => Path.GetFullPath(f).TrimEnd('\\') + "\\").ToList();
             bool IsBackups(string p) => backups.Any(b => (p.TrimEnd('\\') + "\\").StartsWith(b, StringComparison.OrdinalIgnoreCase));
             AddFolder(zip, ConfigService.DataDir, "orpheus", skipped, skip: IsBackups);
-            foreach (var (name, dir) in moduleFolders) AddFolder(zip, dir, "modules/" + name, skipped);
+            foreach (var (name, dir) in moduleFolders) AddModuleData(zip, dir, "modules/" + name, skipped);
             var notes = Notes.NotesStore.Folder;
             // In a vault you already had, its pictures and other attachments are yours to back up and can be very big:
             // take every note in it, and everything in Orpheus's own folder.
@@ -196,6 +196,19 @@ public static partial class BackupService
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>
+    /// A module's data without any browser profile a module keeps there (Night Out reads web pages with one): it's big, it
+    /// rebuilds itself, and it can hold cookies. Chromium marks the top of a profile with a file called "Local State".
+    /// </summary>
+    internal static void AddModuleData(ZipArchive zip, string dir, string prefix, List<string> skipped)
+    {
+        if (!Directory.Exists(dir)) return;
+        var root = Path.GetFullPath(dir).TrimEnd('\\');
+        var browsers = Directory.EnumerateFiles(root, "Local State", SearchOption.AllDirectories).Select(f => Path.GetDirectoryName(f)!)
+            .Where(d => !string.Equals(d, root, StringComparison.OrdinalIgnoreCase)).Select(d => d + "\\").ToList();
+        AddFolder(zip, root, prefix, skipped, skip: p => browsers.Any(b => (p + "\\").StartsWith(b, StringComparison.OrdinalIgnoreCase)));
     }
 
     static void AddFolder(ZipArchive zip, string dir, string prefix, List<string> skipped, Func<string, bool>? skip = null,
